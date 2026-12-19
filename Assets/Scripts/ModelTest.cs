@@ -35,7 +35,7 @@ public static class ModelTest
         var be = new[] { (B("wolf", -3, 150), "wolf"), (B("wolf", -1.2f, 90), "wolf"), (B("rat", 0.5f, 150), "rat"), (B("rat", 1.7f, 90), "rat"), (B("crawler", 3.2f, 150), "crawler") };
         for (int f = 0; f < 3; f++) { t = 0; bool sn = false; while (t < 0.9f) { t += Time.deltaTime; foreach (var (g, kd) in be) Gfx.AnimateCreature(g, kd, t * 9, f, f == 2 ? t / 0.9f : -1); if (t > 0.5f && !sn) { sn = true; Main.Shot($"{dir}/m_beast{f}.png"); } p.transform.position = o + new Vector3(0, 1.3f - p.head.localPosition.y, -4.6f); p.yaw = 0; p.pitch = 8; p.cam.fieldOfView = 50; yield return null; } }
         Clear();
-        foreach (var r in new[] { "props", "tavern", "craft", "build" })
+        foreach (var r in Main.I.Arg("only") is string on && on != "" && on != "weap" ? new[] { on } : new[] { "props", "tavern", "craft", "build" })
         {
             float x = -6, z = 0, rowZ = 0; foreach (var n in RigData.Load(r).parts.Keys) { var g = RigData.Static(r, n); g.transform.SetParent(root); g.transform.localScale = Vector3.one * 0.44f; var bd = Gfx.RenderBounds(g); if (x + bd.size.x > 7) { x = -6; z += rowZ + 0.4f; rowZ = 0; } g.transform.position = o + new Vector3(x, 0, z) - new Vector3(bd.min.x, bd.min.y, bd.min.z); x += bd.size.x + 0.35f; rowZ = Mathf.Max(rowZ, bd.size.z); }
             yield return Snap("pk_" + r, new Vector3(0, 5f, -6f), 0, 30); Clear(); yield return null;

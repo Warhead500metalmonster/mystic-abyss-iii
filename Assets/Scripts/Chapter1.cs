@@ -54,11 +54,8 @@ public partial class Story
         f.SetParent(root, false);
         f.position = W.Ground(root.position + new Vector3(13.5f, 0, 2));
         f.rotation = Quaternion.Euler(0, -90, 0);
-        var wood = Gfx.DM("planks", new Color(0.5f, 0.38f, 0.3f));
-        foreach (var s in new[] { -1, 1 }) Gfx.Box(f, new Vector3(0.14f, 2.3f, 0.14f), new Vector3(s * 0.62f, 1.15f, 0), wood);
-        Gfx.Box(f, new Vector3(1.4f, 0.16f, 0.16f), new Vector3(0, 2.3f, 0), wood);
-        Gfx.Box(f, new Vector3(1.4f, 0.14f, 0.3f), new Vector3(0, 0.12f, 0), wood);
-        Gfx.Box(f, new Vector3(1.12f, 2.1f, 0.03f), new Vector3(0, 1.2f, 0), new Color(0.09f, 0.08f, 0.14f), default, 0.25f);
+        Ext.Make("door_stone_frame", f, new Vector3(0, 0, 0), 0, 2.75f, new Color(0.86f, 0.8f, 0.95f), 0, "build");
+        Gfx.Box(f, new Vector3(1.5f, 2.2f, 0.03f), new Vector3(0, 1.15f, 0), new Color(0.09f, 0.08f, 0.14f), default, 0.25f);   // cam
         foreach (var (x, y, l, a) in new[] { (0.05f, 1.5f, 0.9f, 35f), (-0.12f, 1.35f, 0.7f, -50f), (0.2f, 1.2f, 0.6f, 80f), (-0.05f, 1.7f, 0.5f, 100f) })
             Gfx.Box(f, new Vector3(l, 0.014f, 0.005f), new Vector3(x, y, 0.02f), new Color(0.6f, 0.6f, 0.75f), new Vector3(0, 0, a), 0.5f);
         HaloFx.Make(f, new Vector3(0, 1.3f, 0.1f), new Color(0.5f, 0.35f, 1f), 2.4f, 0.16f);
@@ -425,10 +422,9 @@ public partial class Story
         for (int i = 0; i < 9; i++)
         {
             float a = i / 9f * Mathf.PI * 2, r = 1.5f + (float)rng.NextDouble() * 1.6f, h = 0.7f + (float)rng.NextDouble() * 1.9f;
-            Gfx.Box(root, new Vector3(0.28f, h, 0.28f), new Vector3(Mathf.Cos(a) * r, h * 0.4f, Mathf.Sin(a) * r), new Color(0.5f, 0.2f, 0.8f), new Vector3(Mathf.Sin(a) * 24, i * 40, -Mathf.Cos(a) * 24), 0.8f);
+            var g = Ext.Make("crystal_pink", root, new Vector3(Mathf.Cos(a) * r, -0.15f, Mathf.Sin(a) * r), i * 40, h, new Color(1.5f, 1f, 1.9f), 1.1f); g.transform.localRotation = Quaternion.Euler(Mathf.Sin(a) * 16, i * 40, -Mathf.Cos(a) * 16);
         }
-        for (int i = 0; i < 6; i++)
-            Gfx.Box(root, new Vector3(0.16f - i * 0.012f, 0.95f, 0.16f - i * 0.012f), new Vector3(Mathf.Sin(i * 2.1f) * 0.2f, 0.45f + i * 0.72f, 0), new Color(0.95f, 0.4f, 1f), new Vector3(0, 45, Mathf.Cos(i * 2.7f) * 26), 1.1f);
+        for (int i = 0; i < 6; i++) { var g = Ext.Make("crystal", root, new Vector3(Mathf.Sin(i * 2.1f) * 0.2f, 0.1f + i * 0.72f, 0), 45, 1f, new Color(1.3f, 0.6f, 1.5f), 1.3f); g.transform.localRotation = Quaternion.Euler(0, 45, Mathf.Cos(i * 2.7f) * 26); }
         var l = Gfx.PointLight(root, Vector3.up * 2.2f, new Color(0.75f, 0.25f, 1f), 5.5f, 22, false, 0.5f);
         HaloFx.Make(root, Vector3.up * 2, new Color(1f, 0.35f, 0.9f), 5.5f, 0.35f, l);
         HaloFx.Shaft(root, Vector3.up * 0.2f, new Vector3(1.5f, 26, 0), 2.6f, 5, new Color(0.35f, 0.12f, 0.5f));

@@ -17,6 +17,8 @@ Shader "MA/Water"
             #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
             #include "MA.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            float _MA_RT;
             CBUFFER_START(UnityPerMaterial)
                 half4 _Shallow, _Deep;
             CBUFFER_END
@@ -35,6 +37,16 @@ float R1(float2 q) { float v = Ns(q) * 2 - 1; return 1 - v * v; }
                 for (int k = 0; k < 8; k++) { float a = _Time.y - _MA_Rip[k].w; if (a > 0 && a < 2.6) { float d = distance(p, _MA_Rip[k].xz), r = a * 2.1; h += sin((d - r) * 7) * exp(-abs(d - r) * 2.2) * (1 - a / 2.6) * _MA_Rip[k].y * 4; } }
                 return h;
             }
+            // yansıyan ışını sahnede izle: kıyıdaki ağaçlar, evler ve alevler suya düşer
+            half4 Trace(float3 o, float3 r, float j)
+            {
+                float pt = 0; [loop] for (int k = 0; k < 20; k++)
+                {
+                    float t = 46 * pow((k + j) / 20.0, 1.7) + 0.2; float4 c = TransformWorldToHClip(o + r * t); if (c.w < 0.1) return 0; float2 u = c.xy / c.w; u.y *= _ProjectionParams.x; u = u * 0.5 + 0.5; if (any(u < 0) || any(u > 1)) return 0;
+                    float sd = LinearEyeDepth(SampleSceneDepth(u), _ZBufferParams), df = c.w - sd; if (df > 0 && df < 0.8 + (t - pt) * 1.4) { float2 e = saturate(min(u, 1 - u) * 9); return half4(SampleSceneColor(u), e.x * e.y * saturate((46 - t) / 14)); } pt = t;
+                }
+                return 0;
+            }
             half4 frag(V i, bool front : SV_IsFrontFace) : SV_Target
             {
                 float2 p = i.ws.xz; float3 vd = normalize(_WorldSpaceCameraPos - i.ws); float dist = distance(_WorldSpaceCameraPos, i.ws);
@@ -50,6 +62,7 @@ float R1(float2 q) { float v = Ns(q) * 2 - 1; return 1 - v * v; }
                 half3 amb = _MA_Ambient.rgb * 1.3; Light ml = GetMainLight(TransformWorldToShadowCoord(i.ws), i.ws, half4(1, 1, 1, 1)); half3 sun = ml.color * ml.shadowAttenuation * CloudShade(p);
                 half3 body = lerp(_Shallow.rgb, _Deep.rgb, saturate(down * 0.22)) * (amb + sun * 0.45); half3 c = lerp(SampleSceneColor(ruv) * lerp(1, half3(0.62, 0.86, 0.86), saturate(down)), body, saturate(1 - exp(-thick * 0.34)));
                 float3 rf = reflect(-vd, n); half3 sky = lerp(unity_FogColor.rgb, _MA_SkyTop.rgb, pow(saturate(rf.y), 0.55)); float fr = 0.03 + 0.75 * pow(1 - saturate(dot(n, vd)), 4.2);
+                if (_MA_RT > 0.5 && rf.y > 0.01) { half4 tr = Trace(i.ws, rf, frac(52.98 * frac(dot(i.cs.xy, float2(0.0671, 0.00584))))); sky = lerp(sky, tr.rgb, tr.a); }
                 c = lerp(c, sky, fr); float sp = pow(saturate(dot(rf, _MA_SunDir.xyz)), 220); c += sun * sp * 2.2;
                 InputData inputData = (InputData)0; inputData.positionWS = i.ws; inputData.normalizedScreenSpaceUV = uv; uint pixelLightCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(pixelLightCount) Light l = GetAdditionalLight(lightIndex, i.ws, half4(1, 1, 1, 1)); c += l.color * min(0.5, l.distanceAttenuation) * (pow(saturate(dot(rf, l.direction)), 24) + 0.05); LIGHT_LOOP_END

@@ -42,7 +42,7 @@ public class SpellDef
 
 public static class Data
 {
-    public const string VERSION = "0.5.0";
+    public const string VERSION = "0.6.0";
 
     public static readonly string[] ATTRS = { "STR", "DEX", "CON", "INT", "WIS", "CHA" };
     public static readonly Dictionary<string, string> ATTR_NAMES = new() {

@@ -74,7 +74,7 @@ public class Main : MonoBehaviour
             urp.renderScale = 1;
             urp.msaaSampleCount = 1;
             int sq = (int)Cfg.Get("shadow"); urp.shadowDistance = sq == 0 ? 0 : sq == 1 ? 45 : sq == 2 ? 85 : 140; urp.mainLightShadowmapResolution = sq >= 3 ? 4096 : sq == 1 ? 1024 : 2048; urp.shadowCascadeCount = sq == 1 ? 1 : 3;
-            foreach (var rd in urp.rendererDataList) if (rd) foreach (var rf in rd.rendererFeatures) if (rf) rf.SetActive(Cfg.On("ao"));
+            foreach (var rd in urp.rendererDataList) if (rd) foreach (var rf in rd.rendererFeatures) if (rf) rf.SetActive(Cfg.On("ao") && !RayLight.On);
         }
         float lines = Mathf.Min(lowLines, Screen.height);
         if (!Cfg.On("jitter")) Shader.SetGlobalVector("_MA_SnapRes", new Vector4(8192, 8192, 0, 0));
@@ -107,7 +107,7 @@ public class Main : MonoBehaviour
             if (lowRT) { cam.targetTexture = null; lowRT.Release(); Destroy(lowRT); }
             lowRT = new RenderTexture(w, h, 24) { filterMode = FilterMode.Point, antiAliasing = 1, useMipMap = true, autoGenerateMips = false };
         }
-        if (cam.targetTexture != lowRT) cam.targetTexture = lowRT;
+        if (cam.targetTexture != lowRT) cam.targetTexture = lowRT; RayLight.Hook(cam);
         foreach (var r in new[] { fsrA, fsrB, fsrC }) if (r) { r.Release(); Destroy(r); }
         fsrA = fsrB = fsrC = null;
         if (fsr > 0 && h < Screen.height)
@@ -470,6 +470,7 @@ public class Main : MonoBehaviour
                 }
             case "ch1": yield return Ch1Test.Run(dir); break;
             case "teaser": yield return levelName == "dungeon" ? Teaser.Heart() : Teaser.Run(dir); break;
+            case "feet": yield return FeetTest.Run(dir); break;
             case "water": yield return WaterFx.Test(dir); break;
             case "camps": yield return SaveTest.Camps(); break;
             case "anim": yield return AnimTest.Run(dir); break;

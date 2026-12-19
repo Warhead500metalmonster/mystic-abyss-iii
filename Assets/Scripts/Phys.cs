@@ -81,6 +81,12 @@ public class Ragdoll : MonoBehaviour
         foreach (var s in new[] { "_L", "_R" }) foreach (var f in new[] { "Front", "Back" }) { l.Add(new(f + "Leg1" + s, f + "Leg2" + s, 0.17f, "Bone", -60, 60, 22, 3)); l.Add(new(f + "Leg2" + s, f + "Toe" + s, 0.11f, f + "Leg1" + s, -55, 55, 8, 2)); }
         return l;
     }
+    static List<D> Bug()
+    {
+        var l = new List<D> { new("Body", "Head", 0.14f, null, 0, 0, 0, 8), new("Tail.000", "Tail.001", 0.05f, "Body", -50, 50, 40, 1), new("Tail.001", "Tail.003", 0.045f, "Tail.000", -50, 50, 40, 0.8f) };
+        foreach (var s in new[] { "_L", "_R" }) foreach (var f in new[] { "LegF", "LegB" }) { l.Add(new(f + s + ".000", f + s + ".001", 0.03f, "Body", -60, 60, 40, 0.8f)); l.Add(new(f + s + ".001", f + s + ".002", 0.025f, f + s + ".000", -60, 60, 20, 0.5f)); }
+        return l;
+    }
     static List<D> Rat()
     {
         var l = new List<D> { new("Hip", "Backbone.001", 0.36f, null, 0, 0, 0, 5), new("Backbone.002", "Head", 0.24f, "Hip", -35, 35, 30, 2), new("Tail", "Tail.002", 0.08f, "Hip", -45, 45, 45, 0.6f) };
@@ -91,10 +97,10 @@ public class Ragdoll : MonoBehaviour
     public static Ragdoll Make(RigModel r, string kind, Vector3 vel)
     {
         var g = r.gameObject.AddComponent<Ragdoll>(); var map = new Dictionary<string, Rigidbody>(); Physics.SyncTransforms();
-        foreach (var d in kind switch { "wolf" => Wolf(), "rat" => Rat(), _ => r.Bone("Hips") ? Monk() : Human() })
+        foreach (var d in kind switch { "wolf" => Wolf(), "rat" => Rat(), "bug" => Bug(), _ => r.Bone("Hips") ? Monk() : Human() })
         {
             var b = r.Bone(d.bone); if (!b || d.par != null && !map.ContainsKey(d.par)) continue; b.gameObject.layer = Phys.RAG;
-            Vector3 e = d.end != null && r.Bone(d.end) ? b.InverseTransformPoint(r.Bone(d.end).position) : b.InverseTransformDirection(kind is "wolf" or "rat" ? r.transform.forward : b.parent ? (b.position - b.parent.position).normalized : Vector3.up) * 0.42f;
+            Vector3 e = d.end != null && r.Bone(d.end) ? b.InverseTransformPoint(r.Bone(d.end).position) : b.InverseTransformDirection(kind is "wolf" or "rat" or "bug" ? r.transform.forward : b.parent ? (b.position - b.parent.position).normalized : Vector3.up) * 0.42f;
             int ax = Mathf.Abs(e.x) > Mathf.Abs(e.y) ? Mathf.Abs(e.x) > Mathf.Abs(e.z) ? 0 : 2 : Mathf.Abs(e.y) > Mathf.Abs(e.z) ? 1 : 2;
             var c = b.gameObject.AddComponent<CapsuleCollider>(); c.direction = ax; c.radius = d.r; c.center = e * 0.5f; c.height = e.magnitude + d.r * 0.9f;
             var rb = b.gameObject.AddComponent<Rigidbody>(); rb.mass = d.mass; rb.angularDamping = 0.9f; rb.linearDamping = 0.08f; rb.interpolation = RigidbodyInterpolation.Interpolate; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;

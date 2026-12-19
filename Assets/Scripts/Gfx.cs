@@ -115,6 +115,7 @@ public static partial class Gfx
         if (texs.TryGetValue(name, out var t)) return t;
         string real = ALIAS.TryGetValue(name, out var al) ? al : name;
         if (real.StartsWith("P/")) { t = Resources.Load<Texture2D>("Tex/" + real); if (t) { photo.Add(t); texs[name] = t; return t; } }
+        if (real.StartsWith("C/x_")) { t = Resources.Load<Texture2D>("Tex/" + real); if (t) { if (t.width >= 256) photo.Add(t); texs[name] = t; return t; } }
         t = real.StartsWith("C/") ? Resources.Load<Texture2D>("Tex/" + real) : Resources.Load<Texture2D>("Tex/K/" + real);
         if (t == null) t = Resources.Load<Texture2D>("Tex/Veg/" + real);
         if (t == null) t = Resources.Load<Texture2D>($"Tex/{name}/{name}_Diffuse_1k");
@@ -245,75 +246,13 @@ public static partial class Gfx
     public static void AnimateCreature(GameObject root, string kind, float phase, float move, float attack)
     {
         if (root.TryGetComponent<BeastRig>(out var br)) { br.Pose(phase, move, attack); return; }
-        var body = root.transform.Find("Body");
-        if (body == null) return;
-        int n = kind == "crawler" ? 6 : 4;
-        for (int i = 0; i < n; i++)
-        {
-            var leg = body.Find("Leg" + i);
-            if (leg == null) continue;
-            float off = Mathf.PI * ((i + i / 2) % 2);
-            if (kind == "crawler") leg.localRotation = Quaternion.Euler(0, Mathf.Sin(phase * 1.5f + off) * 28 * move, 0);
-            else leg.localRotation = Quaternion.Euler(Mathf.Sin(phase + off) * 40 * move, 0, 0);
-        }
-        body.localPosition = new Vector3(0, Mathf.Abs(Mathf.Sin(phase)) * 0.05f * move, attack >= 0 ? Mathf.Sin(attack * Mathf.PI) * 0.3f : 0);
-        body.localRotation = Quaternion.Euler(attack >= 0 ? Mathf.Sin(attack * Mathf.PI) * 20 : 0, 0, 0);
     }
 
     // ---------------------------------------------------------------- silahlar (kabza yerel orijinde, uç +Y)
     public static GameObject Weapon(string kind, bool glow = false)
     {
         if (PackName(kind) != null) { var pw = new GameObject("Weapon-" + kind); var pm = PackWeapon(kind, glow).transform; pm.SetParent(pw.transform, false); pm.localScale = Vector3.one * 0.44f; pm.localRotation = PackGrip(kind); return pw; }
-        var w = new GameObject("Weapon-" + kind);
-        var t = w.transform;
-        var steel = new Color(0.79f, 0.8f, 0.82f);
-        var wood = new Color(0.42f, 0.29f, 0.16f);
-        var grip = new Color(0.23f, 0.15f, 0.09f);
-        switch (kind)
-        {
-            case "sword":
-                Box(t, new Vector3(0.04f, 0.2f, 0.04f), new Vector3(0, -0.02f, 0), grip);
-                Box(t, new Vector3(0.22f, 0.04f, 0.05f), new Vector3(0, 0.09f, 0), new Color(0.69f, 0.54f, 0.23f));
-                Box(t, new Vector3(0.05f, 0.05f, 0.05f), new Vector3(0, -0.13f, 0), new Color(0.69f, 0.54f, 0.23f));
-                Box(t, new Vector3(0.06f, 0.8f, 0.014f), new Vector3(0, 0.5f, 0), glow ? new Color(0.55f, 0.3f, 1f) : steel, default, glow ? 1.2f : 0);
-                Box(t, new Vector3(0.018f, 0.72f, 0.02f), new Vector3(0, 0.47f, 0), glow ? new Color(0.8f, 0.6f, 1f) : K(steel, 0.68f), default, glow ? 1.2f : 0);
-                Box(t, new Vector3(0.042f, 0.042f, 0.013f), new Vector3(0, 0.9f, 0), glow ? new Color(0.55f, 0.3f, 1f) : steel, new Vector3(0, 0, 45), glow ? 1.2f : 0);
-                break;
-            case "dagger":
-                Box(t, new Vector3(0.035f, 0.13f, 0.035f), Vector3.zero, grip);
-                Box(t, new Vector3(0.12f, 0.03f, 0.04f), new Vector3(0, 0.07f, 0), new Color(0.54f, 0.42f, 0.23f));
-                Box(t, new Vector3(0.045f, 0.36f, 0.012f), new Vector3(0, 0.26f, 0), steel);
-                break;
-            case "mace":
-                Box(t, new Vector3(0.045f, 0.6f, 0.045f), new Vector3(0, 0.2f, 0), wood);
-                Box(t, new Vector3(0.16f, 0.18f, 0.16f), new Vector3(0, 0.55f, 0), new Color(0.48f, 0.49f, 0.51f));
-                Box(t, new Vector3(0.22f, 0.06f, 0.06f), new Vector3(0, 0.55f, 0), new Color(0.42f, 0.43f, 0.45f));
-                break;
-            case "axe":
-                Box(t, new Vector3(0.05f, 0.8f, 0.05f), new Vector3(0, 0.3f, 0), wood);
-                Box(t, new Vector3(0.3f, 0.22f, 0.03f), new Vector3(0.12f, 0.6f, 0), steel);
-                break;
-            case "staff":
-                Box(t, new Vector3(0.05f, 1.5f, 0.05f), new Vector3(0, 0.4f, 0), wood);
-                Sphere(t, 0.07f, new Vector3(0, 1.18f, 0), new Color(0.4f, 0.6f, 1f), 0.6f);
-                break;
-            case "bow":
-                for (int i = 0; i < 11; i++)
-                {
-                    float k = (i - 5) / 5f, th = 0.04f - Mathf.Abs(k) * 0.016f;
-                    Box(t, new Vector3(th * 0.8f, 0.125f, th), new Vector3(0, k * 0.55f, 0.2f * (1 - k * k)), i == 5 ? grip : K(wood, 1.15f - Mathf.Abs(k) * 0.25f), new Vector3(-Mathf.Atan(0.727f * k) * Mathf.Rad2Deg, 0, 0));
-                }
-                Box(t, new Vector3(0.006f, 1.12f, 0.006f), Vector3.zero, new Color(0.85f, 0.83f, 0.75f));
-                Box(t, new Vector3(0.05f, 0.16f, 0.055f), new Vector3(0, 0, 0.2f), grip);
-                break;
-            case "shield":
-                Box(t, new Vector3(0.46f, 0.56f, 0.05f), Vector3.zero, new Color(0.35f, 0.23f, 0.13f));
-                Box(t, new Vector3(0.5f, 0.05f, 0.06f), new Vector3(0, 0.25f, 0), new Color(0.54f, 0.55f, 0.57f));
-                Box(t, new Vector3(0.5f, 0.05f, 0.06f), new Vector3(0, -0.25f, 0), new Color(0.54f, 0.55f, 0.57f));
-                Box(t, new Vector3(0.12f, 0.12f, 0.06f), new Vector3(0, 0, 0.03f), new Color(0.69f, 0.54f, 0.23f));
-                break;
-        }
-        return Combine(w);
+        Debug.LogError("[silah] modeli yok: " + kind); return new GameObject("Weapon-" + kind);
     }
 }
 
@@ -330,7 +269,7 @@ public class Billboard : MonoBehaviour
 // Birleşik mesh kurucu: köşe renkli + dokulu parçaları malzemeye göre alt mesh'lerde toplar.
 // UV'ler dünya ölçüsündedir (texel metre = 1 doku tekrarı); pikselli dokular her yüzeyde aynı boyda durur.
 // =====================================================================
-public class MB
+public partial class MB
 {
     class Sub { public Material m; public List<int> tris = new(); }
     readonly List<Vector3> v = new(), n = new();
@@ -495,18 +434,17 @@ public class MB
         }
     }
 
-    // kameraya dönen sprite (Daggerfall usulü): yatay kayma TEXCOORD1'de, shader döndürür
-    public void Sprite(Vector3 p, float w, float h, Material m, Color tint, float baseDark = 0.65f)
+    // yerinde duran bitki resmi: 1 ya da 2 (çapraz) düzlem, iki yüzü görünür, oyuncuya dönmez. Kök yeri TEXCOORD1'de.
+    public void Sprite(Vector3 p, float w, float h, Material m, Color tint, float baseDark = 0.65f, int planes = 1)
     {
         while (off.Count < v.Count) off.Add(Vector2.zero);
-        int i = v.Count; tint = A1(tint); var low = A1(tint * baseDark);
-        for (int q = 0; q < 4; q++)
+        tint = A1(tint); var low = A1(tint * baseDark); var root = new Vector2(p.x, p.z); float a = Mathf.Repeat(p.x * 12.9898f + p.z * 78.233f, Mathf.PI); var t = Tris(m);
+        for (int k = 0; k < planes; k++)
         {
-            bool r = q == 1 || q == 2, t2 = q > 1;
-            v.Add(t2 ? p + Vector3.up * h : p); n.Add(Vector3.up); c.Add(t2 ? tint : low); uv.Add(new Vector2(r ? 1 : 0, t2 ? 1 : 0)); off.Add(new Vector2(r ? w / 2 : -w / 2, 0));
+            float r0 = a + k * Mathf.PI / 2; var d = new Vector3(Mathf.Cos(r0), 0, Mathf.Sin(r0)) * (w / 2); int i = v.Count;
+            for (int q = 0; q < 4; q++) { bool r = q == 1 || q == 2, t2 = q > 1; var c0 = r ? p + d : p - d; if (t2) c0.y += h; v.Add(c0); n.Add(Vector3.up); c.Add(t2 ? tint : low); uv.Add(new Vector2(r ? 1 : 0, t2 ? 1 : 0)); off.Add(root); }
+            t.Add(i); t.Add(i + 3); t.Add(i + 2); t.Add(i); t.Add(i + 2); t.Add(i + 1); t.Add(i); t.Add(i + 2); t.Add(i + 3); t.Add(i); t.Add(i + 1); t.Add(i + 2);
         }
-        var t = Tris(m);
-        t.Add(i); t.Add(i + 3); t.Add(i + 2); t.Add(i); t.Add(i + 2); t.Add(i + 1);
     }
 
     // çapraz dörtgen sprite (ağaç, çalı): alfa kesmeli doku

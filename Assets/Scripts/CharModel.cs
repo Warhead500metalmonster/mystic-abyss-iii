@@ -32,6 +32,7 @@ public partial class CharModel : MonoBehaviour
         }
     }
 
+    public static (string armor, string gloves, string tex) ArmFit() { var f = FitFor("mini/character-male-a", "Player"); return (f.armor, f.gloves, f.armorTex); }
     static Fit FitFor(string spec, string who)
     {
         string n = spec.Contains("/") ? spec.Substring(spec.IndexOf('/') + 1) : spec; var f = new Fit();
@@ -105,7 +106,7 @@ public partial class CharModel : MonoBehaviour
                 if (f.helm != "") r.Add(pf + f.helm, f.tint); else if (f.hair > 0) r.Add(pf + "hair_" + f.hair, f.hairTint);
                 if (who is "Player" or "PreviewRoot" && Game.race == "elf" && f.helm == "") r.Add(Gfx.ElfEars(r.d), Gfx.Mat(new Color(0.95f, 0.79f, 0.66f)));
             }
-            if (f.eyes.HasValue) { var h = r.Bone("head"); foreach (int s2 in new[] { -1, 1 }) { var e = Gfx.Box(h, new Vector3(0.045f, 0.03f, 0.03f), Vector3.zero, f.eyes.Value, default, 0.9f); e.transform.position = r.transform.TransformPoint(new Vector3(0.085f * s2, 3.925f, f.skeleton ? 0.2f : 0.232f)); e.transform.rotation = r.transform.rotation; } }
+            if (f.eyes.HasValue) { var h = r.Bone("head"); foreach (int s2 in new[] { -1, 1 }) { var e = Gfx.Box(h, new Vector3(0.045f, 0.03f, 0.03f), Vector3.zero, f.eyes.Value, default, 0.9f); e.transform.position = r.transform.TransformPoint(f.skeleton ? new Vector3(0.125f * s2, 3.985f, 0.43f) : new Vector3(0.085f * s2, 3.925f, 0.232f)); e.transform.rotation = r.transform.rotation; } }
             cm.handR = r.Bone("wep_pos_R"); cm.handL = r.Bone("wep_pos_L"); if (f.skeleton) cm.breed = "bones"; else if (spec.Contains("zombie")) cm.breed = "zombie";
         }
         cm.rig = r; cm.body = r.gameObject; cm.lastPos = holder.transform.position; cm.time = Random.value * 10; cm.phase = Random.value; cm.foe = holder.GetComponentInParent<Enemy>();

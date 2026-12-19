@@ -1,0 +1,42 @@
+Mystic Abyss III - indirilen modeller (hepsi CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+Kaynak: https://opengameart.org/content/<ad>  |  0.6.0
+
+Medieval House Pack                        hreikin  -  https://opengameart.org/content/medieval-house-pack
+PSX style medieval house                   creature  -  https://opengameart.org/content/psx-style-medieval-house
+PSX style medieval keep                    creature  -  https://opengameart.org/content/psx-style-medieval-keep
+Old Medieval House                         spiral  -  https://opengameart.org/content/old-medieval-house
+Medieval Gatehouse                         hreikin  -  https://opengameart.org/content/medieval-gatehouse
+Medieval Smith Pack                        hreikin  -  https://opengameart.org/content/medieval-smith-pack
+Medieval Props Pack 2                      hreikin  -  https://opengameart.org/content/medieval-props-pack-2
+3TD Fantasy Ruins Pack                     hreikin  -  https://opengameart.org/content/3td-fantasy-ruins-pack
+3D Castle / Dungeon Tileset Extended       rubberduck  -  https://opengameart.org/content/3d-castle-dungeon-tileset-extended
+fantasy torch pack 1                       rubberduck  -  https://opengameart.org/content/fantasy-torch-pack-1
+Medieval Tents                             anyrpg  -  https://opengameart.org/content/medieval-tents
+Medieval Fountains                         anyrpg  -  https://opengameart.org/content/medieval-fountains
+Medieval Cage                              anyrpg  -  https://opengameart.org/content/medieval-cage
+Large Crystal                              anyrpg  -  https://opengameart.org/content/large-crystal
+Merchant tent v2                           yd  -  https://opengameart.org/content/merchant-tent-v2
+Potions                                    yd  -  https://opengameart.org/content/potions-6
+Scrolls                                    yd  -  https://opengameart.org/content/scrolls-0
+Archery Set                                yd  -  https://opengameart.org/content/archery-set
+Lowpoly Wood Signs                         ipoly3d  -  https://opengameart.org/content/lowpoly-wood-signs
+Gas Wall Lantern 3D Model                  codeinfernogames  -  https://opengameart.org/content/gas-wall-lantern-3d-model
+medieval street lamp                       polygondan  -  https://opengameart.org/content/medieval-street-lamp
+Cemetery                                   savino  -  https://opengameart.org/content/cemetery
+tomb                                       zerberros  -  https://opengameart.org/content/tomb
+mausoleum_1                                paul-wortmann  -  https://opengameart.org/content/mausoleum1
+Coffin                                     paul-wortmann  -  https://opengameart.org/content/coffin-0
+bloody altar                               paul-wortmann  -  https://opengameart.org/content/bloody-altar
+3D dungeon debris - skull and bones        paul-wortmann  -  https://opengameart.org/content/3d-dungeon-debris-skull-and-bones
+Broken Stone Slab                          kutejnikov  -  https://opengameart.org/content/broken-stone-slab
+Book                                       kutejnikov  -  https://opengameart.org/content/book-2
+Human Heart                                scribe  -  https://opengameart.org/content/human-heart
+LowPoly Crystals                           aredon  -  https://opengameart.org/content/lowpoly-crystals
+Hay Bale                                   mish7913  -  https://opengameart.org/content/hay-bale-0
+Rope Fence                                 clint-bellanger  -  https://opengameart.org/content/rope-fence
+Medieval Village MegaKit (vines)           quaternius  -  https://opengameart.org/content/medieval-village-megakit
+LowPoly Rigged skeleton (With IK)          zisongbr  -  https://opengameart.org/content/lowpoly-rigged-skeleton-with-ik-blend
+Alien Bug Animated                         cdmir  -  https://opengameart.org/content/alien-bug-animated
+
+Poly Haven (CC0, https://polyhaven.com): rock_07, rock_09, moon_rock_02, boulder_01, rock_face_01, sweet_potato, grass_medium_01, grass_bermuda_01 ve 0.5.0 bitkileri
+Bitki paketi: OpenGameArt "plant-pack-1" (CC0)

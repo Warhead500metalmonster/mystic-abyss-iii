@@ -147,8 +147,9 @@ public partial class World : MonoBehaviour
         SetupSky();
         SetupWater();
         // yerleşimlerin modelleri yüklenirken hazırlanır, yolda takılma olmaz
-        foreach (var r in new[] { "props", "tavern", "craft", "build", "weapons", "male", "female", "monk" }) { var rd = RigData.Load(r); if (r is "props" or "tavern" or "craft") foreach (var pt in rd.parts.Values) RigData.Mats(pt, Color.white); }
-        foreach (var dn in new[] { "survival/fence-fortified", "castle/tower-square", "town/lantern", "town/stall-red", "town/stall-green", "town/fence", "town/fountain-square", "town/fountain-round", "nature/plant_bushSmall", "nature/tent_detailedOpen", "survival/tent", "graveyard/stone-wall", "graveyard/stone-wall-damaged" }) Destroy(Deco.Build(dn));
+        foreach (var r in new[] { "props", "tavern", "craft", "build", "ext", "skel", "bug", "weapons", "male", "female", "monk" }) { var rd = RigData.Load(r); if (r is "props" or "tavern" or "craft" or "ext") foreach (var pt in rd.parts.Values) RigData.Mats(pt, Color.white); }
+        foreach (var dn in new[] { "survival/fence-fortified", "gatehouse", "keep", "town/lantern", "town/stall-red", "town/stall-green", "town/fence", "town/fountain-square", "town/fountain-round", "nature/plant_bushSmall", "nature/tent_detailedOpen", "survival/tent", "graveyard/stone-wall", "graveyard/stone-wall-damaged" }) Destroy(Deco.Build(dn));
+        Ext.Bake(); Ext.Warm("ext", "rock_largeA", "rock_largeB", "rock_tallB", "rock_tallC", "rubble");
     }
 
     void P(string id, Vector3 p, string name, string kind) => pois[id] = new Poi { id = id, pos = p, name = name, kind = kind };
@@ -158,7 +159,7 @@ public partial class World : MonoBehaviour
         groundMat = new Material(Resources.Load<Material>("Mats/PS1Terrain"));
         groundMat.SetTexture("_Grass", Gfx.Tex("grass")); groundMat.SetTexture("_Dirt", Gfx.Tex("dirt"));
         groundMat.SetTexture("_Rock", Gfx.Tex("wall_rock")); groundMat.SetTexture("_Sand", Gfx.Tex("sand")); groundMat.SetTexture("_Forest", Gfx.Tex("forest")); groundMat.SetTexture("_Snow", Gfx.Tex("snow")); groundMat.SetTexture("_Cobble", Gfx.Tex("cobble"));
-        Material S(string tex, Color c) { var m = new Material(Gfx.MatTex(Gfx.Tex(tex), c, 0, true, 0.45f)); m.SetFloat("_Affine", 0); m.SetFloat("_Billboard", 1); return m; }
+        Material S(string tex, Color c) { var m = new Material(Gfx.MatTex(Gfx.Tex(tex), c, 0, true, 0.45f)); m.SetFloat("_Affine", 0); m.SetFloat("_Billboard", 2); return m; }
         Material F(string tex, Color c) { var m = S(tex, c); m.SetFloat("_Sway", 0.09f); m.SetFloat("_Far", Cfg.Get("grassd")); return m; }
         grassMats = new[] { F("tuft", new Color(0.92f, 1.0f, 0.82f)), F("grass_tall", new Color(0.95f, 1.0f, 0.85f)), F("fern", new Color(0.62f, 0.5f, 0.5f)), F("fl_pink", Color.white), F("fl_red", Color.white), F("fl_white", new Color(0.95f, 0.92f, 0.85f)), F("fl_purple", Color.white), F("fl_yellow", Color.white), F("tuft", new Color(1.35f, 1.15f, 0.8f)) };
         spriteMats = new[] { S("fir", new Color(0.8f, 0.92f, 0.88f)), S("wide-tree", new Color(0.78f, 1.12f, 0.95f)), S("pear-tree", new Color(0.85f, 1.1f, 0.95f)), S("red-tree", new Color(1.25f, 1.0f, 0.9f)), S("tree_dead", new Color(1.3f, 1.25f, 1.2f)),
@@ -295,7 +296,7 @@ public partial class World : MonoBehaviour
         moon.transform.rotation = Quaternion.LookRotation(-md.normalized);
         moon.intensity = (1 - day) * 0.22f; moon.color = new Color(0.5f, 0.45f, 1f);
         var amb = Color.Lerp(new Color(0.042f, 0.034f, 0.1f), new Color(0.185f, 0.215f, 0.3f), day); amb = Color.Lerp(amb, new Color(0.34f, 0.17f, 0.2f), dusk * 0.5f);
-        Mood.dark = Mathf.Clamp01(1 - day * 2.4f) * 0.8f; Mood.motes = 0.3f; Mood.mote = new Color(0.75f, 0.9f, 0.35f);
+        RayLight.inside = false; RayLight.wet = 0.2f; RayLight.puddle = 0.62f; Mood.dark = Mathf.Clamp01(1 - day * 2.4f) * 0.8f; Mood.motes = 0.3f; Mood.mote = new Color(0.75f, 0.9f, 0.35f);
         Shader.SetGlobalColor("_MA_Ambient", amb); Shader.SetGlobalColor("_MA_Ground", Color.Lerp(new Color(0.01f, 0.008f, 0.016f), new Color(0.06f, 0.055f, 0.035f), day)); Shader.SetGlobalVector("_MA_Water", new Vector4(WATER_Y, underwater ? 1 : 0, day * 0.9f, 1));
         RenderSettings.ambientLight = amb;
         var fog = Color.Lerp(new Color(0.024f, 0.014f, 0.06f), new Color(0.5f, 0.57f, 0.7f), day);
@@ -551,7 +552,7 @@ public partial class World : MonoBehaviour
             if (hh < WATER_Y + 0.7f || hh > 60) continue;
             if (Blocked(wx, wz, local, kind >= 5 && kind < 8 ? 2.4f : 4f)) continue;
             var p = new Vector3(wx, hh - 0.12f, wz);
-            if (kind == 8) { float r = 0.7f + size * size * 2.2f; veg.Rock(p + Vector3.up * r * 0.25f, r, Color.white * tint * 1.7f, rockMat, rng); if (size > 0.4f) veg.Rock(p + new Vector3(r, r * 0.1f, r * 0.4f), r * 0.5f, Color.white * tint * 1.6f, rockMat, rng); d.trunks.Add((p, r * 0.8f)); continue; }
+            if (kind == 8) { float r = 0.7f + size * size * 2.2f; veg.Part(ROCKS[rng.Next(4)], p - Vector3.up * r * 0.18f, rot, r * 1.45f, Color.white * tint * 1.15f); if (size > 0.4f) veg.Part(ROCKS[rng.Next(4)], p + new Vector3(r * 1.1f, -r * 0.12f, r * 0.45f), rot * 2.3f, r * 0.7f, Color.white * tint * 1.1f); d.trunks.Add((p, r * 0.8f)); continue; }
             if (kind < 5)
             {
                 // Trees.all: 0-1 iğne yapraklı, 2 ulu ağaç, 3 geniş, 4 huş, 5 fidan
@@ -559,7 +560,7 @@ public partial class World : MonoBehaviour
                 float th = tk switch { 0 => 10 + size * 8, 1 => 8 + size * 7, 2 => 12 + size * 7, 3 => 8 + size * 4, 4 => 8.5f + size * 4, _ => 3.5f + size * 2.5f };
                 var tc = (kind == 3 ? new Color(1.9f, 0.78f, 0.42f) : tk < 2 ? new Color(0.82f, 1.0f, 0.95f) : new Color(1.02f, 1.04f, 0.85f)) * tint;
                 d.trees.Add((tk, p, rot * 0.07f, th, tc)); d.trunks.Add((p, tk == 5 ? 0.12f : tk == 2 ? 0.55f : 0.32f));
-                veg.Sprite(p, th * Trees.all[tk].radius * 2, th, Trees.all[tk].sprite, tc, 0.9f);
+                veg.Sprite(p, th * Trees.all[tk].radius * 2, th, Trees.all[tk].sprite, tc, 0.9f, 2);
                 Shade(wx, wz, tk == 5 ? 1.5f : Mathf.Max(2.2f, th * Trees.all[tk].radius * 0.8f), 0.5f);
                 continue;
             }
@@ -567,11 +568,11 @@ public partial class World : MonoBehaviour
             {
                 // 3B çalılar: yuvarlak yapraklı, söğüt, böğürtlen; ısırgan ve labada
                 int pk = kind == 5 ? (rot < 62 ? Trees.BUSH : Trees.NETTLE) : kind == 6 ? Trees.BERRY : rot < 55 ? Trees.WILLOW : Trees.DOCK; float ph = pk == Trees.DOCK ? 0.4f + size * 0.25f : pk == Trees.NETTLE ? 0.9f + size * 0.5f : 1.0f + size * 0.9f; var pc = new Color(tint, tint, tint * 0.95f);
-                d.trees.Add((pk, p + Vector3.up * 0.07f, rot * 0.07f, ph, pc)); veg.Sprite(p + Vector3.up * 0.07f, ph * Trees.all[pk].radius * 2, ph, Trees.all[pk].sprite, pc, 0.9f); if (ph > 1) Shade(wx, wz, ph * 0.9f, 0.35f); continue;
+                d.trees.Add((pk, p + Vector3.up * 0.07f, rot * 0.07f, ph, pc)); veg.Sprite(p + Vector3.up * 0.07f, ph * Trees.all[pk].radius * 2, ph, Trees.all[pk].sprite, pc, 0.9f, 2); if (ph > 1) Shade(wx, wz, ph * 0.9f, 0.35f); continue;
             }
             float H = kind switch { 0 => 9 + size * 8, 1 => 7.5f + size * 4, 2 => 6.5f + size * 2, 3 => 6 + size * 3, 4 => 3.5f + size * 3, 5 => 1.5f + size * 0.8f, 6 => 1.4f + size, _ => 1f + size * 0.6f };
             float W = H * (kind == 0 ? 0.85f : 1.05f);
-            veg.Sprite(p, W, H, spriteMats[kind], new Color(tint, tint, tint * 0.95f));
+            veg.Sprite(p, W, H, spriteMats[kind], new Color(tint, tint, tint * 0.95f), 0.65f, 2);
             if (kind < 5) d.trunks.Add((p, kind == 4 ? 0.15f : 0.35f));
         }
         return d;
@@ -684,6 +685,7 @@ public partial class World : MonoBehaviour
 
     // ================================================================= yapı yardımcıları
     // Kenney modelini zemine (alt-orta) oturtur
+    static readonly string[] ROCKS = { "rock_largeA", "rock_largeB", "rock_tallB", "rock_tallC" };
     Transform Place(string path, Transform parent, Vector3 worldPos, float rotY, float height, bool collide = true)
     {
         var p = Gfx.ModelPivoted(path, parent, height, new Vector3(0.5f, 0, 0.5f));
@@ -691,7 +693,8 @@ public partial class World : MonoBehaviour
         p.rotation = Quaternion.Euler(0, rotY, 0);
         string pn = path.Substring(path.LastIndexOfAny(new[] { '/', ':' }) + 1); if (PhysProp.Is(pn)) { PhysProp.Make(p.gameObject, pn); return p; }
         foreach (var mf in p.GetComponentsInChildren<MeshFilter>()) statics.Add(mf.gameObject);
-        if (collide)
+        if (collide && Ext.SOLID.Contains(pn)) foreach (var mf in p.GetComponentsInChildren<MeshFilter>()) Ext.Solid(mf.gameObject);
+        else if (collide)
         {
             var bb = new Bounds(); bool first = true;
             foreach (var mf in p.GetComponentsInChildren<MeshFilter>())
@@ -722,131 +725,32 @@ public partial class World : MonoBehaviour
     public PhysProp Place2(string path, Vector3 at) => Place(path, transform, Ground(at), 0, 0.8f).GetComponent<PhysProp>();
     public float FlowerAt(Vector3 q) { if (Blocked(q.x, q.z, segs, 6)) return -9; float sl = 0, h0 = Height(q.x, q.z); for (int i = 0; i < 6; i++) { var e = Quaternion.Euler(0, i * 60, 0) * Vector3.forward * 12; sl = Mathf.Max(sl, Mathf.Abs(Height(q.x + e.x, q.z + e.z) - h0)); } if (sl > 3.2f) return -9; float fo = Fbm(q.x * 0.006f, q.z * 0.006f, 2); return Fbm(q.x * 0.017f + 300, q.z * 0.017f, 2) - Mathf.Max(0, fo) * 4; }
 
-    // Ortaçağ evi: PS1 dokulu karolar (Kenney Retro Textures Fantasy). Taş / çatkılı alt kat, çıkmalı üst kat, gerçek kapı-pencere dokuları.
-    static readonly string[] TIMBER = { "wall_timber_structure", "wall_timber_structure_horizontal", "wall_timber_structure_vertical", "wall_timber_structure_diagonal", "wall_timber_structure_cross" };
-    void House(Transform root, Vector3 pos, float rotY, int wn, int dn, bool stone, Color roofC, System.Random rng, bool big = false)
+    // İndirilen hazır evler (hreikin, creature, spiral, System G6; hepsi CC0). Kapı +Z'de.
+    class Model { public string rig = "ext", part; public float w, d, h, s = 1, dx, dz, rot; public Vector3 ch; }
+    static readonly Model[] HOUSES = {
+        new() { part = "house_a", w = 16.5f, d = 8.5f, h = 11.8f, dx = 2.6f, dz = 2.7f, ch = new(0.6f, 11.4f, -0.3f) },
+        new() { part = "house_c", w = 13.2f, d = 8.5f, h = 14.4f, dx = -5f, dz = 1.2f, ch = new(-2f, 9, 0) },
+        new() { part = "house_b", w = 13.5f, d = 9.5f, h = 8.3f, dx = -0.2f, dz = 4.4f, s = 0.82f, ch = new(1.5f, 8.2f, -1) },
+        new() { part = "house_d", w = 15.1f, d = 10.1f, h = 8.7f, dx = 0, dz = 3.5f, s = 0.78f, ch = new(1, 8.6f, 0) },
+        new() { part = "house_e", w = 4.2f, d = 7f, h = 7.5f, dx = 0, dz = 2.6f, s = 1.08f, ch = new(0.6f, 7.2f, 0) },
+        new() { part = "house_f", w = 6.9f, d = 4.9f, h = 4.5f, dx = -1.2f, dz = 2.2f, s = 1.12f, ch = new(1.5f, 4.2f, 0) },
+        new() { rig = "build", part = "house_wood", w = 14.7f, d = 10.6f, h = 10.7f, dx = 0, dz = 5f, s = 0.5f, ch = new(3, 9.5f, 0) },
+    };
+    Transform House(Transform root, Vector3 pos, float rotY, int kind, System.Random rng, bool big = false)
     {
-        var hgo = new GameObject("House").transform; hgo.SetParent(root, true);
-        hgo.position = pos; hgo.rotation = Quaternion.Euler(0, rotY, 0);
-        float w = wn * 2.4f, d = dn * 2.4f;
-        bool two = big || rng.NextDouble() < 0.4;
-        var mb = new MB(); mb.texel = 2; var lit = new MB();
-        Material D(string t) => Gfx.DM(t, Color.white);
-        var found = D("wall_stone"); var beamM = D("wood"); var plasterM = D("plaster"); var shutM = D("P/shutter"); bool shutters = rng.NextDouble() < 0.7; Color[] SC = { new(0.55f, 0.75f, 0.6f), new(0.6f, 0.72f, 0.9f), new(0.95f, 0.6f, 0.5f), new(1, 0.95f, 0.85f) }; var shutC = SC[rng.Next(4)];
-        string roofT = roofC.b > roofC.r ? "roof_clay_grey_center" : roofC.r > 0.6f || roofC.g < 0.19f ? "roof_tiles" : "thatch";
-        var roofM = D(roofT);
-        Color warm = new(1, 0.94f, 0.85f), beamC = new(0.85f, 0.75f, 0.65f);
-        float vr = 0.9f + (float)rng.NextDouble() * 0.12f;
-        Color wallC = stone ? new Color(0.95f * vr, 0.9f * vr, 0.84f * vr) : new Color(vr, vr * 0.97f, vr * 0.9f);
-        string lowT = stone ? (rng.NextDouble() < 0.5 ? "wall_stone" : "wall_brick_stone_center") : null;
-        mb.Box(new Vector3(0, -0.45f, 0), new Vector3(w + 0.3f, 1.5f, d + 0.3f), new Color(0.75f, 0.72f, 0.68f), found);
-        void Pane(MB m, Vector3 c, Vector3 outN, float pw, float ph, Material mat, float off, Color col)
-        {
-            var r = Vector3.Cross(outN, Vector3.up) * pw / 2; var u = Vector3.up * ph / 2; c += outN * off;
-            m.QuadUV(c - r - u, c + r - u, c + r + u, c - r + u, col, mat, Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
-        }
-        void Frame(Vector3 c, Vector3 outN, float pw, float ph)
-        {
-            var q = Quaternion.LookRotation(outN); var r = Vector3.Cross(outN, Vector3.up);
-            mb.Box(c + Vector3.up * (ph / 2 + 0.05f) + outN * 0.06f, new Vector3(pw + 0.3f, 0.12f, 0.2f), beamC, beamM, q);
-            mb.Box(c - Vector3.up * (ph / 2 + 0.04f) + outN * 0.08f, new Vector3(pw + 0.24f, 0.1f, 0.24f), beamC, beamM, q);
-        }
-        void Floor(float fw, float fd, float y, float h, bool lower)
-        {
-            foreach (var outN in new[] { Vector3.forward, Vector3.back, Vector3.right, Vector3.left })
-            {
-                bool fb = outN.x == 0; float L = fb ? fw : fd; int n = Mathf.Max(2, Mathf.RoundToInt(L / 1.6f)); float tw = L / n;
-                var right = Vector3.Cross(outN, Vector3.up);
-                var start = outN * (fb ? fd : fw) / 2 - right * L / 2 + Vector3.up * y;
-                int door = lower && outN == Vector3.forward ? n / 2 : -9;
-                int lastWin = -5;
-                for (int i = 0; i < n; i++)
-                {
-                    bool isDoor = i == door; bool win = !isDoor && Mathf.Abs(i - door) > 0 && i - lastWin > 1 && rng.NextDouble() < (lower ? 0.45 : 0.6);
-                    string tex = lower && stone ? lowT : isDoor || win ? TIMBER[0] : TIMBER[rng.Next(TIMBER.Length)];
-                    var a = start + right * tw * i; var b = a + right * tw; var up = Vector3.up * h; var mid = (a + b) / 2;
-                    if (lower && stone) mb.Quad(a, b, b + up, a + up, wallC, D(lowT));
-                    else
-                    {
-                        // sıva + duvardan çıkan gerçek kirişler
-                        mb.Quad(a, b, b + up, a + up, wallC, plasterM); void Bm(Vector3 p0, Vector3 p1, float wd) => mb.Box((p0 + p1) / 2 + outN * 0.035f, new Vector3(wd, 0.13f, (p1 - p0).magnitude), beamC * (0.92f + (float)rng.NextDouble() * 0.16f), beamM, Quaternion.LookRotation(p1 - p0, outN));
-                        var hm = up * 0.46f; Bm(a, a + up, 0.17f); if (i == n - 1) Bm(b, b + up, 0.17f); Bm(a + up * 0.02f, b + up * 0.02f, 0.2f); Bm(a + up * 0.98f, b + up * 0.98f, 0.2f);
-                        if (!isDoor && !win) { Bm(a + hm, b + hm, 0.14f); int kd = rng.Next(5); if (kd == 0) { Bm(a + up * 0.04f, b + hm, 0.13f); } else if (kd == 1) { Bm(b + up * 0.04f, a + hm, 0.13f); } else if (kd == 2) { Bm(a + up * 0.04f, b + hm, 0.13f); Bm(b + up * 0.04f, a + hm, 0.13f); } else if (kd == 3) Bm(mid, mid + hm, 0.13f); }
-                        else if (win) Bm(a + up * 0.3f, b + up * 0.3f, 0.14f);
-                    }
-                    if (isDoor)
-                    {
-                        var c = mid + Vector3.up * 1.12f;
-                        Pane(mb, c, outN, big ? 1.5f : 1.25f, 2.24f, D(rng.NextDouble() < 0.5 ? "door_wood_window" : "door_wood_handle"), 0.05f, warm);
-                        Frame(c, outN, big ? 1.5f : 1.25f, 2.24f);
-                        mb.Box(mid + outN * 0.45f - Vector3.up * 0.12f, new Vector3(1.7f, 0.25f, 0.9f), warm * 0.9f, found, Quaternion.LookRotation(outN));
-                    }
-                    else if (win)
-                    {
-                        lastWin = i; var c = mid + Vector3.up * (h * 0.56f); string wt = lower && stone ? "window_tall_rounded" : "window_square_divided";
-                        float ph = wt.Contains("tall") ? 1.5f : 1.0f, pw = wt.Contains("tall") ? 0.85f : 1.0f;
-                        Pane(mb, c, outN, pw, ph, Gfx.MatTex(Gfx.Tex(wt), Color.white, 0, true, 0.5f), 0.05f, warm); Frame(c, outN, pw, ph);
-                        if (shutters) foreach (int sh in new[] { -1, 1 }) mb.Box(c + right * sh * (pw * 0.5f + 0.2f) + outN * 0.1f, new Vector3(0.36f, ph + 0.04f, 0.05f), shutC, shutM, Quaternion.LookRotation(outN) * Quaternion.Euler(0, sh * 9, 0));
-                        if (rng.NextDouble() < 0.75) Pane(lit, c, outN, pw, ph, Gfx.MatTex(Gfx.Tex(wt + "_lit"), new Color(1, 0.86f, 0.6f), 0, true, 0.5f, true), 0.065f, Color.white);
-                    }
-                }
-            }
-            foreach (var sx in new[] { -1, 1 }) foreach (var sz in new[] { -1, 1 }) mb.Box(new Vector3(sx * fw / 2, y + h / 2, sz * fd / 2), new Vector3(0.24f, h, 0.24f), lower && stone ? warm * 0.85f : beamC, lower && stone ? found : beamM);
-        }
-        float y0 = 0.3f, h1 = 3.1f, h2 = 2.7f, rw = w, rd = d, roofY = y0 + h1;
-        Floor(w, d, y0, h1, true);
-        if (two)
-        {
-            rw = w + 0.6f; rd = d + 0.6f;
-            mb.Box(new Vector3(0, roofY + 0.08f, 0), new Vector3(rw + 0.1f, 0.24f, rd + 0.1f), beamC, beamM);
-            // çıkma payandaları
-            for (int i = 0; i <= wn; i++) foreach (var s in new[] { -1, 1 }) mb.Box(new Vector3(-w / 2 + i * w / wn, roofY - 0.18f, s * (d / 2 + 0.12f)), new Vector3(0.16f, 0.36f, 0.36f), beamC, beamM);
-            Floor(rw, rd, roofY + 0.2f, h2, false); roofY += 0.2f + h2;
-        }
-        bool alongX = rw >= rd;
-        float span = alongX ? rd : rw, len = (alongX ? rw : rd) + 0.9f, pitch = roofT == "thatch" ? 46f : 40f, tan = Mathf.Tan(pitch * Mathf.Deg2Rad), rise = span * 0.5f * tan, over = 0.55f;
-        Vector3 Ax(float along, float y, float across) => alongX ? new Vector3(along, y, across) : new Vector3(across, y, -along);
-        float ey = roofY - over * tan + 0.12f, ry = roofY + rise + 0.12f, e = span / 2 + over;
-        foreach (var s in new[] { -1, 1 })
-        {
-            Vector3 l = Ax(-s * len / 2, ey, s * e), r = Ax(s * len / 2, ey, s * e), rt = Ax(s * len / 2, ry, 0), lt = Ax(-s * len / 2, ry, 0);
-            // dış yüz: yukarı bakan sarım
-            if (Vector3.Cross(lt - l, r - l).y < 0) { (l, r) = (r, l); (lt, rt) = (rt, lt); }
-            int nu = Mathf.Max(2, Mathf.RoundToInt(len / 2f));
-            mb.Grid(l, r, rt, lt, nu, 2, roofT == "thatch" ? new Color(1, 0.93f, 0.78f) : warm, roofM);
-            var dn2 = Vector3.down * 0.18f;
-            mb.Quad(r + dn2, l + dn2, lt + dn2, rt + dn2, beamC * 0.55f, beamM);                     // alt yüz
-            mb.Quad(l + dn2, r + dn2, r, l, roofT == "thatch" ? new Color(0.75f, 0.66f, 0.5f) : beamC, roofT == "thatch" ? roofM : beamM); // saçak kenarı
-            foreach (var g in new[] { -1, 1 }) { var a = Ax(g * len / 2, ey, s * e); var b = Ax(g * len / 2, ry, 0); mb.Box((a + b) / 2 - Vector3.up * 0.1f, new Vector3(0.14f, 0.26f, (b - a).magnitude + 0.1f), beamC, beamM, Quaternion.LookRotation(b - a)); }
-        }
-        mb.Box(new Vector3(0, ry + 0.02f, 0), alongX ? new Vector3(len, 0.18f, 0.28f) : new Vector3(0.28f, 0.18f, len), beamC, beamM);
-        foreach (var s in new[] { -1, 1 })
-        {
-            float al = s * (alongX ? rw : rd) / 2; Vector3 A = Ax(al, roofY, -span / 2), B = Ax(al, roofY, span / 2), C = Ax(al, roofY + rise, 0); var outN = Ax(s, 0, 0);
-            if (Vector3.Dot(Vector3.Cross(C - A, B - A), outN) < 0) (A, B) = (B, A);
-            mb.Tri(A, B, C, wallC, D("wall_timber"));
-            var m = (A + B) / 2; mb.Box(Vector3.Lerp(m, C, 0.5f) + outN * 0.04f, alongX ? new Vector3(0.1f, rise, 0.18f) : new Vector3(0.18f, rise, 0.1f), beamC, beamM);
-            mb.Box(m + Vector3.up * rise * 0.35f + outN * 0.05f, alongX ? new Vector3(0.1f, 0.18f, span * 0.62f) : new Vector3(span * 0.62f, 0.18f, 0.1f), beamC, beamM);
-        }
-        var chimP = Ax((alongX ? rw : rd) * 0.27f, roofY + rise * 0.55f, span * 0.2f);
-        mb.Box(chimP + Vector3.up * 0.7f, new Vector3(0.75f, 2.6f, 0.75f), warm * 0.85f, D("wall_brick_small_stone"));
-        mb.Box(chimP + Vector3.up * 2.05f, new Vector3(0.95f, 0.2f, 0.95f), warm * 0.7f, found);
-        statics.Add(Gfx.MeshObj(hgo, mb, "HouseMesh")); houseList.Add(new HouseAt { t = hgo, w = w, d = d });
-        if (lit.Count > 0) nightGlows.Add(Gfx.MeshObj(hgo, lit, "WindowsLit"));
-        if (rng.NextDouble() < 0.75) Smoke(hgo, hgo.TransformPoint(chimP + Vector3.up * 2.2f), 1);
-        var bc = hgo.gameObject.AddComponent<BoxCollider>();
-        bc.center = new Vector3(0, roofY * 0.5f, 0); bc.size = new Vector3(w + 0.1f, roofY, d + 0.1f);
+        var m = HOUSES[kind]; var hgo = new GameObject("House").transform; hgo.SetParent(root, true); hgo.SetPositionAndRotation(pos, Quaternion.Euler(0, rotY, 0)); float s = m.s * (big ? 1 : 0.96f + (float)rng.NextDouble() * 0.08f), w = m.w * s, d = m.d * s;
+        var g = Ext.Make(m.part, hgo, Vector3.down * 0.12f, m.rot, m.h * s * (Ext.Size(m.part, m.rig).size.y / m.h), null, 0, m.rig); float gs = s; g.transform.localScale = Vector3.one * gs; Ext.Solid(g); statics.Add(g); houseList.Add(new HouseAt { t = hgo, w = w, d = d });
+        if (m.rig == "ext" && Ext.Has(m.part + "_lit")) { var l = Ext.Make(m.part + "_lit", hgo, Vector3.down * 0.12f, m.rot, 0, new Color(1, 0.9f, 0.72f), 0.8f); l.transform.localScale = Vector3.one * gs * 1.0015f; nightGlows.Add(l); }
+        if (big || rng.NextDouble() < 0.75) Smoke(hgo, hgo.TransformPoint(m.ch * s), 1);
         for (int i = 0; i < 3; i++)
         {
-            if (rng.NextDouble() < 0.4) continue;
-            float sx = rng.NextDouble() < 0.5 ? -1 : 1; string pn = new[] { "survival/barrel", "survival/box-large", "survival/barrel" }[i];
-            var lp2 = new Vector3(sx * (w * 0.5f - 0.5f - i * 0.9f), 0, d / 2 + 0.75f); if (Mathf.Abs(lp2.x) < 1.6f) continue;
+            if (rng.NextDouble() < 0.4) continue; float sx = rng.NextDouble() < 0.5 ? -1 : 1; string pn = new[] { "survival/barrel", "survival/box-large", "survival/barrel" }[i];
+            var lp2 = new Vector3(sx * (w * 0.5f - 0.5f - i * 0.9f), 0, d / 2 + 0.75f); if (Mathf.Abs(lp2.x - m.dx * s) < 1.6f) continue;
             Place(pn, hgo, Ground(hgo.TransformPoint(lp2)), rotY + (float)rng.NextDouble() * 30, 0.85f + (float)rng.NextDouble() * 0.2f);
         }
         // kapı feneri
-        var lp = hgo.TransformPoint(new Vector3(1.3f, 2.3f, d / 2 + 0.35f));
-        var lm = Gfx.Box(hgo, new Vector3(0.18f, 0.26f, 0.18f), new Vector3(1.3f, 2.3f, d / 2 + 0.3f), new Color(1, 0.78f, 0.4f), default, 1.5f); nightGlows.Add(lm);
-        if (big || rng.NextDouble() < 0.45) { var l = Gfx.PointLight(hgo, new Vector3(1.3f, 2.4f, d / 2 + 0.6f), new Color(1, 0.52f, 0.2f), 2.2f, 10); nightLights.Add(l); }
+        var lp = new Vector3((m.dx + 1.05f) * s, 2.35f, (m.dz + 0.25f) * s); statics.Add(Ext.Make("walllamp", hgo, lp, 0, 0.55f)); if (big || rng.NextDouble() < 0.6) nightLights.Add(Gfx.PointLight(hgo, lp + new Vector3(0, -0.1f, 0.55f), new Color(1, 0.52f, 0.2f), 2.2f, 10));
+        return hgo;
     }
 
     public void Smoke(Transform parent, Vector3 worldPos, float scale)
@@ -938,12 +842,9 @@ public partial class World : MonoBehaviour
     void HangSign(Transform root, Vector3 at, float rotY, string icon)
     {
         var r = new GameObject("HangSign").transform; r.SetParent(root, false); r.position = Ground(at); r.rotation = Quaternion.Euler(0, rotY, 0);
-        var wood = Gfx.DM("planks", new Color(0.42f, 0.3f, 0.21f)); var iron = new Color(0.16f, 0.15f, 0.16f);
-        Gfx.Box(r, new Vector3(0.17f, 3.1f, 0.17f), new Vector3(0, 1.55f, 0), wood); Gfx.Box(r, new Vector3(1.3f, 0.12f, 0.12f), new Vector3(0.55f, 2.85f, 0), wood);
-        Gfx.Box(r, new Vector3(0.62f, 0.08f, 0.08f), new Vector3(0.24f, 2.58f, 0), wood, new Vector3(0, 0, 45));
-        var sw = new GameObject("Plate").transform; sw.SetParent(r, false); sw.localPosition = new Vector3(0.65f, 2.8f, 0);
-        foreach (var x in new[] { -0.29f, 0.29f }) Gfx.Box(sw, new Vector3(0.03f, 0.22f, 0.03f), new Vector3(x, -0.1f, 0), iron);
-        Gfx.Box(sw, new Vector3(0.9f, 0.9f, 0.06f), new Vector3(0, -0.65f, 0), Gfx.TexMat(icon, Color.white)); var sg = sw.gameObject.AddComponent<Swing>(); sg.len = 0.7f; sg.mask = new Vector2(1, 0.12f);
+        Ext.Make("sign_post", r, Vector3.zero, 180);
+        var sw = new GameObject("Plate").transform; sw.SetParent(r, false); sw.localPosition = new Vector3(1.02f, 2.73f, 0); Ext.Make("sign_plate", sw, Vector3.zero, 180);
+        Gfx.Box(sw, new Vector3(0.8f, 0.8f, 0.1f), new Vector3(0, -0.74f, 0.075f), Gfx.TexMat(icon, Color.white)); var sg = sw.gameObject.AddComponent<Swing>(); sg.len = 0.7f; sg.mask = new Vector2(1, 0.12f);
         var post = r.gameObject.AddComponent<CapsuleCollider>(); post.radius = 0.12f; post.height = 3; post.center = Vector3.up * 1.5f;
     }
 
@@ -951,16 +852,14 @@ public partial class World : MonoBehaviour
     void NameBoard(Transform root, Vector3 at, string text, float w)
     {
         var r = new GameObject("NameBoard").transform; r.SetParent(root, false); r.position = at;
-        var dark = Gfx.DM("planks", new Color(0.36f, 0.25f, 0.17f));
-        Gfx.Box(r, new Vector3(w, 0.95f, 0.08f), Vector3.zero, Gfx.DM("planks", new Color(0.62f, 0.45f, 0.32f)));
-        foreach (var s in new[] { -1, 1 }) { Gfx.Box(r, new Vector3(w + 0.16f, 0.1f, 0.14f), new Vector3(0, 0.47f * s, 0), dark); Gfx.Box(r, new Vector3(0.1f, 1.04f, 0.14f), new Vector3((w * 0.5f + 0.03f) * s, 0, 0), dark); }
-        Gfx.Painted(r, text, new Vector3(0, 0, -0.05f), Vector3.zero, new Color(0.95f, 0.78f, 0.4f), 0.11f);
+        Ext.Make("sign_board", r, Vector3.zero, 0).transform.localScale = new Vector3(w / 4.6f, 1, 1);
+        Gfx.Painted(r, text, new Vector3(0, 0, -0.065f), Vector3.zero, new Color(0.95f, 0.78f, 0.4f), 0.11f);
     }
 
     void Sign(Vector3 p, params (string name, Vector2 to)[] entries)
     {
         var root = new GameObject("Sign").transform; root.SetParent(transform); root.position = Ground(p);
-        Place("survival/signpost", root, root.position, 0, 2.4f);
+        Place("survival/signpost", root, root.position, 0, 2.95f);
         int i = 0;
         foreach (var (name, to) in entries)
         {
@@ -968,11 +867,8 @@ public partial class World : MonoBehaviour
             var arm = new GameObject("Arm").transform; arm.SetParent(root, false);
             arm.localPosition = new Vector3(0, 2.6f - i * 0.45f, 0);
             arm.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg - 90, 0);
-            var wood = Gfx.DM("planks", new Color(0.82f, 0.64f, 0.46f)); var edge = Gfx.DM("planks", new Color(0.4f, 0.29f, 0.2f));
-            Gfx.Box(arm, new Vector3(1.75f, 0.36f, 0.06f), new Vector3(0.8f, 0, 0), wood);
-            Gfx.Box(arm, new Vector3(0.255f, 0.255f, 0.058f), new Vector3(1.675f, 0, 0), wood, new Vector3(0, 0, 45));   // ok ucu
-            foreach (var y in new[] { -1, 1 }) Gfx.Box(arm, new Vector3(1.77f, 0.035f, 0.075f), new Vector3(0.79f, y * 0.18f, 0), edge);
-            foreach (var s in new[] { -1, 1 }) Gfx.Painted(arm, name, new Vector3(0.82f, -0.01f, 0.034f * s), new Vector3(0, s > 0 ? 180 : 0, 0), new Color(0.1f, 0.05f, 0.03f), 0.027f);
+            Ext.Make("sign_arm", arm, new Vector3(-0.12f, 0, 0.05f), 0);
+            foreach (var s in new[] { -1, 1 }) Gfx.Painted(arm, name, new Vector3(0.78f, -0.01f, 0.05f + 0.045f * s), new Vector3(0, s > 0 ? 180 : 0, 0), new Color(0.1f, 0.05f, 0.03f), 0.027f);
             i++;
         }
     }
@@ -988,9 +884,7 @@ public partial class World : MonoBehaviour
             float a = Mathf.PI * 2 * i / 9;
             var sp = root.position + new Vector3(Mathf.Cos(a) * 18, 0, Mathf.Sin(a) * 18 + 4);
             var st = Place("graveyard/pillar-obelisk", root, Ground(sp), -a * Mathf.Rad2Deg, 3.5f + (float)rng.NextDouble() * 1.5f);
-            var rune = Gfx.Box(st, new Vector3(0.25f, 0.5f, 0.02f), Vector3.zero, new Color(0.7f, 0.35f, 1f), default, 3f);
-            rune.transform.position = st.position + Vector3.up * 2.2f - (st.position - root.position).normalized * 0.35f;
-            rune.transform.rotation = Quaternion.LookRotation(st.position - root.position);
+            var rp = st.position - (st.position - root.position).normalized * 0.9f; var rune = Ext.Make("crystal_pink", root, Vector3.zero, i * 70, 0.7f + i % 3 * 0.25f, new Color(1.5f, 1f, 1.9f), 1.2f); rune.transform.position = Ground(rp) - Vector3.up * 0.08f;
         }
         for (int i = 0; i < 10; i++)
         {
@@ -1007,13 +901,12 @@ public partial class World : MonoBehaviour
         rng ??= new System.Random(5);
         for (int row = 0; row < 8; row++)
         {
-            Gfx.Box(root, new Vector3(14, 0.25f, 0.8f), Vector3.zero, new Color(0.35f, 0.25f, 0.14f)).transform.position = Ground(fp + new Vector3(0, 0, -7 + row * 2)) + Vector3.up * 0.05f;
             for (int k = 0; k < 7; k++) Place("nature/plant_bushSmall", root, Ground(fp + new Vector3(-6 + k * 2, 0, -7 + row * 2)), (float)rng.NextDouble() * 360, 0.6f, false);
         }
         for (int k = 0; k < 4; k++)
         {
-            Place("town/fence", root, Ground(fp + new Vector3(-6 + k * 4, 0, -9)), 90, 1.2f);
-            Place("town/fence", root, Ground(fp + new Vector3(-6 + k * 4, 0, 9)), 90, 1.2f);
+            foreach (float fx in new[] { -0.65f, 0.65f }) Place("town/fence", root, Ground(fp + new Vector3(-6 + k * 4 + fx, 0, -9)), 90, 1.35f);
+            foreach (float fx in new[] { -0.65f, 0.65f }) Place("town/fence", root, Ground(fp + new Vector3(-6 + k * 4 + fx, 0, 9)), 90, 1.35f);
         }
     }
 
@@ -1021,9 +914,8 @@ public partial class World : MonoBehaviour
     {
         var rng = new System.Random(404);
         var b = root.position;
-        var roofs = new[] { new Color(0.72f, 0.28f, 0.25f), new Color(0.3f, 0.6f, 0.55f), new Color(0.55f, 0.35f, 0.2f) };
         // konak (kuzey, kapısı güneye)
-        House(root, Ground(b + new Vector3(0, 0, 24)), 180, 5, 4, true, new Color(0.45f, 0.18f, 0.16f), rng, true);
+        House(root, Ground(b + new Vector3(0, 0, 25)), 180, 1, rng, true); int hk = 0; int[] HK = { 5, 4, 6, 5, 3, 4, 5, 6, 2 };
         Place("town/banner-red", root, Ground(b + new Vector3(-4.2f, 0, 19.3f)), 180, 3.2f, false);
         Place("town/banner-red", root, Ground(b + new Vector3(4.2f, 0, 19.3f)), 180, 3.2f, false);
         float[][] spots = { new float[] { -22, 8 }, new float[] { 22, 8 }, new float[] { -26, -12 }, new float[] { 26, -12 }, new float[] { -12, -28 }, new float[] { 12, -28 }, new float[] { -40, 20 }, new float[] { 40, 22 }, new float[] { 0, -46 } };
@@ -1031,9 +923,9 @@ public partial class World : MonoBehaviour
         {
             var lp = new Vector3(s[0], 0, s[1]);
             float face = Mathf.Atan2(-lp.x, -lp.z) * Mathf.Rad2Deg;
-            House(root, Ground(b + lp), face, 3, 2 + rng.Next(2), rng.NextDouble() < 0.3, roofs[rng.Next(roofs.Length)], rng);
+            House(root, Ground(b + lp), face, HK[hk++ % HK.Length], rng);
         }
-        Place("town/fountain-round", root, Ground(b + new Vector3(0, 0, -4)), 0, 1.2f);
+        Place("town/fountain-round", root, Ground(b + new Vector3(0, 0, -4)) - Vector3.up * 0.1f, 0, 3.3f);
         Place("town/stall-red", root, Ground(b + new Vector3(8, 0, 2)), -90, 2.6f);
         Place("town/stall-green", root, Ground(b + new Vector3(-8, 0, 3)), 90, 2.6f);
         Place("town/cart", root, Ground(b + new Vector3(12, 0, -8)), 30, 1.6f);
@@ -1051,7 +943,7 @@ public partial class World : MonoBehaviour
         Set("props", "crate", root, new Vector3(10.6f, 0, 4), 12); Set("props", "crate", root, new Vector3(10.4f, 0, 4.9f), -20); Set("tavern", "sack_2", root, new Vector3(9.6f, 0, 4.5f), 0, false); Set("tavern", "basket", root, new Vector3(-10.4f, 0, 5), 0); Set("props", "basket_2", root, new Vector3(-10.6f, 0, 4), 0, false); Set("tavern", "barrel", root, new Vector3(-6.2f, 0, 5.4f), 0);
         Set("props", "hitching_post", root, new Vector3(17, 0, -3), 90); Set("props", "trough_wood", root, new Vector3(15.6f, 0, -3), 90); Set("props", "hay_bundle", root, new Vector3(17.6f, 0, -6.4f), 30, true, 0.3f); Set("props", "hay_bundle", root, new Vector3(18.4f, 0, -7.6f), 100, true, 0.3f); Set("props", "hay_bundle", root, new Vector3(-43, 0, -22), 10, true, 0.3f);
         Set("tavern", "firewood", root, new Vector3(5.4f, 0, 18.3f), 90, false, 0.05f); Set("tavern", "firewood", root, new Vector3(5.4f, 0, 18.7f), 88, false, 0.05f); Set("tavern", "barrel", root, new Vector3(-6.4f, 0, 18.2f), 0);
-        HangSign(root, b + new Vector3(-12.6f, 0, 3.4f), 0, "sign_smith"); HangSign(root, b + new Vector3(5.6f, 0, 2.4f), 180, "sign_trade");
+        Place("x/pk:ext:anvil", root, Ground(b + new Vector3(-13.6f, 0, 2.5f)), 30, 0.85f); Place("x/pk:ext:grindstone", root, Ground(b + new Vector3(-16.4f, 0, 3.4f)), 70, 1.3f); HangSign(root, b + new Vector3(-12.6f, 0, 3.4f), 0, "sign_smith"); HangSign(root, b + new Vector3(5.6f, 0, 2.4f), 180, "sign_trade");
         var cf = new GameObject("VillageFire").transform; cf.SetParent(root); cf.position = Ground(b + new Vector3(-6, 0, -6));
         Campfire(cf, true);
         // köylüler
@@ -1101,20 +993,18 @@ public partial class World : MonoBehaviour
             var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
             if (dir.x < -0.95f) continue;
             var p = Ground(b + dir * 50);
-            Place("survival/fence-fortified", root, p, -a * Mathf.Rad2Deg + 90, 3.2f);
+            Place("survival/fence-fortified", root, p - Vector3.up * 0.2f, -a * Mathf.Rad2Deg + 90, 3.75f);
         }
-        foreach (var s in new[] { -1, 1 })
-            Place("castle/tower-square", root, Ground(b + new Vector3(-50, 0, s * 6)), 90, 7f);
+        Place("gatehouse", root, Ground(b + new Vector3(-50, 0, 0)) - Vector3.up * 0.1f, 90, 15.7f);
         // han ve evler
-        House(root, Ground(b + new Vector3(0, 0, 16)), 180, 6, 4, false, new Color(0.35f, 0.2f, 0.15f), rng, true);
+        House(root, Ground(b + new Vector3(0, 0, 16)), 180, 0, rng, true); int hk = 0; int[] HK = { 3, 4, 2, 6, 4, 5, 2, 4 };
         NameBoard(root, Ground(b + new Vector3(0, 0, 10.5f)) + Vector3.up * 3.5f, "Yorgun Ejder", 4.6f);
         HangSign(root, b + new Vector3(4.6f, 0, 8.6f), 90, "sign_inn"); HangSign(root, b + new Vector3(15.8f, 0, -7.6f), 0, "sign_trade");
-        float[][] spots = { new float[] { -22, -14 }, new float[] { 22, -14 }, new float[] { -24, 12 }, new float[] { 24, 18 }, new float[] { 10, -32 }, new float[] { -10, -32 }, new float[] { 34, -2 }, new float[] { -34, 0 } };
-        var roofs = new[] { new Color(0.72f, 0.28f, 0.25f), new Color(0.3f, 0.6f, 0.55f), new Color(0.3f, 0.35f, 0.6f) };
+        float[][] spots = { new float[] { -22, -14 }, new float[] { 22, -14 }, new float[] { -24, 12 }, new float[] { 24, 18 }, new float[] { 10, -32 }, new float[] { -10, -32 }, new float[] { 34, -2 }, new float[] { -36, 22 } };
         foreach (var s in spots)
         {
             var lp = new Vector3(s[0], 0, s[1]);
-            House(root, Ground(b + lp), Mathf.Atan2(-lp.x, -lp.z) * Mathf.Rad2Deg, 3, 2 + rng.Next(2), rng.NextDouble() < 0.4, roofs[rng.Next(roofs.Length)], rng);
+            House(root, Ground(b + lp), Mathf.Atan2(-lp.x, -lp.z) * Mathf.Rad2Deg, HK[hk++ % HK.Length], rng);
         }
         Set("tavern", "bar_counter", root, new Vector3(0, 0, 6.4f), 0); foreach (float x in new[] { -1.5f, -0.3f, 1.2f }) Set("tavern", "tankard_wood", root, new Vector3(x, 0, 6.4f), x * 90, false, 0.95f);
         TableSet(root, new Vector3(-5.5f, 0, 2), 20, false); TableSet(root, new Vector3(5.5f, 0, 2), -15, true); TableSet(root, new Vector3(-5.5f, 0, -3), 70, true);
@@ -1126,17 +1016,17 @@ public partial class World : MonoBehaviour
         Place("town/fountain-square", root, Ground(b + new Vector3(0, 0, -12)), 0, 3.5f);
         var cf = new GameObject("TownFire").transform; cf.SetParent(root); cf.position = Ground(b + new Vector3(0, 0, -2));
         Campfire(cf, true);
-        foreach (var lp in new[] { new Vector3(-47, 0, 4), new Vector3(-47, 0, -4), new Vector3(-3, 0, 9.5f), new Vector3(3, 0, 9.5f) })
+        foreach (var lp in new[] { new Vector3(-42.4f, 0, 5), new Vector3(-42.4f, 0, -5), new Vector3(-3, 0, 9.5f), new Vector3(3, 0, 9.5f) })
         {
-            var lt = Place("town/lantern", root, Ground(b + lp), 0, 2.4f);
+            var lt = Place("town/lantern", root, Ground(b + lp), 0, 3f);
             var l = Gfx.PointLight(root, Vector3.zero, new Color(1, 0.65f, 0.3f), 1.8f, 10);
             l.transform.position = lt.position + Vector3.up * 2.2f;
             nightLights.Add(l);
         }
         MakeNpc(root, "greta", "Hancı Greta", "mini/character-female-e", new Vector3(0, 0, 7.6f), 0);
         MakeNpc(root, "fenwick", "Tüccar Fenwick", "mini/character-male-c", new Vector3(13, 0, -4), 0);
-        MakeNpc(root, "vguard0", "Halden Muhafızı", "mini/character-knight", new Vector3(-46, 0, 3), 0, "sword", true);
-        MakeNpc(root, "vguard1", "Halden Muhafızı", "mini/character-knight", new Vector3(-46, 0, -3), 0, "sword", true);
+        MakeNpc(root, "vguard0", "Halden Muhafızı", "mini/character-knight", new Vector3(-58.2f, 0, 2.7f), 0, "sword", true);
+        MakeNpc(root, "vguard1", "Halden Muhafızı", "mini/character-knight", new Vector3(-58.2f, 0, -2.7f), 0, "sword", true);
         string[] tm = { "mini/character-male-d", "mini/character-female-f", "mini/character-male-b", "mini/character-female-a", "mini/character-male-a" };
         string[] tn = { "Kasabalı Ivo", "Kasabalı Rena", "Ozan Lior", "Kasabalı Dagny", "Yaşlı Corm" };
         for (int i = 0; i < 5; i++) MakeNpc(root, "town" + i, tn[i], tm[i], new Vector3((float)rng.NextDouble() * 50 - 25, 0, (float)rng.NextDouble() * 33 - 28), 10);
@@ -1148,19 +1038,14 @@ public partial class World : MonoBehaviour
     {
         var rng = new System.Random(77);
         var b = root.position;
-        // kule parçaları aynı ölçekle üst üste (yerel yükseklikler: taban 1.31, orta 0.46, tepe 0.13)
-        float ts = 4.2f;
-        Place("castle/tower-hexagon-base", root, b, 0, 1.31f * ts);
-        float y = 1.31f * ts;
-        for (int k = 0; k < 4; k++) { Place("castle/tower-hexagon-mid", root, b + Vector3.up * y, 0, 0.46f * ts); y += 0.46f * ts; }
-        Place("castle/tower-hexagon-top", root, b + Vector3.up * y, 0, 0.42f * ts);
+        Place("keep", root, b - Vector3.up * 0.3f, 0, 15.5f);
         for (int i = 0; i < 14; i++)
         {
             float a = Mathf.PI * 2 * i / 14;
             if (rng.NextDouble() < 0.35) continue;
-            Place(rng.NextDouble() < 0.5 ? "graveyard/stone-wall-damaged" : "graveyard/stone-wall", root, Ground(b + new Vector3(Mathf.Cos(a) * 18, 0, Mathf.Sin(a) * 18)), -a * Mathf.Rad2Deg + 90, 1.6f + (float)rng.NextDouble());
+            Place(rng.NextDouble() < 0.65 ? "graveyard/stone-wall-damaged" : "graveyard/stone-wall", root, Ground(b + new Vector3(Mathf.Cos(a) * 18, 0, Mathf.Sin(a) * 18)), -a * Mathf.Rad2Deg + 90, 1.6f + (float)rng.NextDouble());
         }
-        for (int i = 0; i < 8; i++) Place("graveyard/gravestone-broken", root, Ground(b + new Vector3((float)rng.NextDouble() * 24 - 12, 0, (float)rng.NextDouble() * 24 - 12)), (float)rng.NextDouble() * 360, 0.8f);
+        for (int i = 0; i < 8; i++) Place(new[] { "graveyard/gravestone-broken", "graveyard/gravestone-tall", "graveyard/gravestone-cross" }[i % 3], root, Ground(b + new Vector3((float)rng.NextDouble() * 24 - 12, 0, (float)rng.NextDouble() * 24 - 12)), (float)rng.NextDouble() * 360, 0.8f);
         var dp = new Vector3(5, 0, -7);
         Place("graveyard/altar-wood", root, Ground(b + dp), 0, 1.0f);
         Place("graveyard/candle-multiple", root, Ground(b + dp + new Vector3(0.6f, 0, 0)) + Vector3.up * 0.95f, 0, 0.3f, false);
@@ -1189,7 +1074,7 @@ public partial class World : MonoBehaviour
         {
             float a = Mathf.PI * 2 * i / 46;
             if (Mathf.Sin(a) < -0.94f) continue; // giriş güneyde
-            Place("survival/fence-fortified", root, Ground(b + new Vector3(Mathf.Cos(a) * 15, 0, Mathf.Sin(a) * 15)), -a * Mathf.Rad2Deg + 90, 2f);
+            Place("survival/fence-fortified", root, Ground(b + new Vector3(Mathf.Cos(a) * 15, 0, Mathf.Sin(a) * 15)) - Vector3.up * 0.15f, -a * Mathf.Rad2Deg + 90, 2.6f);
         }
         var cf = new GameObject("CampFire").transform; cf.SetParent(root); cf.position = b;
         Campfire(cf, true);
@@ -1201,11 +1086,9 @@ public partial class World : MonoBehaviour
 
     void BuildShrine(Transform root)
     {
-        Place("graveyard/altar-stone", root, root.position, 0, 1.3f);
+        Place("graveyard/altar-stone", root, root.position, 0, 1.15f);
         foreach (var s in new[] { -1, 1 }) Place("graveyard/pillar-large", root, Ground(root.position + new Vector3(s * 2, 0, 1.8f)), 0, 4f);
-        var cm = new Material(Gfx.Mat(new Color(0.3f, 0.6f, 1f), 0.6f, true)); var cb = new MB(cm); cb.Cyl(Vector3.zero, 0.2f, 0.001f, 0.5f, Color.white, cm, 6); cb.Tube(Vector3.zero, Vector3.down * 0.34f, 0.2f, 0.001f, new Color(0.8f, 0.85f, 1), cm, 6);
-        for (int i = 0; i < 3; i++) { float ca = i * 2.1f; var cp = new Vector3(Mathf.Cos(ca) * 0.42f, -0.1f, Mathf.Sin(ca) * 0.42f); cb.Cyl(cp, 0.05f, 0.001f, 0.16f, Color.white, cm, 5); cb.Tube(cp, cp + Vector3.down * 0.12f, 0.05f, 0.001f, Color.white, cm, 5); }
-        var cry = Gfx.MeshObj(root, cb, "ShrineCrystal"); cry.transform.localPosition = Vector3.up * 2.05f; cry.AddComponent<Floaty>();
+        var cry = Ext.Make("crystal", root, Vector3.up * 1.45f, 0, 0.85f, new Color(0.7f, 1.1f, 1.7f), 0.9f); cry.name = "ShrineCrystal"; cry.AddComponent<Floaty>();
         Gfx.PointLight(root, Vector3.up * 2.2f, new Color(0.5f, 0.8f, 1f), 2, 9);
         Prop.Make(root, root.position + new Vector3(0, 0, -0.9f), new Vector3(2, 2.5f, 1), "use", "[E] Sunakta dua et", Pray).once = false;
     }
@@ -1233,6 +1116,7 @@ public partial class World : MonoBehaviour
             Place(rng.NextDouble() < 0.6 ? "graveyard/pillar-square" : "graveyard/column-large", root, Ground(b + new Vector3(Mathf.Cos(a) * 10, 0, Mathf.Sin(a) * 10)), (float)rng.NextDouble() * 360, 1.5f + (float)rng.NextDouble() * 3);
         }
         for (int i = 0; i < 6; i++) Place(new[] { "graveyard/gravestone-round", "graveyard/gravestone-cross", "graveyard/debris", "graveyard/crypt-small" }[rng.Next(4)], root, Ground(b + new Vector3((float)rng.NextDouble() * 14 - 7, 0, (float)rng.NextDouble() * 14 - 7)), (float)rng.NextDouble() * 360, 1.1f);
+        Place("ruin-arch", root, Ground(b + new Vector3(0, 0, 7.5f)) - Vector3.up * 0.15f, 0, 5.6f);
         string[][] pool = { new[] { "potion_heal", "1" }, new[] { "potion_mana", "1" }, new[] { "gem_ruby", "1" }, new[] { "armor_chain", "1" }, new[] { "sword_steel", "1" }, new[] { "dagger_glass", "1" }, new[] { "abyss_shard", "2" }, new[] { "arrows", "1" } };
         var items = new List<InvEntry>();
         for (int i = 0; i < 3; i++) { var e = pool[rng.Next(pool.Length)]; items.Add(new InvEntry { id = e[0], n = int.Parse(e[1]) }); }

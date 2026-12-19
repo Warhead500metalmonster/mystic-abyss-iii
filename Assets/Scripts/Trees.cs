@@ -62,11 +62,11 @@ public static class Trees
                     bool ball = id is BUSH or WILLOW or BERRY; for (int i = 0; i < nv; i++) { var q = b.v[i]; b.n[i] = (ball ? new Vector3(q.x, q.y * 0.8f + 0.1f, q.z) : new Vector3(q.x * 0.35f, 1, q.z * 0.35f)).normalized; float ao = ball ? Mathf.Lerp(0.7f, 1.7f, q.y * 0.65f + new Vector2(q.x, q.z).magnitude * 0.5f) : Mathf.Lerp(0.85f, 1.75f, q.y * 1.3f); b.c[i] = new Color(ao, ao, ao, 1); }
                 }
                 b.mat = new Material(Gfx.MatTex(Gfx.Tex(tex), Color.white, 0, true, wood ? 0 : 0.4f)); b.mat.SetFloat("_Affine", 0);
-                if (!wood) b.mat.SetFloat("_Sway", plant ? 0.012f : 0.05f); b.near = new Material(b.mat); b.near.SetFloat("_Sway", 0);
+                if (!wood) { b.mat.SetFloat("_Sway", plant ? 0.012f : 0.05f); b.mat.SetFloat("_Leaf", 1); } b.near = new Material(b.mat); b.near.SetFloat("_Sway", 0);
                 (plant && Small(id) ? smallMesh : meshMats).Add(b.mat); kind.subs[s] = b;
             }
             kind.sprite = new Material(Gfx.MatTex(Impostor(kind), Color.white, 0, true, 0.45f));
-            kind.sprite.SetFloat("_Affine", 0); kind.sprite.SetFloat("_Billboard", 1); (plant && Small(all.Count) ? smallSprite : spriteMats).Add(kind.sprite); if (plant) kind.sprite.SetFloat("_Sway", 0.03f);
+            kind.sprite.SetFloat("_Affine", 0); kind.sprite.SetFloat("_Leaf", 1); kind.sprite.SetFloat("_Billboard", 2); (plant && Small(all.Count) ? smallSprite : spriteMats).Add(kind.sprite); if (plant) kind.sprite.SetFloat("_Sway", 0.03f);
             all.Add(kind);
         }
     }

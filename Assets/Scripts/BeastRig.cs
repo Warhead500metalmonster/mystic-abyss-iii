@@ -3,15 +3,15 @@ using UnityEngine;
 // Dört ayaklılar: "Evil Giant Rat" (hazır klipler) ve "Wolf" (kemikler işlemsel oynatılır). İkisi de CC0.
 public class BeastRig : MonoBehaviour
 {
-    RigModel r; bool wolf; float t, scale;
+    RigModel r; bool wolf, bug; float t, scale, was = -1; int hit;
     static readonly Color FUR = new(0.95f, 0.95f, 1f);
 
     public static GameObject Make(string kind, Color c)
     {
-        var g = new GameObject("Creature-" + kind); var m = g.AddComponent<BeastRig>(); m.wolf = kind == "wolf"; m.r = RigModel.Create(kind, g.transform); m.t = Random.value * 9;
-        m.scale = m.wolf ? 0.31f : 0.34f; m.r.transform.localScale = Vector3.one * m.scale;
+        var g = new GameObject("Creature-" + kind); var m = g.AddComponent<BeastRig>(); m.wolf = kind == "wolf"; m.bug = kind == "crawler"; m.r = RigModel.Create(m.bug ? "bug" : kind, g.transform); m.t = Random.value * 9;
+        m.scale = m.bug ? 1.6f : m.wolf ? 0.31f : 0.34f; m.r.transform.localScale = Vector3.one * m.scale; m.r.transform.localPosition = Vector3.up * (m.bug ? 0.08f : m.wolf ? 0 : 0.05f);
         foreach (var (n, p) in m.r.d.parts)
-            if (m.wolf) m.r.Add(p.mesh, Gfx.MatTex(Gfx.Tex("wolf_fur"), FUR)); else if (n == "Eyes") m.r.Add(p.mesh, Gfx.Mat(new Color(1f, 0.55f, 0.15f), 0.7f)); else m.r.Add(n);
+            if (m.bug) m.r.Add(n, new Color(0.62f, 0.5f, 0.85f)); else if (m.wolf) m.r.Add(p.mesh, Gfx.MatTex(Gfx.Tex("wolf_fur"), FUR)); else if (n == "Eyes") m.r.Add(p.mesh, Gfx.Mat(new Color(1f, 0.55f, 0.15f), 0.7f)); else m.r.Add(n);
         if (m.wolf) foreach (int s in new[] { -1, 1 }) m.Eye(s);
         m.Pose(0, 0, -1); return g;
     }
@@ -25,6 +25,12 @@ public class BeastRig : MonoBehaviour
     public void Pose(float phase, float move, float attack)
     {
         t += Time.deltaTime; var cam = Camera.main; if (cam && (cam.transform.position - transform.position).sqrMagnitude > 900 && !r.Visible) return;
+        if (bug)
+        {
+            r.Sample("Idle", t * 0.6f, 1); if (move > 0.1f) r.Sample("Run", phase * 0.3f, Mathf.Clamp01(move * 2.5f)); r.Turn("Head", new Vector3(0, Mathf.Sin(t * 1.3f) * 10 * (1 - move), 0));
+            if (attack >= 0) r.Sample(hit % 2 == 0 ? "Attack.000" : "Attack.001", attack, Mathf.Clamp01(Mathf.Sin(attack * Mathf.PI) * 3), false, false); else if (was >= 0) hit++; was = attack;
+            r.Apply(); return;
+        }
         if (!wolf)
         {
             r.Sample("Walk", t * 0.25f, 1); if (move < 0.15f) r.Sample("Walk", 0.02f, 1);
@@ -47,10 +53,11 @@ public class BeastRig : MonoBehaviour
         r.transform.localRotation = Quaternion.Euler(-10 * at, 0, 0); r.Apply();
     }
 
-    public Ragdoll Rag(Vector3 vel) { enabled = false; var b = transform.parent ? transform.parent.Find("Blob") : null; if (b) Destroy(b.gameObject); return Ragdoll.Make(r, wolf ? "wolf" : "rat", vel); }
+    public Ragdoll Rag(Vector3 vel) { enabled = false; var b = transform.parent ? transform.parent.Find("Blob") : null; if (b) Destroy(b.gameObject); return Ragdoll.Make(r, bug ? "bug" : wolf ? "wolf" : "rat", vel); }
 
     public void Die(float k)
     {
+        if (bug) { float q = k * k; r.transform.localRotation = Quaternion.Euler(0, 0, 178 * q); r.transform.localPosition = new Vector3(0, 0.45f * Mathf.Sin(q * Mathf.PI) + 0.45f * q, 0); return; }
         if (!wolf) { r.Sample("Die", k, 1, false, false); r.Apply(); return; }
         float e = k * k; r.transform.localRotation = Quaternion.Euler(0, 0, 88 * e); r.transform.localPosition = new Vector3(0.35f * e, 0.16f * e, 0);
     }

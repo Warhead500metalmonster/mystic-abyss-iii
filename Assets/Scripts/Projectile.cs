@@ -18,9 +18,7 @@ public class Projectile : MonoBehaviour
         p.kind = kind; p.vel = vel; p.dmg = dmg; p.fromPlayer = fromPlayer; p.col = col; p.grav = grav;
         if (kind == "arrow")
         {
-            Gfx.Box(g.transform, new Vector3(0.02f, 0.02f, 0.7f), Vector3.zero, new Color(0.54f, 0.42f, 0.23f));
-            Gfx.Box(g.transform, new Vector3(0.04f, 0.04f, 0.08f), new Vector3(0, 0, 0.36f), new Color(0.74f, 0.75f, 0.78f));
-            Gfx.Box(g.transform, new Vector3(0.06f, 0.005f, 0.12f), new Vector3(0, 0, -0.3f), new Color(0.9f, 0.88f, 0.82f));
+            Ext.Make("arrow", g.transform, Vector3.zero, 0, 0.07f);
         }
         else
         {

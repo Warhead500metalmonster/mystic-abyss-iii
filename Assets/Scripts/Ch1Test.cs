@@ -39,7 +39,7 @@ public static class Ch1Test
         Game.SetFlag("dunmere_hostile");
         Game.SetQuest("main", "Yabancı", "Halden Geçidi'ne git.", World.VARNHOLD);
         // kapı
-        yield return Go(World.VARNHOLD + new Vector3(-50, 0, 0), World.VARNHOLD);
+        yield return Go(World.VARNHOLD + new Vector3(-62, 0, 0), World.VARNHOLD);
         yield return Talk("1gate"); Log($"kapı={Game.Flag("c1_gate")} altın={Game.gold}");
         // Greta: ilk seçenek üç izi açar
         yield return Go(World.VARNHOLD + new Vector3(0, 0, 4.8f), World.VARNHOLD + new Vector3(0, 0, 8));

@@ -88,7 +88,7 @@ public partial class Dungeon : MonoBehaviour
         fbc.size = new Vector3(cols * CELL, 1, rows * CELL);
         fbc.center = new Vector3(cols * CELL * 0.5f, -0.5f, -rows * CELL * 0.5f);
         // nesne başına en çok 8 ışık düşer: geometri 3x3 hücrelik bloklara bölünür
-        var wallB = new Dictionary<int, MB>(); var surfB = new Dictionary<int, MB>();
+        var colB = new Dictionary<int, MB>(); var wallB = new Dictionary<int, MB>(); var surfB = new Dictionary<int, MB>();
         MB Blk(Dictionary<int, MB> dct, int rr, int cc) { int key = rr / 3 * 100 + cc / 3; if (!dct.TryGetValue(key, out var m)) { m = new MB { texel = 2 }; dct[key] = m; } return m; }
         Vector3[] dirs = { Vector3.forward, Vector3.back, Vector3.right, Vector3.left };
         int[][] dd = { new[] { -1, 0 }, new[] { 1, 0 }, new[] { 0, 1 }, new[] { 0, -1 } };
@@ -110,8 +110,9 @@ public partial class Dungeon : MonoBehaviour
                     var dir = dirs[k];
                     var right = Vector3.Cross(Vector3.up, dir) * H2;
                     var b0 = p + dir * H2 + Vector3.up * (baseY - 0.3f);
-                    walls.Grid(b0 - right, b0 + right, b0 + right + Vector3.up * (top + 0.6f), b0 - right + Vector3.up * (top + 0.6f), 4, Mathf.CeilToInt(top / 1.2f), new Color(tint, tint, tint), rng.NextDouble() < 0.18 ? wallM2 : wallM);
-                    if (ch != 'S') WallTrim(walls, p, dir, top);
+                    Blk(colB, r, c).Quad(b0 - right, b0 + right, b0 + right + Vector3.up * (top + 0.6f), b0 - right + Vector3.up * (top + 0.6f), Color.white, wallM);   // yalnız çarpışma
+                    if (top > WALL_H) { var u0 = Vector3.up * (WALL_H - 0.3f); walls.Grid(b0 - right + u0, b0 + right + u0, b0 + right + Vector3.up * (top + 0.6f), b0 - right + Vector3.up * (top + 0.6f), 4, 6, new Color(tint, tint, tint), rng.NextDouble() < 0.18 ? wallM2 : wallM); }
+                    WallTrim(walls, p, dir, ch == 'S', tint);
                     if (rng.NextDouble() < 0.1) { var bc0 = p + dir * (H2 - 0.04f); var br = right / H2 * 0.9f; walls.QuadUV(bc0 - br + Vector3.up * 1.1f, bc0 + br + Vector3.up * 1.1f, bc0 + br + Vector3.up * 4.4f, bc0 - br + Vector3.up * 4.4f, new Color(tint, tint, tint), bannerM, Vector2.zero, Vector2.right, Vector2.one, Vector2.up); }
                 }
                 if (ch != 'S')
@@ -126,8 +127,8 @@ public partial class Dungeon : MonoBehaviour
                 // süsler
                 if (ch == '.' && rng.NextDouble() < 0.25)
                 {
-                    var deco = new[] { "graveyard/debris", "graveyard/gravestone-broken", "graveyard/candle-multiple", "graveyard/urn-round", "graveyard/coffin-old" }[rng.Next(5)];
-                    var g = Gfx.ModelPivoted(deco, t, deco.Contains("coffin") ? 0.6f : deco.Contains("candle") ? 0.35f : 0.5f, new Vector3(0.5f, 0, 0.5f));
+                    var deco = new[] { "graveyard/debris", "graveyard/bones", "graveyard/candle-multiple", "graveyard/urn-round", "graveyard/coffin-old", "graveyard/skulls" }[rng.Next(6)];
+                    var g = Gfx.ModelPivoted(deco, t, deco.Contains("coffin") ? 0.45f : deco.Contains("candle") ? 0.35f : 0.5f, new Vector3(0.5f, 0, 0.5f));
                     g.position = p + new Vector3(R(-1.4f, 1.4f), 0, R(-1.4f, 1.4f));
                     g.rotation = Quaternion.Euler(0, R(0, 360), 0); if (deco.Contains("urn")) PhysProp.Make(g.gameObject, "urn-round");
                     if (deco.Contains("candle")) { var l = Gfx.PointLight(g, new Vector3(0, 0.6f, 0), new Color(1, 0.7f, 0.4f), 0.8f, 4); lights.Add((l, 0.8f, R(0, 10))); }
@@ -141,11 +142,11 @@ public partial class Dungeon : MonoBehaviour
                     case 'x': Crystal(p); break;
                 }
             }
-        foreach (var m in wallB.Values) Gfx.MeshObj(t, m, "Walls", true);
+        foreach (var m in wallB.Values) Gfx.MeshObj(t, m, "Walls"); foreach (var m in colB.Values) { var cg = Gfx.MeshObj(t, m, "WallCol", true); Destroy(cg.GetComponent<MeshRenderer>()); }
         foreach (var m in surfB.Values) Gfx.MeshObj(t, m, "Surfaces");
         foreach (var (pr, pc) in new[] { (19, 6), (19, 12), (22, 6), (22, 12) })
         {
-            var col = Gfx.ModelPivoted("graveyard/column-large", t, WALL_H, new Vector3(0.5f, 0, 0.5f)); col.position = CellPos(pr, pc);
+            var col = Gfx.ModelPivoted("graveyard/dw_column", t, WALL_H, new Vector3(0.5f, 0, 0.5f)); col.position = CellPos(pr, pc);
             var cb = col.gameObject.AddComponent<BoxCollider>(); cb.size = new Vector3(1, WALL_H, 1); cb.center = Vector3.up * WALL_H / 2;
         }
         foreach (var (tr, tc) in new[] { (18, 7), (18, 12), (23, 7), (23, 12) }) if (Open(tr, tc)) Torch(tr, tc, CellPos(tr, tc));
@@ -180,25 +181,18 @@ public partial class Dungeon : MonoBehaviour
         Vector3 off = Vector3.zero;
         int[][] dd = { new[] { -1, 0 }, new[] { 1, 0 }, new[] { 0, -1 }, new[] { 0, 1 } };
         foreach (var d in dd) if (!Open(r + d[0], c + d[1])) { off = new Vector3(d[1], 0, -d[0]) * (CELL * 0.5f - 0.4f); break; }
-        var bd = off.normalized; var iron = new Color(0.2f, 0.18f, 0.19f); if (off == Vector3.zero) bd = Vector3.forward; var bq = new Vector3(0, Quaternion.LookRotation(bd).eulerAngles.y, 0);
-        Gfx.Box(transform, new Vector3(0.22f, 0.6f, 0.06f), p + bd * (CELL / 2 - 0.05f) + Vector3.up * 1.55f, iron, bq); Gfx.Box(transform, new Vector3(0.07f, 0.07f, 0.5f), p + bd * (CELL / 2 - 0.27f) + Vector3.up * 1.4f, iron, bq);
-        var basket = Gfx.ModelPivoted("graveyard/fire-basket", transform, 0.3f, new Vector3(0.5f, 0, 0.5f)); Gfx.NoShadows(basket.gameObject);
-        basket.position = p + off + Vector3.up * 1.4f;
+        var bd = off == Vector3.zero ? Vector3.forward : off.normalized; var basket = Ext.Make("torch_stand", transform, p + off, Quaternion.LookRotation(bd).eulerAngles.y + 90, 1.72f); Gfx.NoShadows(basket);
         var l = Gfx.PointLight(transform, p + off * 0.78f + Vector3.up * 2.05f, new Color(1, 0.56f, 0.26f), 5.2f, 15, true);
         FlameFx.Make(transform, p + off + Vector3.up * 1.65f, 0.75f);
         lights.Add((l, 5f, R(0, 10)));
-        Sfx.Loop3D(basket.gameObject, "fire", 10);
+        Sfx.Loop3D(basket, "fire", 10);
     }
 
     void Crystal(Vector3 p)
     {
         var n = new GameObject("Crystal").transform; n.SetParent(transform, false);
         n.position = p + new Vector3(R(-1, 1), 0, R(-1, 1));
-        var cm = new Material(Gfx.Mat(new Color(0.42f, 0.2f, 0.72f), 0.55f, true)); for (int i = 0; i < 7; i++)
-        {
-            float h = R(0.45f, 1.7f), w = h * 0.1f + 0.05f; var mb = new MB(cm); mb.Cyl(new Vector3(0, -0.15f, 0), w * 0.75f, w, h * 0.72f, Color.white, cm); mb.Cyl(new Vector3(0, h * 0.72f - 0.15f, 0), w, 0.001f, h * 0.34f, new Color(1.25f, 1.15f, 1.3f), cm);
-            var g = Gfx.MeshObj(n, mb, "Shard"); float a = R(0, 6.28f), rr = i == 0 ? 0 : R(0.12f, 0.45f); g.transform.localPosition = new Vector3(Mathf.Cos(a) * rr, 0, Mathf.Sin(a) * rr); g.transform.localRotation = Quaternion.Euler(Mathf.Sin(a) * rr * 75, R(0, 60), -Mathf.Cos(a) * rr * 75); g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        }
+        for (int i = 0; i < 3; i++) { float a = R(0, 6.28f), rr = i == 0 ? 0 : R(0.5f, 0.9f); Ext.Make("crystal_pink", n, new Vector3(Mathf.Cos(a) * rr, -0.06f, Mathf.Sin(a) * rr), R(0, 360), i == 0 ? R(1.3f, 1.8f) : R(0.6f, 1f), new Color(1.5f, 1f, 1.9f), 0.8f); }
         var l = Gfx.PointLight(n, Vector3.up, new Color(0.62f, 0.25f, 1f), 2.8f, 9.5f, false, 1.5f);
         lights.Add((l, 2.8f, R(0, 10)));
     }
@@ -243,7 +237,7 @@ public partial class Dungeon : MonoBehaviour
         pr.gear = true;
         var w = Gfx.ModelPivoted("mini/weapon-sword", pr.transform, 0.85f, new Vector3(0.5f, 0.5f, 0.5f));
         w.localRotation = Quaternion.Euler(90, 0, 40); w.localPosition = new Vector3(0, 0.05f, 0);
-        Gfx.Box(pr.transform, new Vector3(0.6f, 0.12f, 0.45f), new Vector3(-0.3f, 0.06f, -0.2f), new Color(0.42f, 0.29f, 0.17f), new Vector3(0, 30, 0));
+        Ext.Make("sack_2", pr.transform, new Vector3(-0.3f, 0, -0.2f), 30, 0.4f, null, 0, "tavern");
         var sh = Gfx.ModelPivoted("mini/shield-round", pr.transform, 0.45f, new Vector3(0.5f, 0.5f, 0.5f));
         sh.localRotation = Quaternion.Euler(80, 0, 0); sh.localPosition = new Vector3(0.35f, 0.05f, 0.25f);
     }
@@ -256,7 +250,7 @@ public partial class Dungeon : MonoBehaviour
     float zone = 2;
     void Update()
     {
-        float t = Time.time; Mood.dark = 1; Mood.motes = 0.8f; Mood.mist = 0.5f; Shader.SetGlobalVector("_MA_SunGlow", Vector4.zero);
+        float t = Time.time; Mood.dark = 1; RayLight.wet = 0.85f; RayLight.puddle = 0.5f; RayLight.inside = true; Mood.motes = 0.8f; Mood.mist = 0.5f; Shader.SetGlobalVector("_MA_SunGlow", Vector4.zero);
         if (PlayerController.I)
         {
             float row = -PlayerController.I.transform.position.z / CELL; zone = Mathf.Lerp(zone, row > 17.4f ? 2 : row < 7 ? 0 : 1, Time.deltaTime * 0.9f); int zi = Mathf.Clamp((int)zone, 0, 1); float zf = zone - zi;

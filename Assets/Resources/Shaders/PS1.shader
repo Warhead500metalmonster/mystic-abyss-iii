@@ -19,6 +19,7 @@ Shader "MA/PS1"
         _Scroll ("Kayma", Vector) = (0,0,0,0)
         _Bump ("Kabartma", Float) = 0
         _Wrap ("Yumuşak ışık", Range(0,1)) = 0.16
+        _Leaf ("Yaprak ışığı", Range(0,1)) = 0
         _Rim ("Kenar ışığı", Range(0,2)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src", Float) = 1
@@ -35,12 +36,13 @@ Shader "MA/PS1"
             half4 _BaseColor;
             half4 _Emission;
             float4 _Scroll;
-            float _UseVC, _Affine, _Cutoff, _Unlit, _NoFog, _Billboard, _Sway, _Far, _Lod, _Bump, _Wrap, _Rim;
+            float _UseVC, _Affine, _Cutoff, _Unlit, _NoFog, _Billboard, _Sway, _Far, _Lod, _Bump, _Wrap, _Rim, _Leaf;
         CBUFFER_END
         // kameraya dönen sprite; _Sway: rüzgâr + oyuncunun bastığı otlar yana yatar; _Far: uzakta tek tek kaybolur
-        float3 Sprite(float3 ws, float ox, float top, out float hide)
+        // _Billboard 2: yerinde duran bitki (dönmez); TEXCOORD1 kökün yeridir
+        float3 Sprite(float3 ws, float2 off, float top, out float hide)
         {
-            hide = 0; float2 b = ws.xz; float2 d = b - _WorldSpaceCameraPos.xz; float L = length(d); d /= max(0.001, L);
+            float ox = _Billboard > 1.5 ? 0 : off.x; hide = 0; float2 b = _Billboard > 1.5 ? off : ws.xz; float2 d = b - _WorldSpaceCameraPos.xz; float L = length(d); d /= max(0.001, L);
             if (_Far > 0) { float h = frac(sin(dot(floor(b * 8), float2(12.9898, 78.233))) * 43758.5453); hide = L > _Far * (0.45 + 0.55 * h) ? 1 : 0; }
             if (_Sway > 0 && top > 0.5)
             {
@@ -98,8 +100,8 @@ Shader "MA/PS1"
             {
                 V o;
                 float3 ws = TransformObjectToWorld(i.pos.xyz);
-                float hide = 0; if (_Lod != 0) hide = LodHide(_Lod > 0 ? i.off : ws.xz); if (_Lod > 0) ws = TreeSway(ws, i.off);
-                if (_Billboard > 0.5) { float h2; ws = Sprite(ws, i.off.x, i.uv.y, h2); hide = max(hide, h2); }
+                float hide = 0; if (_Lod != 0) hide = LodHide(_Lod > 0 || _Billboard > 1.5 ? i.off : ws.xz); if (_Lod > 0) ws = TreeSway(ws, i.off);
+                if (_Billboard > 0.5) { float h2; ws = Sprite(ws, i.off, i.uv.y, h2); hide = max(hide, h2); }
                 float3 n = normalize(TransformObjectToWorldNormal(i.n));
                 o.cs = hide > 0.5 ? float4(2, 2, 2, 1) : Snap(TransformWorldToHClip(ws));
                 float2 uv = TRANSFORM_TEX(i.uv, _BaseMap);
@@ -119,13 +121,13 @@ Shader "MA/PS1"
                 half3 c = t.rgb;
                 if (_Unlit < 0.99)
                 {
-                    half3 n = normalize(i.n) * (front ? 1 : -1);
+                    half3 n = normalize(i.n) * (front || _Leaf > 0.5 ? 1 : -1); if (_Leaf > 0.5) n = normalize(half3(n.x * 0.45, abs(n.y) * 0.5 + 0.6, n.z * 0.45));   // yaprak: iki yüz aynı ışığı alır
                     if (_Bump > 0)
                     {
                         half fade = saturate(1.4 - distance(i.ws, _WorldSpaceCameraPos) * 0.05);
                         if (fade > 0) { half h = Lum(t.rgb); float2 tx = _BaseMap_TexelSize.xy; half2 dh = half2(Lum(SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, uv + float2(tx.x, 0), 0).rgb) - h, Lum(SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, uv + float2(0, tx.y), 0).rgb) - h); n = Bump(n, i.ws, uv, dh * _Bump * fade); }
                     }
-                    half3 lit = MALight(i.ws, n, i.cs, _Wrap); if (_Rim > 0) { half fr = 1 - saturate(dot(n, normalize(_WorldSpaceCameraPos - i.ws))); lit += (lit * 0.8 + _MA_Ambient.rgb) * fr * fr * fr * _Rim; }
+                    half3 lit = MALight(i.ws, n, i.cs, _Leaf > 0.5 ? 0.55 : _Wrap); if (_Leaf > 0.5) lit = LeafLight(lit, i.ws); if (_Rim > 0) { half fr = 1 - saturate(dot(n, normalize(_WorldSpaceCameraPos - i.ws))); lit += (lit * 0.8 + _MA_Ambient.rgb) * fr * fr * fr * _Rim; }
                     c *= lerp(lit, 1, _Unlit);
                 }
                 c += _Emission.rgb;
@@ -148,7 +150,7 @@ Shader "MA/PS1"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             struct A { float4 pos : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; float2 off : TEXCOORD1; };
             struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; };
-            V v3(A i) { V o; float3 ws = TransformObjectToWorld(i.pos.xyz); float hide = _Unlit > 0.5 ? 1 : 0; if (_Lod != 0) hide = max(hide, LodHide(_Lod > 0 ? i.off : ws.xz)); if (_Lod > 0) ws = TreeSway(ws, i.off); if (_Billboard > 0.5) { float h2; ws = Sprite(ws, i.off.x, i.uv.y, h2); hide = max(hide, h2); } o.cs = hide > 0.5 ? float4(2, 2, 2, 1) : ShadowClip(ws, normalize(TransformObjectToWorldNormal(i.n))); o.uv = TRANSFORM_TEX(i.uv, _BaseMap); return o; }
+            V v3(A i) { V o; float3 ws = TransformObjectToWorld(i.pos.xyz); float hide = _Unlit > 0.5 ? 1 : 0; if (_Lod != 0) hide = max(hide, LodHide(_Lod > 0 || _Billboard > 1.5 ? i.off : ws.xz)); if (_Lod > 0) ws = TreeSway(ws, i.off); if (_Billboard > 0.5) { float h2; ws = Sprite(ws, i.off, i.uv.y, h2); hide = max(hide, h2); } o.cs = hide > 0.5 ? float4(2, 2, 2, 1) : ShadowClip(ws, normalize(TransformObjectToWorldNormal(i.n))); o.uv = TRANSFORM_TEX(i.uv, _BaseMap); return o; }
             half f3(V i) : SV_Target { if (_Cutoff > 0) clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a - _Cutoff); return 0; }
             ENDHLSL
         }
@@ -165,7 +167,7 @@ Shader "MA/PS1"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             struct A { float4 pos : POSITION; float2 uv : TEXCOORD0; float2 off : TEXCOORD1; };
             struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; };
-            V v2(A i) { V o; float3 ws = TransformObjectToWorld(i.pos.xyz); float hide = 0; if (_Lod != 0) hide = LodHide(_Lod > 0 ? i.off : ws.xz); if (_Lod > 0) ws = TreeSway(ws, i.off); if (_Billboard > 0.5) { float h2; ws = Sprite(ws, i.off.x, i.uv.y, h2); hide = max(hide, h2); } o.cs = hide > 0.5 ? float4(2, 2, 2, 1) : Snap(TransformWorldToHClip(ws)); o.uv = TRANSFORM_TEX(i.uv, _BaseMap); return o; }
+            V v2(A i) { V o; float3 ws = TransformObjectToWorld(i.pos.xyz); float hide = 0; if (_Lod != 0) hide = LodHide(_Lod > 0 || _Billboard > 1.5 ? i.off : ws.xz); if (_Lod > 0) ws = TreeSway(ws, i.off); if (_Billboard > 0.5) { float h2; ws = Sprite(ws, i.off, i.uv.y, h2); hide = max(hide, h2); } o.cs = hide > 0.5 ? float4(2, 2, 2, 1) : Snap(TransformWorldToHClip(ws)); o.uv = TRANSFORM_TEX(i.uv, _BaseMap); return o; }
             half f2(V i) : SV_Target { clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a - _Cutoff); return 0; }
             ENDHLSL
         }

@@ -8,7 +8,7 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
     public string kind;
     public EnemyDef d;
     public float hp, hpMax, levelMult = 1, leash = 45;
-    public bool dead, aggro, alwaysAggro;
+    public bool dead, aggro, alwaysAggro, calm;
     public Vector3 home;
     public string tag2 = "", sid = "";
     CharacterController cc;
@@ -81,7 +81,7 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
         atkCd = Mathf.Max(0, atkCd - dt);
         stun = Mathf.Max(0, stun - dt);
         senseT -= dt;
-        if (!aggro && senseT <= 0) { senseT = 0.25f; Sense(pl, dist); }
+        if (calm) aggro = false; else if (!aggro && senseT <= 0) { senseT = 0.25f; Sense(pl, dist); }
         if (pl.dead) aggro = false;
         Vector3 move = Vector3.zero;
         float spd = d.speed;

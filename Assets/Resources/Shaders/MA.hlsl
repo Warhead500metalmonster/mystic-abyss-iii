@@ -42,6 +42,13 @@ half3 MALight(float3 ws, half3 n, float4 cs, half wrap)
     return lit;
 }
 
+// ince yaprak: güneşe doğru bakarken ışık içinden geçer, gölgede de bütünüyle kararmaz
+half3 LeafLight(half3 lit, float3 ws)
+{
+    Light ml = GetMainLight(); half3 v = normalize(ws - _WorldSpaceCameraPos); half thr = saturate(dot(v, ml.direction)); thr = thr * thr * 0.55;
+    return lit * 1.08 + _MA_Ambient.rgb * 0.28 + ml.color * half3(0.95, 1.0, 0.5) * (0.06 + thr * 0.5);
+}
+
 // doku parlaklığından kabartma: taş aralıkları meşalede gölgelenir
 half3 Bump(half3 n, float3 ws, float2 uv, half2 dh)
 {

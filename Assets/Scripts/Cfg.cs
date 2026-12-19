@@ -12,7 +12,7 @@ public static class Cfg
         { "mode", 1 }, { "resW", 0 }, { "resH", 0 }, { "vsync", 1 }, { "cap", 0 }, { "fpsc", 0 }, { "bright", 1 }, { "contrast", 1 }, { "fov", 70 }, { "uiscale", 1 },
         // grafik
         { "lines", 360 }, { "fsr", 0 }, { "sharp", 0.6f }, { "retro", 0.7f }, { "jitter", 1 }, { "bloom", 0.6f }, { "rays", 0.7f }, { "halo", 1 }, { "motes", 1 }, { "mist", 1 }, { "clouds", 1 },
-        { "shadow", 2 }, { "lshadow", 2 }, { "ao", 1 }, { "view", 5 }, { "grass", 1 }, { "grassd", 88 }, { "tree", 70 }, { "lights", 1 },
+        { "shadow", 2 }, { "lshadow", 2 }, { "ao", 1 }, { "rt", 2 }, { "view", 5 }, { "grass", 1 }, { "grassd", 88 }, { "tree", 70 }, { "lights", 1 },
         // ses
         { "master", 1 }, { "vol", 0.8f }, { "mus", 0.55f }, { "amb", 1 }, { "mute", 1 },
         // kontroller
@@ -72,7 +72,7 @@ public static class Cfg
 
     // hazır grafik düzeyleri: 0 düşük, 1 orta, 2 yüksek, 3 ultra
     static readonly (string k, float[] v)[] PRESET = {
-        ("lines", new[] { 240f, 360, 360, 540 }), ("shadow", new[] { 0f, 1, 2, 3 }), ("lshadow", new[] { 0f, 1, 2, 4 }), ("ao", new[] { 0f, 1, 1, 1 }), ("view", new[] { 3f, 4, 5, 6 }), ("grass", new[] { 0.3f, 0.7f, 1, 1 }), ("grassd", new[] { 45f, 70, 88, 110 }), ("tree", new[] { 35f, 55, 70, 110 }),
+        ("lines", new[] { 240f, 360, 360, 540 }), ("shadow", new[] { 0f, 1, 2, 3 }), ("lshadow", new[] { 0f, 1, 2, 4 }), ("ao", new[] { 0f, 1, 1, 1 }), ("rt", new[] { 0f, 1, 2, 3 }), ("view", new[] { 3f, 4, 5, 6 }), ("grass", new[] { 0.3f, 0.7f, 1, 1 }), ("grassd", new[] { 45f, 70, 88, 110 }), ("tree", new[] { 35f, 55, 70, 110 }),
         ("bloom", new[] { 0f, 0.5f, 0.6f, 0.7f }), ("rays", new[] { 0f, 0.6f, 0.7f, 0.8f }), ("mist", new[] { 0f, 1, 1, 1 }), ("clouds", new[] { 0f, 1, 1, 1 }), ("halo", new[] { 1f, 1, 1, 1 }), ("motes", new[] { 0.4f, 1, 1, 1 }), ("lights", new[] { 0f, 1, 1, 1 }) };
     public static void Preset(int p) { foreach (var (k, v) in PRESET) Set(k, v[p], false); Set("fsr", 0); }
     public static int CurrentPreset()

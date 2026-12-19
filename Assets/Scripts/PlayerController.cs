@@ -111,11 +111,10 @@ public class PlayerController : MonoBehaviour
         for (int i = vm.childCount - 1; i >= 0; i--) DestroyImmediate(vm.GetChild(i).gameObject);
         var w = Game.Weapon();
         vmKind = w.kind; vmArmor = Game.eqArmor;
-        var look = ArmLook();
         vmWeapon = new GameObject("W").transform; vmWeapon.SetParent(vm, false); vmWeapon.localPosition = new Vector3(0.32f, -0.5f, 0.5f);
-        Gfx.Arm(vmWeapon, look, false);
+        var (ar, gl, tx) = CharModel.ArmFit(); Gfx.Arm(vmWeapon, ar, gl, tx, false);
         vmLeft = new GameObject("L").transform; vmLeft.SetParent(vm, false);
-        Gfx.Arm(vmLeft, look, true);
+        Gfx.Arm(vmLeft, ar, gl, tx, true);
         vmLeft.localPosition = new Vector3(-0.38f, -0.42f, 0.45f);
         vmLeft.gameObject.SetActive(false);
         vmArrow = null;
@@ -127,8 +126,7 @@ public class PlayerController : MonoBehaviour
             vmLeft.gameObject.SetActive(true);
             vmLeft.localPosition = new Vector3(-0.2f, -0.22f, 0.75f);
             vmArrow = new GameObject("Arrow").transform; vmArrow.SetParent(vmWeapon, false);
-            Gfx.Box(vmArrow, new Vector3(0.012f, 0.012f, 0.75f), new Vector3(0, 0, 0.3f), new Color(0.54f, 0.42f, 0.23f));
-            Gfx.Box(vmArrow, new Vector3(0.03f, 0.03f, 0.08f), new Vector3(0, 0, 0.68f), new Color(0.74f, 0.75f, 0.78f));
+            Ext.Make("arrow", vmArrow, new Vector3(0, 0, 0.3f), 0, 0.075f);
         }
         else if (vmKind != "fist")
         {

@@ -39,84 +39,37 @@ public static partial class Gfx
         var o = new Vector3(0, Mathf.Max(0.19f, floor), -0.005f);
         return new Vector3(o.x + (p.x - o.x) * k, y > o.y ? o.y + (y - o.y) * k : y, o.z + (p.z - o.z) * k);
     }
-    // birinci şahıs el ve ön kol: yumruk orijinde (kabza +Y boyunca), kol -Z'ye uzanır
-    public static GameObject Arm(Transform parent, Look o, bool left)
+    // birinci şahıs kol: indirilen insan modelinin eldiveni ve yeni. Parmaklar kılıç tutuşundan, kol dümdüz; kabza orijinde +Y, kol -Z'ye uzanır.
+    static readonly Dictionary<string, Mesh> armCache = new();
+    public static GameObject Arm(Transform parent, string armor, string gloves, string armorTex, bool left)
     {
-        var L = new Loft(); var LS = new Loft(); var w = Loft.W(0); Rect rArm = Skin.Uv(Skin.ARM), rH = Skin.Uv(o.gloves ? Skin.LEATHER : Skin.FLESH), rLea = Skin.Uv(Skin.LEATHER); int s = left ? -1 : 1;
-        var back = Quaternion.Euler(-90, 0, 0); // halka ekseni +Y -> -Z
-        bool robe = o.wear == Wear.Robe;
-        LS.Tube(new[] { Loft.R(0.03f, 0.023f, 0.029f, 0.029f, w), Loft.R(0.07f, 0.025f, 0.026f, 0.026f, w), Loft.R(0.12f, 0.028f, 0.028f, 0.028f, w) }, 8, rH, new Vector3(0.012f * s, 0, 0), back);
-        float c = robe ? 0.055f : 0.036f;
-        LS.Tube(new[] { Loft.R(0.1f, 0.025f, 0.025f, 0.025f, w, 0, 0), Loft.R(0.094f, c, c, c, w, 0, 0.02f), Loft.R(0.2f, c + 0.006f, c + 0.006f, c + 0.006f, w, 0, 0.2f), Loft.R(0.34f, c + 0.018f, c + 0.016f, c + 0.016f, w, 0, 0.4f), Loft.R(0.6f, c + 0.02f, c + 0.02f, c + 0.02f, w, 0, 0.8f), Loft.R(1.3f, c + 0.03f, c + 0.03f, c + 0.03f, w, 0, 1) }, 10, rArm, new Vector3(0.012f * s, 0, 0), back);
-        if (!robe) LS.Tube(new[] { Loft.R(0.098f, c - 0.004f, c - 0.004f, c - 0.004f, w), Loft.R(0.1f, c + 0.005f, c + 0.005f, c + 0.005f, w), Loft.R(0.19f, c + 0.011f, c + 0.011f, c + 0.011f, w), Loft.R(0.194f, c, c, c, w) }, 10, rLea, new Vector3(0.012f * s, 0, 0), back); // bileklik
-        var q = Quaternion.Euler(13, 0, 0); Vector3 P(float x, float y, float z) => q * new Vector3(x * s, y, z);
-        L.Ell(P(0.022f, 0, -0.008f), new Vector3(0.019f, 0.045f, 0.036f), rH, w, q, 8, 4);
-        for (int i = 0; i < 4; i++)
+        var d = RigData.Load("male"); Transform first = null; const string P = "human_male_";
+        foreach (var (pn, sleeve) in new[] { (P + gloves, false), (P + armor, true) })
         {
-            float y = -0.033f + i * 0.0215f, l = i == 0 ? 0.88f : 1;
-            L.Path(new[] { P(0.03f, y, 0.012f), P(0.02f, y, 0.034f * l), P(-0.006f, y, 0.037f * l), P(-0.026f * l, y, 0.018f), P(-0.02f, y, -0.006f) }, f => 0.0115f - f * 0.002f, 6, rH, f => w, q * Vector3.up);
+            var part = d.parts[pn]; string key = pn + left; if (!armCache.TryGetValue(key, out var me) || !me) armCache[key] = me = ArmMesh(d, part.mesh, left);
+            var g = new GameObject(sleeve ? "Sleeve" : "ArmMesh"); g.transform.SetParent(parent, false); g.AddComponent<MeshFilter>().sharedMesh = me; g.AddComponent<MeshRenderer>().sharedMaterials = RigData.Mats(part, sleeve ? Color.white : new Color(0.9f, 0.79f, 0.74f), 0, sleeve ? armorTex : null); first ??= g.transform;
         }
-        L.Path(new[] { P(0.022f, 0.03f, -0.026f), P(0.002f, 0.044f, -0.026f), P(-0.018f, 0.05f, -0.004f), P(-0.022f, 0.052f, 0.014f) }, f => 0.0125f, 6, rH, f => w);
-        var g = new GameObject("ArmMesh"); g.transform.SetParent(parent, false);
-        g.AddComponent<MeshFilter>().sharedMesh = L.Build(false); g.AddComponent<MeshRenderer>().sharedMaterial = MatTex(PaintHuman(o), Color.white);
-        // kol ayrı parça: silah dönerken omza doğru uzanmaya devam eder
-        var sl = new GameObject("Sleeve"); sl.transform.SetParent(parent, false); sl.AddComponent<MeshFilter>().sharedMesh = LS.Build(false); sl.AddComponent<MeshRenderer>().sharedMaterial = g.GetComponent<MeshRenderer>().sharedMaterial;
-        return g;
+        return first.gameObject;
+    }
+    static Mesh ArmMesh(RigData d, Mesh src, bool left)
+    {
+        int nb = d.bone.Length, pal = d.idx["palm_R"], el = d.idx["arm_lower_R"], up = d.idx["arm_upper_R"], wp = d.idx["wep_pos_R"]; var c = d.clips["human_male_idle_combat_main_hand_melee"]; var g = new Matrix4x4[nb]; var ok = new bool[nb];
+        for (int i = 0; i < nb; i++) { bool fin = d.par[i] >= 0 && ok[d.par[i]] && i != el && i != pal; var l = fin && i != up ? Matrix4x4.TRS(c.p[i], c.q[i], Vector3.one) : Matrix4x4.TRS(d.lp[i], d.lr[i], Vector3.one); g[i] = d.par[i] < 0 ? l : g[d.par[i]] * l; ok[i] = i == up || i == el || i == pal || d.par[i] >= 0 && ok[d.par[i]]; }
+        Vector3 o = g[wp].GetColumn(3), grip = g[wp].MultiplyVector(Vector3.forward).normalized, arm = (Vector3)(g[pal].GetColumn(3) - g[el].GetColumn(3)); arm = (arm - grip * Vector3.Dot(arm, grip)).normalized;
+        var q = Quaternion.Inverse(Quaternion.LookRotation(arm, grip)); const float S = 1 / 2.26f; var bw = src.boneWeights; var v = src.vertices; var n = src.normals; var bp = src.bindposes; var keep = new bool[v.Length];
+        for (int i = 0; i < v.Length; i++)
+        {
+            var w = bw[i]; float a = 0; var p = Vector3.zero; var m = Vector3.zero; void B(int b, float k) { if (k <= 0) return; var x = g[b] * bp[b]; p += x.MultiplyPoint3x4(v[i]) * k; m += x.MultiplyVector(n[i]) * k; if (ok[b]) a += k; }
+            B(w.boneIndex0, w.weight0); B(w.boneIndex1, w.weight1); B(w.boneIndex2, w.weight2); B(w.boneIndex3, w.weight3); keep[i] = a > 0.5f; v[i] = q * (p - o) * S + new Vector3(0, 0.07f, 0); n[i] = q * m; if (left) { v[i].x = -v[i].x; n[i].x = -n[i].x; }
+        }
+        var me = new Mesh { name = src.name + (left ? "-sol" : "-sag"), vertices = v, normals = n, uv = src.uv, subMeshCount = src.subMeshCount };
+        for (int s = 0; s < src.subMeshCount; s++) { var t = src.GetTriangles(s); var r = new List<int>(); for (int i = 0; i < t.Length; i += 3) if (keep[t[i]] && keep[t[i + 1]] && keep[t[i + 2]]) { r.Add(t[i]); r.Add(t[left ? i + 2 : i + 1]); r.Add(t[left ? i + 1 : i + 2]); } me.SetTriangles(r, s); }
+        me.RecalculateBounds(); return me;
     }
 
-    // ---------------------------------------------------------------- kemik adam: insan iskeletinin eklemlerine oturur, aynı animasyonları kullanır
-    static Mesh boneMan; static readonly Look BoneLook = new() { skin = new Color(0.83f, 0.79f, 0.68f), skull = true, cloth = new Color(0.27f, 0.2f, 0.2f), wear = Wear.Rags };
-    public static Material BoneMat() => MatTex(PaintHuman(BoneLook), Color.white);
-    public static Mesh BoneMan(RigData d)
-    {
-        if (boneMan) return boneMan;
-        var L = new Loft(); Rect rB = Skin.Uv(Skin.FLESH), rHead = Skin.Uv(Skin.HEAD), rSk = Skin.Uv(Skin.SKIRT), rLea = Skin.Uv(Skin.LEATHER); const float K = 2.26f;
-        int I(string n) => d.idx[n]; Vector3 J(string n) => d.rest[I(n)].GetColumn(3);
-        void Stick(Vector3 a, Vector3 b, float r, int bone)
-        {
-            var p = new List<Vector3>(); foreach (float f in new[] { 0f, 0.06f, 0.15f, 0.5f, 0.85f, 0.94f, 1f }) p.Add(Vector3.Lerp(a, b, f));
-            float[] k = { 1.2f, 1.9f, 1f, 0.85f, 1f, 1.9f, 1.2f }; L.Path(p, f => r * K * k[Mathf.RoundToInt(f * 6)], 6, rB, f => Loft.W(bone));
-        }
-        int tor = I("torso"), pel = I("pelvis"), hed = I("head"); var wt = Loft.W(tor); var wp = Loft.W(pel);
-        foreach (var e in new[] { "_L", "_R" })
-        {
-            int s = J("arm_upper" + e).x > 0 ? 1 : -1; Vector3 hip = J("leg_upper" + e), kn = J("leg_lower" + e), an = J("foot" + e), sh = J("arm_upper" + e), el = J("arm_lower" + e), pa = J("palm" + e);
-            Stick(hip, kn + Vector3.up * 0.05f, 0.021f, I("leg_upper" + e)); Stick(kn - Vector3.up * 0.05f, an, 0.018f, I("leg_lower" + e)); var off = new Vector3(0.05f * s, -0.04f, -0.03f); Stick(kn + off, an + off * 0.8f, 0.009f, I("leg_lower" + e));
-            L.Ell(kn + new Vector3(0, 0, 0.06f), new Vector3(0.055f, 0.06f, 0.035f), rB, Loft.W(I("leg_lower" + e)));
-            L.Ell(an + new Vector3(0, -0.08f, -0.07f), new Vector3(0.055f, 0.08f, 0.075f), rB, Loft.W(I("foot" + e)));
-            for (int t = -1; t <= 1; t++) L.Path(new[] { an, an + new Vector3(t * 0.035f, -0.07f, 0.16f), an + new Vector3(t * 0.06f, -0.14f, 0.4f) }, f => 0.028f, 5, rB, f => Loft.W(I("foot" + e)));
-            Stick(sh, el, 0.016f, I("arm_upper" + e)); var n = Vector3.Cross(pa - el, Vector3.forward).normalized * 0.025f; Stick(el + n, pa + n, 0.011f, I("arm_lower" + e)); Stick(el - n, pa - n, 0.01f, I("arm_lower" + e));
-            L.Ell(Vector3.Lerp(pa, J("middle_upper" + e), 0.3f), new Vector3(0.05f, 0.05f, 0.06f), rB, Loft.W(I("palm" + e)));
-            foreach (var fi in new[] { "thumb", "index", "middle", "ring", "pinky" })
-            {
-                Vector3 f0 = J(fi + "_upper" + e), f1 = J(fi + "_lower" + e), f2 = f1 + (f1 - f0) * 1.1f;
-                if (fi != "thumb") Stick(pa, f0, 0.0065f, I("palm" + e)); Stick(f0, f1, 0.0062f, I(fi + "_upper" + e)); Stick(f1, f2, 0.0055f, I(fi + "_lower" + e));
-            }
-            Stick(new Vector3(0.05f * s, sh.y + 0.02f, 0.16f), sh, 0.011f, I("shoulder" + e));
-            L.Ell(new Vector3(0.22f * s, sh.y - 0.22f, -0.22f), new Vector3(0.11f, 0.17f, 0.03f), rB, Loft.W(I("shoulder" + e)), Quaternion.Euler(0, 0, 14 * s));
-            L.Ell(new Vector3(0.18f * s, hip.y + 0.05f, 0), new Vector3(0.15f, 0.14f, 0.13f), rB, wp, Quaternion.Euler(20, 0, 25 * s));
-        }
-        float y0 = J("pelvis").y, y1 = J("head").y;
-        for (int i = 0; i < 13; i++) { float f = i / 12f; L.Ell(new Vector3(0, Mathf.Lerp(y0, y1 + 0.02f, f), -0.1f + Mathf.Sin(f * 5f) * 0.05f), new Vector3(0.055f, 0.05f, 0.06f), rB, f < 0.25f ? wp : f > 0.93f ? Loft.W(hed) : wt, null, 6, 3); }
-        for (int i = 0; i < 6; i++)
-        {
-            float y = y0 + 0.62f + i * 0.125f, rx = new[] { 0.25f, 0.3f, 0.33f, 0.33f, 0.29f, 0.22f }[i], end = i == 0 ? 120 : 165;
-            foreach (int s in new[] { -1, 1 })
-            {
-                var p = new List<Vector3>(); for (int k = 0; k <= 6; k++) { float a = Mathf.Lerp(4, end, k / 6f) * Mathf.Deg2Rad; p.Add(new Vector3(Mathf.Sin(a) * rx * s, y - Mathf.Sin(a * 0.5f) * 0.11f, -0.05f - Mathf.Cos(a) * (a < 1.57f ? 0.13f : 0.23f))); }
-                L.Path(p, f => 0.026f, 5, rB, f => wt);
-            }
-        }
-        L.Ell(new Vector3(0, y0 + 0.9f, 0.17f), new Vector3(0.045f, 0.25f, 0.02f), rB, wt);
-        const float HK = 2f; var h0 = new Vector3(0, 3.55f, 0.02f); var wh = Loft.W(hed);
-        Vector3 S(float a, float y, float k) { var p = HeadP(a, y, k, 0, 0.78f); p.x *= 0.97f; return h0 + p * HK; }
-        L.Shell(S, a => 0.05f, a => 0.336f, 1f, 16, 11, rHead, wh);
-        foreach (int s in new[] { -1, 1 }) L.Ell(h0 + new Vector3(0.07f * s, 0.15f, 0.055f) * HK, new Vector3(0.036f, 0.026f, 0.07f), rB, wh, Quaternion.Euler(0, -25 * s, 0));
-        L.Tube(new[] { Loft.R(y0 - 0.04f, 0.27f, 0.2f, 0.2f, wp, 0, 0), Loft.R(y0 - 0.02f, 0.33f, 0.25f, 0.25f, wp, 0, 0.3f), Loft.R(y0 + 0.06f, 0.32f, 0.24f, 0.24f, wp, 0, 0.7f), Loft.R(y0 + 0.07f, 0.26f, 0.19f, 0.19f, wp, 0, 1) }, 10, rLea);
-        int lr = I("leg_upper" + (J("leg_upper_R").x > 0 ? "_R" : "_L")), ll = I("leg_upper" + (J("leg_upper_R").x > 0 ? "_L" : "_R"));
-        L.Tube(new[] { Loft.R(y0 - 0.66f, 0.34f, 0.28f, 0.28f, wp, 0, 0), Loft.R(y0 - 0.68f, 0.4f, 0.33f, 0.33f, wp, 0, 0), Loft.R(y0 - 0.34f, 0.37f, 0.3f, 0.3f, wp, 0, 0.5f), Loft.R(y0, 0.32f, 0.24f, 0.24f, wp, 0, 1) }, 10, rSk, default, null, false, false, true, p => p.y > y0 - 0.1f || Mathf.Abs(p.x) < 0.05f ? wp : Loft.W(pel, p.x > 0 ? lr : ll, Mathf.Clamp01((y0 - p.y) * 1.1f)));
-        boneMan = L.Build(true); boneMan.name = "boneman"; var bind = new Matrix4x4[d.bone.Length]; for (int i = 0; i < bind.Length; i++) bind[i] = d.rest[i].inverse; boneMan.bindposes = bind; return boneMan;
-    }
+    // ---------------------------------------------------------------- iskelet: indirilen kemik model, insan iskeletinin eklemlerine oturtulmuş (_tools/rig2.py)
+    public static Material BoneMat() => RigData.Mats(RigData.Load("skel").parts["skeleton"], new Color(1.02f, 0.93f, 0.74f))[0];
+    public static Mesh BoneMan(RigData d) => RigData.Load("skel").parts["skeleton"].mesh;
 
     static readonly Dictionary<RigData, Mesh> ears = new();
     public static Mesh ElfEars(RigData d)
@@ -303,24 +256,6 @@ public static partial class Gfx
 
     public static GameObject Creature(string kind, Color c)
     {
-        if (kind != "crawler") return BeastRig.Make(kind, c);
-        var root = new GameObject("Creature-" + kind); var body = Node(root.transform, "Body", Vector3.zero); var mat = MatTex(PaintFur(kind, c), Color.white); var w = Loft.W(0);
-        Rect rB = Skin.Uv(Skin.TORSO), rH = Skin.Uv(Skin.HEAD), rL = Skin.Uv(Skin.HAIR), rD = Skin.Uv(Skin.DARK), rP = Skin.Uv(Skin.FLESH), rT = Skin.Uv(Skin.TRIM);
-        var fwd = Quaternion.Euler(90, 0, 0); // halka ekseni +Z; f = alt, b = üst
-        Loft.Rg Z(float z, float x, float dn, float up, float cy = 0) => new() { y = z, x = x, f = dn, b = up, cz = -cy, v = -1, w = w };
-        {
-            var L = new Loft(); var rs = new List<Loft.Rg>(); for (int i = 0; i <= 14; i++) { float f = i / 14f, r = Mathf.Sin(Mathf.Lerp(0.25f, 2.75f, f)) * 0.3f * (i % 2 == 0 ? 1 : 0.88f); rs.Add(Z(-0.85f + f * 1.4f, r * 1.15f, r * 0.75f, r * 0.9f, f * 0.08f)); }
-            L.Tube(rs, 10, rB, new Vector3(0, 0.34f, 0), fwd, true, true);
-            for (int i = 0; i < 6; i++) { float z = -0.6f + i * 0.18f, h = 0.34f + 0.25f * Mathf.Sin(0.4f + i * 0.42f); L.Path(new[] { new Vector3(0, h - 0.05f, z), new Vector3(0, h + 0.08f, z - 0.05f), new Vector3(0, h + 0.17f, z - 0.13f) }, f => 0.036f * (1 - f * 0.9f), 5, rT, f => w); }
-            foreach (int s in new[] { -1, 1 }) L.Path(new[] { new Vector3(0.09f * s, 0.32f, 0.5f), new Vector3(0.17f * s, 0.27f, 0.63f), new Vector3(0.05f * s, 0.23f, 0.74f) }, f => 0.032f * (1 - f * 0.8f), 5, rT, f => w);
-            Part(body, L, mat);
-            Sphere(body, 0.075f, new Vector3(0, 0.46f, 0.5f), new Color(0.8f, 0.25f, 0.9f), 0.6f); foreach (int s in new[] { -1, 1 }) Sphere(body, 0.04f, new Vector3(0.12f * s, 0.43f, 0.47f), new Color(0.8f, 0.25f, 0.9f), 0.6f);
-            for (int i = 0; i < 6; i++)
-            {
-                int s = i % 2 == 1 ? 1 : -1; var leg = Node(body, "Leg" + i, new Vector3(0.24f * s, 0.36f, 0.3f - (i / 2) * 0.32f)); var G = new Loft();
-                G.Path(new[] { Vector3.zero, new Vector3(0.2f * s, 0.13f, 0.01f), new Vector3(0.36f * s, 0.02f, 0.02f), new Vector3(0.46f * s, -0.34f, 0.03f) }, f => 0.05f * (1 - f * 0.8f), 5, rL, f => w); Part(leg, G, mat);
-            }
-        }
-        return root;
+        return BeastRig.Make(kind, c);
     }
 }

@@ -5,7 +5,7 @@ using UnityEngine;
 // İndirilen CC0 modellerin (Blender'dan _tools/export.py ile çevrilmiş .bytes) kemik, parça ve animasyon verisi.
 public class RigData
 {
-    public class Part { public Mesh mesh; public string[] tex; public Color[] col; }
+    public class Part { public Vector3[] pv, pn; public Vector2[] pu; public int[][] pt; public Mesh mesh; public string[] tex; public Color[] col; }
     public class Clip { public int n; public float len; public Vector3[] p; public Quaternion[] q; }
     public string[] bone; public int[] par; public Vector3[] lp; public Quaternion[] lr; public Matrix4x4[] rest;
     public readonly Dictionary<string, Part> parts = new(); public readonly Dictionary<string, Clip> clips = new(); public readonly Dictionary<string, int> idx = new();
@@ -48,10 +48,11 @@ public class RigData
         var p = Load(rig).parts[part]; var g = new GameObject(part); g.AddComponent<MeshFilter>().sharedMesh = p.mesh; var r = g.AddComponent<MeshRenderer>();
         r.sharedMaterials = Mats(p, tint ?? Color.white, emit); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; return g;
     }
+    public static Texture2D PTex(string t) => Gfx.Tex(t[0] == '/' ? t.Substring(1) : "C/" + t);   // '/ad': oyunun kendi doku klasörü
     public static Material[] Mats(Part p, Color tint, float emit = 0, string over = null)
     {
         var m = new Material[p.tex.Length];
-        for (int i = 0; i < m.Length; i++) { string t = over != null ? over : p.tex[i]; m[i] = t == "" ? Gfx.MatTex(null, p.col[i] * tint, emit) : Gfx.MatTex(Gfx.Tex("C/" + t), tint, emit, false, 0.4f); if (t.Contains("human") || t.Contains("monk") || t.Contains("robe") || t.Contains("body")) { m[i].SetFloat("_Wrap", 0.34f); m[i].SetFloat("_Rim", 0.55f); } }
+        for (int i = 0; i < m.Length; i++) { string t = over != null ? over : p.tex[i]; m[i] = t == "" ? Gfx.MatTex(null, p.col[i] * tint, emit) : Gfx.MatTex(PTex(t), tint, emit, false, 0.4f); if (t.Contains("human") || t.Contains("monk") || t.Contains("robe") || t.Contains("body")) { m[i].SetFloat("_Wrap", 0.34f); m[i].SetFloat("_Rim", 0.55f); } }
         return m;
     }
 }
@@ -103,11 +104,11 @@ public class RigModel : MonoBehaviour
     // modelin kendi eksenlerinde ek dönüş (öne eğ, yana aç...)
     public void Turn(string bone, Vector3 euler) { if (d.idx.TryGetValue(bone, out int i)) q[i] = Quaternion.Inverse(parRest[i]) * Quaternion.Euler(euler) * parRest[i] * q[i]; }
     public void Shift(string bone, Vector3 v) { if (d.idx.TryGetValue(bone, out int i)) p[i] += Quaternion.Inverse(parRest[i]) * v; }
-    bool posed;
+    bool posed; Vector3[] sp; Quaternion[] sq;   // yumuşatılmış duruş: kemiklerden geri okunmaz, yoksa ayak oturtma her karede birikir
     // s < 1: önceki duruştan yumuşak geçiş (klip değişimlerinde sıçrama olmaz)
     public void Apply(bool fingers = true, float s = 1)
     {
-        if (!posed) { posed = true; s = 1; }
-        for (int i = 0; i < b.Length; i++) { if (!fingers && finger[i]) continue; if (s >= 1) b[i].SetLocalPositionAndRotation(p[i], q[i]); else b[i].SetLocalPositionAndRotation(Vector3.Lerp(b[i].localPosition, p[i], s), Quaternion.Slerp(b[i].localRotation, q[i], s)); }
+        if (!posed) { posed = true; s = 1; sp = (Vector3[])p.Clone(); sq = (Quaternion[])q.Clone(); }
+        for (int i = 0; i < b.Length; i++) { if (!fingers && finger[i]) continue; if (s >= 1) { sp[i] = p[i]; sq[i] = q[i]; } else { sp[i] = Vector3.Lerp(sp[i], p[i], s); sq[i] = Quaternion.Slerp(sq[i], q[i], s); } b[i].SetLocalPositionAndRotation(sp[i], sq[i]); }
     }
 }

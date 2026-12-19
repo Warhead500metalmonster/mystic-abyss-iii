@@ -52,19 +52,17 @@ public class Prop : MonoBehaviour, IInteractable, ILootable
                 w.localRotation = Quaternion.Euler(90, UnityEngine.Random.Range(0, 360), 0); w.localPosition = new Vector3(0, 0.06f, 0);
                 break;
             case "armor":
-                Gfx.Box(t, new Vector3(0.5f, 0.12f, 0.4f), new Vector3(0, 0.06f, 0), it.col);
+                Ext.Make("sack_2", t, Vector3.zero, UnityEngine.Random.Range(0, 360), 0.34f, Color.Lerp(Color.white, it.col, 0.5f), 0, "tavern");
                 break;
             case "potion":
-                if (id == "bread" || id == "apple") Gfx.Sphere(t, 0.1f, new Vector3(0, 0.1f, 0), id == "bread" ? new Color(0.63f, 0.44f, 0.23f) : new Color(0.8f, 0.15f, 0.1f));
+                if (id == "bread" || id == "apple") Ext.Make(id, t, Vector3.zero, UnityEngine.Random.Range(0, 360), id == "bread" ? 0.13f : 0.11f);
                 else
                 {
-                    var b = Gfx.ModelPivoted("survival/bottle", t, 0.25f, new Vector3(0.5f, 0, 0.5f));
-                    var pc = it.heal > 0 && it.stam == 0 ? new Color(0.9f, 0.2f, 0.2f) : it.mana > 0 ? new Color(0.2f, 0.4f, 1f) : new Color(0.3f, 0.85f, 0.3f);
-                    foreach (var r in b.GetComponentsInChildren<Renderer>()) r.sharedMaterial = Gfx.Mat(pc, 0.25f);
+                    string pb = it.heal > 0 && it.stam == 0 ? "potion_red" : it.mana > 0 ? "potion_blue" : it.stam > 0 ? "potion_green" : "potion_violet"; Ext.Make(pb, t, Vector3.zero, UnityEngine.Random.Range(0, 360), 0.27f, null, 0.18f);
                 }
                 break;
             case "note":
-                Gfx.Box(t, new Vector3(0.3f, 0.02f, 0.38f), new Vector3(0, 0.01f, 0), new Color(0.91f, 0.86f, 0.72f), new Vector3(0, UnityEngine.Random.Range(0, 360), 0), 0.3f);
+                Ext.Make(id.Contains("book") || id.Contains("diary") ? "book" : "scroll", t, new Vector3(0, 0.02f, 0), UnityEngine.Random.Range(0, 360), id.Contains("book") ? 0.08f : 0.075f, null, 0.15f);
                 break;
             default:
                 if (id == "stick")
@@ -72,7 +70,10 @@ public class Prop : MonoBehaviour, IInteractable, ILootable
                     var s = Gfx.ModelPivoted("nature/log", t, 0.12f, new Vector3(0.5f, 0, 0.5f));
                     s.localRotation = Quaternion.Euler(0, UnityEngine.Random.Range(0, 360), 0);
                 }
-                else Gfx.Box(t, Vector3.one * 0.15f, new Vector3(0, 0.08f, 0), id == "abyss_shard" ? new Color(0.7f, 0.3f, 1f) : new Color(0.54f, 0.42f, 0.23f), new Vector3(30, 40, 0), id == "abyss_shard" ? 2 : 0);
+                else if (id == "abyss_shard") Ext.Make("crystal_pink", t, Vector3.zero, 40, 0.34f, new Color(1.5f, 1f, 1.9f), 1.6f);
+                else if (id.StartsWith("gem")) { var g = Ext.Make("crystal", t, new Vector3(0.06f, 0.05f, 0), 30, 0.24f, id.Contains("ruby") ? new Color(1.6f, 0.2f, 0.25f) : new Color(0.6f, 0.9f, 1.5f), 0.5f); g.transform.localRotation = Quaternion.Euler(0, 30, 78); }
+                else if (id == "arrows") { var g = Ext.Make("quiver_arrow_1", t, new Vector3(0, 0.07f, 0), UnityEngine.Random.Range(0, 360), 0, null, 0, "weapons"); }
+                else Ext.Make("sack_2", t, Vector3.zero, UnityEngine.Random.Range(0, 360), 0.26f, null, 0, "tavern");
                 break;
         }
         return p;
