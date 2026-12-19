@@ -336,16 +336,7 @@ public partial class Story : MonoBehaviour
         Game.SetTime(21.6f);
         Vector3 dir = p.transform.position - D(Vector3.zero); dir.y = 0; dir.Normalize();
         if (dir == Vector3.zero) dir = Vector3.back;
-        // kamp yeri: yönün çevresindeki en düz, ağaçsız olmayan ama kuru nokta
-        Vector3 target = D(Vector3.zero) + dir * 260; float bestS = 1e9f;
-        for (int i = 0; i < 90; i++)
-        {
-            var c = D(Vector3.zero) + Quaternion.Euler(0, UnityEngine.Random.Range(-50f, 50f), 0) * dir * UnityEngine.Random.Range(230f, 330f);
-            float h0 = W.Height(c.x, c.z), sl = 0;
-            for (int k = 0; k < 8; k++) { var o = Quaternion.Euler(0, k * 45, 0) * Vector3.forward * (k % 2 == 0 ? 6 : 14); sl += Mathf.Abs(W.Height(c.x + o.x, c.z + o.z) - h0); }
-            if (h0 < World.WATER_Y + 2) sl += 50;
-            if (sl < bestS) { bestS = sl; target = c; }
-        }
+        Vector3 target = NightSpot(dir);
         W.Prebuild(target, 1);
         p.Teleport(W.Ground(target) + Vector3.up * 0.6f);
         yield return W.WaitReady(target);
@@ -359,13 +350,44 @@ public partial class Story : MonoBehaviour
         stage = "night_sticks"; wolvesSent = false; Save.Auto();
         U.Subtitle("", "Ormanda kayboldun. Soğuk kemiklerine işliyor. Bir ateş yakman gerek.", 5);
         Game.SetQuest("prologue", "Uçurumdan Çıkış", "Kamp ateşi için kuru dal topla (0/3).");
-        sticks.Clear();
-        for (int i = 0; i < 6; i++)
+        ScatterSticks();
+    }
+
+    void ScatterSticks()
+    {
+        sticks.Clear(); var c = P.transform.position;
+        for (int i = 0; i < 6; i++) { float a = UnityEngine.Random.value * Mathf.PI * 2, r = UnityEngine.Random.Range(6f, 18f); AddStick(W.Ground(c + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r))); }
+    }
+
+    // en yakın mekâna (haydut kampı, harabe, kasaba...) uzaklık
+    public float PlaceDist(Vector3 c) { float b = 1e9f; foreach (var po in W.pois.Values) b = Mathf.Min(b, Vector2.Distance(new Vector2(c.x, c.z), new Vector2(po.pos.x, po.pos.z))); return b; }
+
+    // gece kampı: kaçış yönünde, bütün mekânlardan uzak, kuru ve düz bir yer; bulunmazsa yön genişler
+    public const float CAMP_CLEAR = 110;
+    public Vector3 NightSpot(Vector3 dir)
+    {
+        Vector3 best = D(Vector3.zero) + dir * 260; float bestS = 1e9f;
+        for (int i = 0; i < 600 && !(i >= 120 && bestS < 50 && i % 120 == 0); i++)
         {
-            float a = UnityEngine.Random.value * Mathf.PI * 2, r = UnityEngine.Random.Range(6f, 18f);
-            var sp = W.Ground(p.transform.position + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r));
-            AddStick(sp);
+            float wide = i < 120 ? 50 : i < 240 ? 100 : 180; var c = D(Vector3.zero) + Quaternion.Euler(0, UnityEngine.Random.Range(-wide, wide), 0) * dir * UnityEngine.Random.Range(230f, 330f);
+            if (PlaceDist(c) < CAMP_CLEAR) continue;
+            float h0 = W.Height(c.x, c.z), sl = 0;
+            for (int k = 0; k < 8; k++) { var o = Quaternion.Euler(0, k * 45, 0) * Vector3.forward * (k % 2 == 0 ? 6 : 14); sl += Mathf.Abs(W.Height(c.x + o.x, c.z + o.z) - h0); }
+            if (h0 < World.WATER_Y + 2) sl += 50;
+            if (sl < bestS) { bestS = sl; best = c; }
         }
+        return best;
+    }
+
+    // 0.4.0 ve öncesi: gece kampı haydut kampına kurulmuş olabilir; o kayıtlar güvenli bir yere taşınır
+    IEnumerator RescueCampCo()
+    {
+        var p = P; p.frozen = true; p.invuln = true; U.SetBlack(1); var dir = p.transform.position - D(Vector3.zero); dir.y = 0; var t = NightSpot(dir.sqrMagnitude > 1 ? dir.normalized : Vector3.back);
+        foreach (var e in Enemy.All.ToArray()) if (e.alwaysAggro && e.kind == "wolf") Destroy(e.gameObject);
+        W.Prebuild(t, 1); p.Teleport(W.Ground(t) + Vector3.up * 0.6f); yield return W.WaitReady(t); p.Teleport(W.Ground(t) + Vector3.up * 0.3f); foreach (var e in Enemy.All) e.aggro = false;
+        cp = ("world", p.transform.position, p.yaw); Game.hp = Mathf.Max(Game.hp, Game.hpMax * 0.5f); foreach (var s in sticks) if (s) Destroy(s.gameObject);
+        if (stage == "night_sticks") ScatterSticks(); else { if (fireProp) Destroy(fireProp.gameObject); var fp = W.Ground(t + p.transform.forward * 2.2f); MakeFire(fp); Game.SetQuest("prologue", "Uçurumdan Çıkış", "Dalları yığdın. Ateşi yak.", fp); }
+        U.Fade(0, 1.5f); p.frozen = false; p.invuln = M.HasArg("god"); Save.Auto();
     }
 
     void AddStick(Vector3 sp)
@@ -395,6 +417,8 @@ public partial class Story : MonoBehaviour
         foreach (var w in d.wolves) { var e = Enemy.Spawn("wolf", w.pos + Vector3.up * 0.2f, W.transform, w.mult); e.hp = w.hp; e.alwaysAggro = true; e.leash = 200; }
         if (stage == "to_hall") HallWalk();
         if (stage == "free") W.freeRoam = true;
+        if (stage == "free" && cp.level == "world" && Vector3.Distance(cp.pos, W.pois["camp"].pos) < 60) { var v = cp.pos - D(Vector3.zero); v.y = 0; cp.pos = W.Ground(NightSpot(v.normalized)) + Vector3.up * 0.3f; Debug.Log($"[test] yeniden dogma tasindi mekan={PlaceDist(cp.pos):F0}"); }
+        if ((stage == "night_sticks" || stage == "camp") && Mathf.Min(PlaceDist(d.pos), PlaceDist(d.cpPos)) < 60) StartCoroutine(RescueCampCo());
         if (d.levelName == "dungeon") Sfx.Ambient("amb_cave"); else Sfx.Ambient(Game.IsNight() ? "amb_night" : "amb_forest", "amb_wind");
     }
 

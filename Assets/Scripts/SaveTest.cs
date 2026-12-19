@@ -108,8 +108,23 @@ public static class SaveTest
     {
         yield return new WaitForSecondsRealtime(2);
         if (!loaded) { Shot("menu"); yield return new WaitForSecondsRealtime(0.4f); Debug.Log("[test] menuden devam: " + Save.Latest()); Save.Load(Save.Latest()); yield break; }
-        Shot("continue"); Debug.Log($"[test] devam edildi asama={Main.I.story.stage} altin={Game.gold} silah={Game.Weapon().name} gorev={Game.Objective()}");
+        Shot("continue"); Debug.Log($"[test] devam edildi asama={Main.I.story.stage} altin={Game.gold} silah={Game.Weapon().name} gorev={Game.Objective()}"); if (Main.I.world) { yield return new WaitForSecondsRealtime(6); int near = 0; foreach (var e in Enemy.All) if (!e.dead && Vector3.Distance(e.transform.position, PlayerController.I.transform.position) < 60) near++; Debug.Log($"[test] devam mekan={Main.I.story.PlaceDist(PlayerController.I.transform.position):F0} m yakin dusman={near} can={Game.hp:F0} dal={Main.I.story.sticks.Count} donuk={PlayerController.I.frozen}"); Shot("continue2"); }
         yield return new WaitForSecondsRealtime(0.4f); Application.Quit();
+    }
+
+    // gece kampı hiçbir kaçış yönünde bir mekâna denk gelmemeli
+    public static IEnumerator Camps()
+    {
+        var st = Main.I.story; var p = PlayerController.I; float min = 1e9f; int bad = 0; var d0 = Main.I.world.pois["dunmere"].pos;
+        for (int a = 0; a < 360; a += 5) for (int k = 0; k < 6; k++) { float d = st.PlaceDist(st.NightSpot(Quaternion.Euler(0, a, 0) * Vector3.forward)); min = Mathf.Min(min, d); if (d < Story.CAMP_CLEAR) bad++; if (k == 0) yield return null; }
+        Debug.Log($"[test] kamp yeri 432 deneme en yakin mekan={min:F0} m kotu={bad}");
+        var camp = Main.I.world.pois["camp"].pos - d0; camp.y = 0;
+        foreach (float a in new[] { 0f, 180f })
+        {
+            var dir = Quaternion.Euler(0, a, 0) * camp.normalized; p.dead = false; p.Teleport(Main.I.world.Ground(d0 + dir * 130) + Vector3.up * 0.4f); st.stage = "escape"; yield return st.EscapeDoneCo(); yield return new WaitForSeconds(5);
+            int near = 0; foreach (var e in Enemy.All) if (!e.dead && Vector3.Distance(e.transform.position, p.transform.position) < 60) near++; Debug.Log($"[test] gercek kacis {a}: asama={st.stage} mekan={st.PlaceDist(p.transform.position):F0} m yakin dusman={near} can={Game.hp:F0}/{Game.hpMax:F0} olu={p.dead}");
+        }
+        Application.Quit();
     }
 
     static void Shot(string n)

@@ -468,6 +468,7 @@ public class Main : MonoBehaviour
                 }
             case "ch1": yield return Ch1Test.Run(dir); break;
             case "teaser": yield return levelName == "dungeon" ? Teaser.Heart() : Teaser.Run(dir); break;
+            case "camps": yield return SaveTest.Camps(); break;
             case "anim": yield return AnimTest.Run(dir); break;
             case "ui": yield return UITest.Run(dir); break;
             case "phys": yield return PhysTest.Run(dir); break;
