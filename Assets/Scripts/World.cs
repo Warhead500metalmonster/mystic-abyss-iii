@@ -80,7 +80,7 @@ public partial class World : MonoBehaviour
         // yol yatağı: geniş omuzla yumuşak yarma; sonra yerleşim düzlükleri
         float rd = RoadDist(x, z, segList);
         if (rd < 22) { float sm = Mathf.Max(Fbm(x * 0.0022f, z * 0.0022f, 4) * 34f, WATER_Y + 1.6f); h = Mathf.Lerp(h, sm, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(22, 2f, rd)) * 0.92f); }
-        foreach (var f in flats)
+        foreach (var f in flatGrid != null ? Near(flatGrid, x, z) : flats)
         {
             float d = Vector2.Distance(p, f.c);
             if (d < f.r) h = Mathf.Lerp(h, f.h, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(f.r, f.r * 0.55f, d)));
@@ -143,11 +143,12 @@ public partial class World : MonoBehaviour
         P("ruin2", ruins[1], "Sisli Harabeler", "ruin");
         P("ruin3", ruins[2], "Unutulmuş Mezarlık", "ruin");
         P("ruin4", ruins[3], "Taçsız Sütunlar", "ruin");
+        PlanWilds(); flatGrid = Grid(flats); yardGrid = Grid(yards);
         SetupTerrainAssets();
         SetupSky();
         SetupWater();
         // yerleşimlerin modelleri yüklenirken hazırlanır, yolda takılma olmaz
-        foreach (var r in new[] { "props", "tavern", "craft", "build", "ext", "skel", "bug", "weapons", "male", "female", "monk" }) { var rd = RigData.Load(r); if (r is "props" or "tavern" or "craft" or "ext") foreach (var pt in rd.parts.Values) RigData.Mats(pt, Color.white); }
+        foreach (var r in new[] { "props", "tavern", "craft", "build", "ext", "skel", "bug", "weapons", "male", "female", "monk", "stag", "doe", "rabbit", "raven", "boar", "cow", "sheep", "horse", "chicken" }) { var rd = RigData.Load(r); if (r is "props" or "tavern" or "craft" or "ext") foreach (var pt in rd.parts.Values) RigData.Mats(pt, Color.white); }
         foreach (var dn in new[] { "survival/fence-fortified", "gatehouse", "keep", "town/lantern", "town/stall-red", "town/stall-green", "town/fence", "town/fountain-square", "town/fountain-round", "nature/plant_bushSmall", "nature/tent_detailedOpen", "survival/tent", "graveyard/stone-wall", "graveyard/stone-wall-damaged" }) Destroy(Deco.Build(dn));
         Ext.Bake(); Ext.Warm("ext", "rock_largeA", "rock_largeB", "rock_tallB", "rock_tallC", "rubble");
     }
@@ -223,22 +224,20 @@ public partial class World : MonoBehaviour
         cmesh.SetVertices(cv); cmesh.SetColors(cc); cmesh.SetUVs(0, cu); cmesh.SetTriangles(ct, 0); cmesh.RecalculateNormals();
         var cgo = new GameObject("Clouds"); cgo.transform.SetParent(skyDome, false); cgo.AddComponent<MeshFilter>().sharedMesh = cmesh;
         var cmr = cgo.AddComponent<MeshRenderer>(); cmr.sharedMaterial = cloudMat; cmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        // ufukta puslu sıradağlar: iki kat siluet, dibi sise karışır
-        Material Ridge(int sd, float rad, float lo, float hi, int q)
+        // ufukta puslu sıradağlar: indirilen arazi modellerinden (porselen diorama) iki halka; dibi sise karışır
+        Material Ridge(int sd, float rad, float size, float hi, int num, int q)
         {
-            var m = NoFog(Gfx.MatTex(null, new Color(0.4f, 0.5f, 0.7f, 0.97f), 0, true, 0, true)); m = new Material(m); m.renderQueue = q; m.SetFloat("_Cull", 0); m.SetFloat("_Affine", 0);
-            var mv = new List<Vector3>(); var mc = new List<Color>(); var mt = new List<int>(); const int S = 160;
-            for (int s = 0; s <= S; s++)
+            var m = NoFog(Gfx.MatTex(null, new Color(0.4f, 0.5f, 0.7f, 0.97f), 0, true, 0, true)); m = new Material(m); m.renderQueue = q; m.SetFloat("_Affine", 0); var rg = new System.Random(sd); var mv = new List<Vector3>(); var mc = new List<Color>(); var mt = new List<int>(); var ls = new Vector3(0.5f, 0.75f, -0.3f).normalized;
+            for (int k = 0; k < num; k++)
             {
-                float az = s / (float)S * Mathf.PI * 2, u = Mathf.Cos(az), w = Mathf.Sin(az), n = 0, am = 1, fr = 1.7f, tot = 0;
-                for (int o = 0; o < 5; o++) { float r0 = Mathf.PerlinNoise(sd * 7.3f + 50 + u * fr, sd * 3.1f + 50 + w * fr); n += (o < 2 ? r0 : 1 - Mathf.Abs(r0 * 2 - 1)) * am; tot += am; am *= 0.48f; fr *= 2.15f; }
-                float h = Mathf.Lerp(lo, hi, Mathf.Clamp01((n / tot - 0.32f) * 2.1f));
-                foreach (var (f, al) in new[] { (-0.25f, 0f), (0.1f, 0.35f), (0.55f, 0.85f), (1f, 1f) }) { mv.Add(new Vector3(u * rad, h * f, w * rad)); mc.Add(new Color(1, 1, 1, al)); }
-                if (s < S) for (int r = 0; r < 3; r++) { int a = s * 4 + r; mt.AddRange(new[] { a, a + 1, a + 5, a, a + 5, a + 4 }); }
+                float az = (k + (float)rg.NextDouble() * 0.5f) / num * Mathf.PI * 2; var me = RigData.Load("ext").parts["mtn" + rg.Next(6)].mesh; var v = me.vertices; var n = me.normals; var t = me.triangles; int b0 = mv.Count; float H = hi * (0.75f + (float)rg.NextDouble() * 0.5f), w = size * (0.85f + (float)rg.NextDouble() * 0.4f);
+                var qr = Quaternion.Euler(0, rg.Next(360), 0); var at = new Vector3(Mathf.Cos(az) * rad, -H * 0.27f, Mathf.Sin(az) * rad);
+                for (int i = 0; i < v.Length; i++) { var p = at + qr * new Vector3(v[i].x * w, v[i].y / 0.24f * H, v[i].z * w); mv.Add(p); float lit = 0.86f + 0.26f * Vector3.Dot(qr * n[i], ls); mc.Add(new Color(lit, lit, lit, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-H * 0.06f, H * 0.3f, p.y)))); }
+                foreach (int x in t) mt.Add(b0 + x);
             }
-            var mm = new Mesh(); mm.SetVertices(mv); mm.SetColors(mc); mm.SetTriangles(mt, 0); mm.RecalculateNormals(); var mg2 = new GameObject("Ridge"); mg2.transform.SetParent(skyDome, false); mg2.AddComponent<MeshFilter>().sharedMesh = mm; var rr2 = mg2.AddComponent<MeshRenderer>(); rr2.sharedMaterial = m; rr2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return m;
+            var mm = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; mm.SetVertices(mv); mm.SetColors(mc); mm.SetTriangles(mt, 0); mm.RecalculateNormals(); var mg2 = new GameObject("Ridge"); mg2.transform.SetParent(skyDome, false); mg2.AddComponent<MeshFilter>().sharedMesh = mm; var rr2 = mg2.AddComponent<MeshRenderer>(); rr2.sharedMaterial = m; rr2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return m;
         }
-        ridgeMats = new[] { Ridge(1, 690, 30, 135, 1004), Ridge(2, 670, 12, 78, 1005) };
+        ridgeMats = new[] { Ridge(11, 930, 470, 175, 13, 1004), Ridge(5, 850, 320, 100, 17, 1005) };
         // güneş ve ay
         Transform Disc(Color c, float r)
         {
@@ -374,9 +373,17 @@ public partial class World : MonoBehaviour
         UpdateCarpet(pp); UpdateDrift(pp); if (bedDirty && Time.frameCount % 12 == 0) { bedDirty = false; bed.Apply(false); }
         water.position = new Vector3(Mathf.Round(pp.x / 50) * 50, WATER_Y, Mathf.Round(pp.z / 50) * 50);
         skyDome.position = Camera.main ? Camera.main.transform.position : pp;
+        UpdateLife(pp); bool one = false;
         foreach (var po in pois.Values)
         {
             float dist = Vector2.Distance(new Vector2(pp.x, pp.z), new Vector2(po.pos.x, po.pos.z));
+            if (Wild(po))
+            {
+                if (po.built && dist > 400) { DropSite(po); continue; }
+                if (freeRoam && !po.built && !one && dist < 290 && IsReady(po.pos)) { po.built = one = true; BuildPoi(po); }
+                if (dist < 34 && freeRoam && !Game.flags.ContainsKey("disc_" + po.id)) { Game.SetFlag("disc_" + po.id); Game.Msg("Keşfedildi: " + po.name); }
+                continue;
+            }
             if (!po.built && dist < 300 && IsReady(po.pos)) { po.built = true; BuildPoi(po); }
             if (dist < 90 && !Game.flags.ContainsKey("disc_" + po.id))
             {
@@ -392,7 +399,7 @@ public partial class World : MonoBehaviour
 
     public bool NearBuilt(Vector3 p)
     {
-        foreach (var po in pois.Values) if (!po.built && Vector2.Distance(new Vector2(p.x, p.z), new Vector2(po.pos.x, po.pos.z)) < 295) return false;
+        foreach (var po in pois.Values) if (!po.built && !Wild(po) && Vector2.Distance(new Vector2(p.x, p.z), new Vector2(po.pos.x, po.pos.z)) < 295) return false;
         return true;
     }
 
@@ -505,7 +512,7 @@ public partial class World : MonoBehaviour
                 float sand = Gauss01(WATER_Y + 1.8f, WATER_Y + 0.6f, h);
                 float road = local.Count > 0 ? Gauss01(1.6f, -0.6f, RoadDist(x, z, local)) : 0;
                 float yard = 0, cob = 0; // yerleşim meydanları: toprak, ortası taş döşeme
-                foreach (var f in yards) { float dd = Vector2.Distance(new Vector2(x, z), f.c); if (dd < f.r) { float nz = Fbm(x * 0.12f, z * 0.12f, 2) * 5; yard = Mathf.Max(yard, Gauss01(f.r, f.r * 0.45f, dd + nz)); if (f.r > 30) cob = Mathf.Max(cob, Gauss01(f.r * 0.6f, f.r * 0.45f, dd + nz * 0.8f)); } }
+                foreach (var f in Near(yardGrid, x, z)) { float dd = Vector2.Distance(new Vector2(x, z), f.c); if (dd < f.r) { float nz = Fbm(x * 0.12f, z * 0.12f, 2) * 5; yard = Mathf.Max(yard, Gauss01(f.r, f.r * 0.45f, dd + nz)); if (f.r > 30) cob = Mathf.Max(cob, Gauss01(f.r * 0.6f, f.r * 0.45f, dd + nz * 0.8f)); } }
                 float dirt = Mathf.Max(road, yard * 0.9f);
                 float rest = (1 - rock) * (1 - dirt) * (1 - sand) * (1 - snow);
                 d.w0[q] = new Vector4(rest * (1 - forest), rest * forest, dirt * (1 - rock * 0.5f), rock * (1 - dirt) * (1 - snow));
@@ -656,7 +663,7 @@ public partial class World : MonoBehaviour
             var rng = new System.Random(d.seed + 5); float Rn() => (float)rng.NextDouble();
             var c = new Vector3((d.k.x + 0.5f) * CH, 0, (d.k.y + 0.5f) * CH);
             bool far = true;
-            foreach (var po in pois.Values) if (Vector2.Distance(new Vector2(c.x, c.z), new Vector2(po.pos.x, po.pos.z)) < 160) far = false;
+            foreach (var po in pois.Values) if (Vector2.Distance(new Vector2(c.x, c.z), new Vector2(po.pos.x, po.pos.z)) < (Wild(po) ? 60 : 160)) far = false;
             var pl = PlayerController.I;
             if (far && pl && Vector3.Distance(new Vector3(pl.transform.position.x, 0, pl.transform.position.z), c) > 90)
                 for (int i = 0; i < 2 + rng.Next(2); i++)
@@ -667,7 +674,7 @@ public partial class World : MonoBehaviour
     bool Blocked(float x, float z, List<Seg> local, float margin)
     {
         var p = new Vector2(x, z);
-        foreach (var f in flats) if (Vector2.Distance(p, f.c) < f.r * 0.85f) return true;
+        foreach (var f in Near(flatGrid, x, z)) if (Vector2.Distance(p, f.c) < f.r * 0.85f) return true;
         return local.Count > 0 && RoadDist(x, z, local) < margin;
     }
 
@@ -816,6 +823,7 @@ public partial class World : MonoBehaviour
             case "camp": BuildCamp(root); break;
             case "shrine": BuildShrine(root); break;
             case "ruin": BuildRuin(root, po.id); break;
+            default: BuildWild(root, po); break;
         }
         Signposts(); Save.End(root); statics.RemoveAll(x => !x); var st = statics.ToArray(); statics.Clear(); var hs = houseList.ToArray(); houseList.Clear();
         if (Main.I.HasArg("auto")) Debug.Log($"[test] yer {po.id} {sw.Elapsed.TotalMilliseconds:F0} ms t={Time.time:F1}"); StartCoroutine(FinishPoi(root, po.kind, st, hs));
@@ -844,7 +852,9 @@ public partial class World : MonoBehaviour
         var r = new GameObject("HangSign").transform; r.SetParent(root, false); r.position = Ground(at); r.rotation = Quaternion.Euler(0, rotY, 0);
         Ext.Make("sign_post", r, Vector3.zero, 180);
         var sw = new GameObject("Plate").transform; sw.SetParent(r, false); sw.localPosition = new Vector3(1.02f, 2.73f, 0); Ext.Make("sign_plate", sw, Vector3.zero, 180);
-        Gfx.Box(sw, new Vector3(0.8f, 0.8f, 0.1f), new Vector3(0, -0.74f, 0.075f), Gfx.TexMat(icon, Color.white)); var sg = sw.gameObject.AddComponent<Swing>(); sg.len = 0.7f; sg.mask = new Vector2(1, 0.12f);
+        var bd = Ext.Make("sign_board", sw, new Vector3(0, -0.74f, 0.075f), 0); bd.transform.localScale = new Vector3(0.82f / 4.6f, 0.82f, 1);   // tahta levha, iki yüzünde resim
+        foreach (int s2 in new[] { -1, 1 }) { var pc = new GameObject("Picture"); pc.transform.SetParent(sw, false); pc.transform.localPosition = new Vector3(0, -0.74f, 0.075f + 0.056f * s2); pc.transform.localRotation = Quaternion.Euler(0, s2 > 0 ? 180 : 0, 0); pc.transform.localScale = Vector3.one * 0.74f; pc.AddComponent<MeshFilter>().sharedMesh = HaloFx.Quad(); pc.AddComponent<MeshRenderer>().sharedMaterial = Gfx.TexMat(icon, Color.white); }
+         var sg = sw.gameObject.AddComponent<Swing>(); sg.len = 0.7f; sg.mask = new Vector2(1, 0.12f);
         var post = r.gameObject.AddComponent<CapsuleCollider>(); post.radius = 0.12f; post.height = 3; post.center = Vector3.up * 1.5f;
     }
 
@@ -958,6 +968,7 @@ public partial class World : MonoBehaviour
         string[] vm = { "mini/character-male-a", "mini/character-female-a", "mini/character-male-b", "mini/character-female-c", "mini/character-male-c" };
         string[] vn = { "Köylü Ama", "Köylü Hob", "Köylü Nell", "Köylü Pip", "Köylü Wat" };
         for (int i = 0; i < 5; i++) MakeNpc(root, "vil" + i, vn[i], vm[i], new Vector3((float)rng.NextDouble() * 40 - 20, 0, (float)rng.NextDouble() * 40 - 30), 8);
+        Animal.Spawn("horse", Ground(b + new Vector3(16.6f, 0, -0.6f)), root, 1); Animal.Spawn("cow", Ground(b + new Vector3(-41, 0, -19)), root, 5); for (int i = 0; i < 4; i++) Animal.Spawn("sheep", Ground(b + new Vector3(38 + i * 2, 0, -8 - i % 2 * 3)), root, 6); for (int i = 0; i < 6; i++) Animal.Spawn("chicken", Ground(b + new Vector3(i * 1.6f - 14, 0, -9 + i % 3)), root, 6);
         if (Game.Flag("dunmere_hostile")) MakeDunmereHostile();
         else MakeNpc(root, "mira", "Mira", "mini/character-female-b", new Vector3(-1.6f, 0, -12.8f), 1.5f).height = 1.28f;
     }
@@ -1030,6 +1041,7 @@ public partial class World : MonoBehaviour
         string[] tm = { "mini/character-male-d", "mini/character-female-f", "mini/character-male-b", "mini/character-female-a", "mini/character-male-a" };
         string[] tn = { "Kasabalı Ivo", "Kasabalı Rena", "Ozan Lior", "Kasabalı Dagny", "Yaşlı Corm" };
         for (int i = 0; i < 5; i++) MakeNpc(root, "town" + i, tn[i], tm[i], new Vector3((float)rng.NextDouble() * 50 - 25, 0, (float)rng.NextDouble() * 33 - 28), 10);
+        Animal.Spawn("horse", Ground(b + new Vector3(-40, 0, 7)), root, 1.2f); for (int i = 0; i < 5; i++) Animal.Spawn("chicken", Ground(b + new Vector3(-27 + i * 1.4f, 0, -7 + i % 2)), root, 6);
         Main.I.story.C1Town(root);
     }
 

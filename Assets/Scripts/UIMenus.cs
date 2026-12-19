@@ -116,7 +116,7 @@ public partial class UI
         GameObject g = null; Data.ITEMS.TryGetValue(id, out var it);
         if (it != null && it.type == "weapon") { g = Gfx.PackWeapon(it.kind, it.glow); g.transform.rotation = Quaternion.Euler(0, 0, it.kind == "bow" ? 0 : 0); }
         else if (it != null && it.type == "armor") { var pl = new GameObject("Player"); string old = Game.eqArmor; Game.eqArmor = id; CharModel.Spawn(Game.HeroModel(), pl.transform, 1.75f); Game.eqArmor = old; g = pl; }
-        else g = Gfx.IconModel(id);
+        else { g = new GameObject("Item"); Ext.Item(id).transform.SetParent(g.transform, false); if (id is "pelt" or "lockpick" or "note_bandit" or "note_dead" or "stick" or "meat" or "gold") g.transform.rotation = Quaternion.Euler(-62, 0, 0); }
         if (!g) { lmView.enabled = false; return; }
         g.transform.SetParent(viewRoot, false); var b = Gfx.RenderBounds(g); float s = (it != null && it.type == "armor" ? 1.45f : it != null && it.type == "weapon" ? 1.5f : 0.95f) / Mathf.Max(0.01f, it != null && it.type == "armor" ? 1.75f : Mathf.Max(b.size.y, Mathf.Max(b.size.x, b.size.z)));
         if (it != null && it.type == "armor") { g.transform.localScale = Vector3.one * s; g.transform.localPosition = new Vector3(0, -0.72f, 0); viewSpin = 160; }
@@ -318,10 +318,10 @@ public partial class UI
         string goName = null; var info = Txt(menuLayer, "", 24, WHITE, null, TextAnchor.LowerCenter); Place(info.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 76), new Vector2(900, 60)); bool free = Main.I.story.stage == "free";
         foreach (var po in w.pois.Values)
         {
-            bool disc = Game.flags.ContainsKey("disc_" + po.id), known = disc || po.id == "varnhold" && Game.quests.ContainsKey("main") || po.id == "tower" && Game.Flag("greta_tower") || po.id == "camp" && Game.Flag("c1_leads"); if (!known) continue;
-            var p = po; string nm = po.name; var m = Sprt(mapR, po.kind is "town" or "village" ? House() : po.kind == "tower" ? Tower() : Cave(), new Vector2(0.5f, 0.5f), U(po.pos), new Vector2(26, 26)); m.color = disc ? Color.white : new Color(0.1f, 0.1f, 0.1f, 0.8f); m.raycastTarget = true; m.name = "Pin"; bool can = disc && free && po.id != "abyss" && !(po.id == "dunmere" && Game.Flag("dunmere_hostile"));
-            var lb = Txt(m.transform, nm, 17, WHITE, null, TextAnchor.UpperCenter); Place(lb.rectTransform, new Vector2(0.5f, 0), new Vector2(0, -4), new Vector2(240, 24), new Vector2(0.5f, 1));
-            Hook(m.gameObject, () => { info.text = nm.ToUpper(TR) + (can ? "\n<size=18><color=#b8b8b6>Hızlı yolculuk için tıkla</color></size>" : ""); m.rectTransform.sizeDelta = new Vector2(34, 34); }, () => { if (!can) return; if (goName == nm) Main.I.FastTravel(p.pos, p.name); else { goName = nm; info.text = $"{nm.ToUpper(TR)}\n<size=18><color=#ffffff>Yola çıkmak için yeniden tıkla</color></size>"; } }, null);
+            bool disc = Game.flags.ContainsKey("disc_" + po.id), known = disc || po.id == "varnhold" && Game.quests.ContainsKey("main") || po.id == "tower" && Game.Flag("greta_tower") || po.id == "camp" && Game.Flag("c1_leads") || Game.flags.ContainsKey("know_" + po.id); if (!known) continue; bool small = World.Wild(po);
+            var p = po; string nm = po.name; var m = Sprt(mapR, po.kind is "town" or "village" ? House() : po.kind == "tower" ? Tower() : Cave(), new Vector2(0.5f, 0.5f), U(po.pos), small ? new Vector2(17, 17) : new Vector2(26, 26)); m.color = disc ? Color.white : new Color(0.1f, 0.1f, 0.1f, 0.8f); m.raycastTarget = true; m.name = "Pin"; bool can = disc && free && po.id != "abyss" && !(po.id == "dunmere" && Game.Flag("dunmere_hostile"));
+            var lb = Txt(m.transform, small ? "" : nm, 17, WHITE, null, TextAnchor.UpperCenter); Place(lb.rectTransform, new Vector2(0.5f, 0), new Vector2(0, -4), new Vector2(240, 24), new Vector2(0.5f, 1));
+            Hook(m.gameObject, () => { info.text = nm.ToUpper(TR) + (can ? "\n<size=18><color=#b8b8b6>Hızlı yolculuk için tıkla</color></size>" : ""); m.rectTransform.sizeDelta = small ? new Vector2(25, 25) : new Vector2(34, 34); }, () => { if (!can) return; if (goName == nm) Main.I.FastTravel(p.pos, p.name); else { goName = nm; info.text = $"{nm.ToUpper(TR)}\n<size=18><color=#ffffff>Yola çıkmak için yeniden tıkla</color></size>"; } }, null);
         }
         var tg = Game.QuestTarget(); if (tg.HasValue) { var q = Sprt(mapR, Tri(), new Vector2(0.5f, 0.5f), U(tg.Value) + new Vector2(0, 24), new Vector2(28, 28)); q.name = "Pin"; }
         var me = Sprt(mapR, Tri(), new Vector2(0.5f, 0.5f), U(pl.transform.position), new Vector2(24, 30)); me.name = "Pin"; me.color = new Color(1, 0.85f, 0.45f); me.rectTransform.localRotation = Quaternion.Euler(0, 0, 180 - pl.yaw);

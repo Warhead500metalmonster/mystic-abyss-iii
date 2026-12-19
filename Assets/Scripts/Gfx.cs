@@ -128,11 +128,12 @@ public static partial class Gfx
 
     // ---------------------------------------------------------------- basit şekiller
     static Mesh cube, sph, cylM;
-    static Mesh CubeMesh() { if (!cube) { var mb = new MB(); mb.texel = 1; mb.Box(Vector3.zero, Vector3.one, Color.white, null); cube = mb.CommitSingle(); } return cube; }
+    static Mesh CubeMesh() { if (!cube) { cube = RigData.Load("ext").parts["splint1"].mesh; } return cube; }
+    public static GameObject Chip(Transform p, float s, Color c) => Prim(RigData.Load("ext").parts["chip"].mesh, p, Vector3.zero, Vector3.one * s * 1.3f, Mat(c, 0), Random.insideUnitSphere * 180);
     static Mesh SphereMesh()
     {
         if (sph) return sph;
-        var g = GameObject.CreatePrimitive(PrimitiveType.Sphere); sph = g.GetComponent<MeshFilter>().sharedMesh; Object.Destroy(g); return sph;
+return sph = RigData.Load("ext").parts["orb"].mesh;   // indirilen küre
     }
     static Mesh CylMesh()
     {
@@ -193,25 +194,6 @@ public static partial class Gfx
 
     public static void NoShadows(GameObject g) { foreach (var r in g.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
 
-    // eşyanın 34x34 resminden kalınlıklı piksel model
-    static readonly Dictionary<string, Mesh> iconMesh = new();
-    public static GameObject IconModel(string id)
-    {
-        var t = Resources.Load<Texture2D>("UI/Icons/" + id); if (!t) return null;
-        if (!iconMesh.TryGetValue(id, out var me) || !me)
-        {
-            int W = t.width, H = t.height; var px = t.GetPixels(); bool On(int x, int y) => x >= 0 && y >= 0 && x < W && y < H && px[y * W + x].a > 0.5f; var mb = new MB(); mb.texel = 1; float s = 1f / W, z = 0.045f;
-            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
-                {
-                    if (!On(x, y)) continue; var c = px[y * W + x]; float a = x * s - 0.5f, b = y * s - 0.5f, a1 = a + s, b1 = b + s; Vector3 P(float i, float j, float k) => new(i, j, k);
-                    mb.Quad(P(a, b, -z), P(a1, b, -z), P(a1, b1, -z), P(a, b1, -z), c, null); mb.Quad(P(a1, b, z), P(a, b, z), P(a, b1, z), P(a1, b1, z), c, null); var e = c * 0.7f; e.a = 1;
-                    if (!On(x - 1, y)) mb.Quad(P(a, b, z), P(a, b, -z), P(a, b1, -z), P(a, b1, z), e, null); if (!On(x + 1, y)) mb.Quad(P(a1, b, -z), P(a1, b, z), P(a1, b1, z), P(a1, b1, -z), e, null);
-                    if (!On(x, y + 1)) mb.Quad(P(a, b1, -z), P(a1, b1, -z), P(a1, b1, z), P(a, b1, z), e, null); if (!On(x, y - 1)) mb.Quad(P(a, b, z), P(a1, b, z), P(a1, b, -z), P(a, b, -z), e, null);
-                }
-            iconMesh[id] = me = mb.CommitSingle();
-        }
-        var g = new GameObject("Icon3D"); g.AddComponent<MeshFilter>().sharedMesh = me; g.AddComponent<MeshRenderer>().sharedMaterial = Mat(Color.white, 0, true); return g;
-    }
 
     static Material textMat;
     public static Material TextMat()

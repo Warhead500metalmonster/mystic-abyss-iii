@@ -77,7 +77,7 @@ public partial class Dungeon : MonoBehaviour
 
         Shader.SetGlobalColor("_MA_Ambient", new Color(0.24f, 0.22f, 0.28f));
         var wallM = Gfx.DM("wall_brick_stone_center", new Color(0.92f, 0.86f, 0.86f)); var wallM2 = Gfx.DM("wall_stone_depth", new Color(0.92f, 0.86f, 0.86f)); var bannerM = Gfx.MatTex(Gfx.Tex("P/banner_red"), Color.white, 0, true, 0.5f);
-        var floorM = Gfx.DM("floor_stone_pattern", new Color(0.82f, 0.76f, 0.74f)); var grateM = Gfx.DM("floor_stone_grate", new Color(0.82f, 0.76f, 0.74f));
+        var floorM = Gfx.DM("floor_stone_pattern", new Color(0.82f, 0.76f, 0.74f));
         var ceilM = Gfx.DM("wall_rock", new Color(0.62f, 0.57f, 0.6f));
         var beamM = Gfx.DM("wood", Color.white);
         ArchInit(); int rows = MAP.Length, cols = MAP[0].Length;
@@ -111,17 +111,17 @@ public partial class Dungeon : MonoBehaviour
                     var right = Vector3.Cross(Vector3.up, dir) * H2;
                     var b0 = p + dir * H2 + Vector3.up * (baseY - 0.3f);
                     Blk(colB, r, c).Quad(b0 - right, b0 + right, b0 + right + Vector3.up * (top + 0.6f), b0 - right + Vector3.up * (top + 0.6f), Color.white, wallM);   // yalnız çarpışma
-                    if (top > WALL_H) { var u0 = Vector3.up * (WALL_H - 0.3f); walls.Grid(b0 - right + u0, b0 + right + u0, b0 + right + Vector3.up * (top + 0.6f), b0 - right + Vector3.up * (top + 0.6f), 4, 6, new Color(tint, tint, tint), rng.NextDouble() < 0.18 ? wallM2 : wallM); }
+for (float uy = WALL_H; uy < top; uy += WALL_H) WallTop(walls, p + Vector3.up * (uy - 0.45f), dir, tint);
                     WallTrim(walls, p, dir, ch == 'S', tint);
-                    if (rng.NextDouble() < 0.1) { var bc0 = p + dir * (H2 - 0.04f); var br = right / H2 * 0.9f; walls.QuadUV(bc0 - br + Vector3.up * 1.1f, bc0 + br + Vector3.up * 1.1f, bc0 + br + Vector3.up * 4.4f, bc0 - br + Vector3.up * 4.4f, new Color(tint, tint, tint), bannerM, Vector2.zero, Vector2.right, Vector2.one, Vector2.up); }
+                    if (rng.NextDouble() < 0.1) { float fh = 3.1f / Ext.Size("flag").size.y; walls.Part("ext", "flag", p + dir * (H2 - 0.14f) + Vector3.up * 4.4f, Quaternion.LookRotation(-dir), Vector3.one * fh, Color.white * tint); }
                 }
                 if (ch != 'S')
                 {
-                    surf.Grid(p + new Vector3(-H2, 0, -H2), p + new Vector3(H2, 0, -H2), p + new Vector3(H2, 0, H2), p + new Vector3(-H2, 0, H2), 4, 4, new Color(tint, tint, tint), ch == '.' && rng.NextDouble() < 0.05 ? grateM : floorM);
+                    Tiles(surf, p, rng, rng.NextDouble() < 0.12 ? "lab_floor2" : "lab_floor", Color.white * (1.45f * tint), false);
                     var cy = Vector3.up * WALL_H;
-                    surf.Grid(p + cy + new Vector3(-H2, 0, -H2), p + cy + new Vector3(-H2, 0, H2), p + cy + new Vector3(H2, 0, H2), p + cy + new Vector3(H2, 0, -H2), 3, 3, new Color(0.6f, 0.55f, 0.6f), ceilM);
+                    Tiles(surf, p + cy, rng, "lab_top", new Color(0.62f, 0.56f, 0.6f), true);
                     bool ew = !Open(r, c - 1) && !Open(r, c + 1), ns = !Open(r - 1, c) && !Open(r + 1, c); if ((ew || ns) && (r + c) % 2 == 0) Arch(surf, p, ew ? Vector3.right : Vector3.forward); else if (!ew && !ns && ar.NextDouble() < 0.16) { var cp = p + new Vector3(A(-1.2f, 1.2f), WALL_H, A(-1.2f, 1.2f)); float cl = A(0.5f, 1.2f); bool cage = ar.NextDouble() < 0.45; var cm = new MB(); Chain(cm, Vector3.zero, cl, cage); var co = Gfx.MeshObj(t, cm, "Chain"); co.transform.position = cp; var sg = co.AddComponent<Swing>(); sg.len = cl + (cage ? 1 : 0); sg.wind = 0.35f; }
-                    if ((r + c) % 3 == 0 && !ew && !ns) surf.Box(p + new Vector3(0, WALL_H - 0.2f, 0), new Vector3(CELL, 0.4f, 0.4f), new Color(0.7f, 0.6f, 0.55f), beamM);
+                    if ((r + c) % 3 == 0 && !ew && !ns) surf.Part("ext", "lab_beam", p + new Vector3(0, WALL_H - 0.42f, 0), Quaternion.identity, Vector3.one, new Color(1.3f, 1.15f, 1.05f));
                 }
                 else Stairs(r, c, p, surf, floorM, ceilM);
                 // süsler
@@ -160,20 +160,15 @@ public partial class Dungeon : MonoBehaviour
     void Stairs(int r, int c, Vector3 p, MB mb, Material floorM, Material ceilM)
     {
         float h0 = r + 1 < 3 ? StairH(r + 1) : 0, h1 = StairH(r);
-        int steps = 8;
-        for (int i = 0; i < steps; i++)
-        {
-            float hh = Mathf.Lerp(h0, h1, (i + 1f) / steps);
-            float z = p.z - CELL * 0.5f + (i + 0.5f) * CELL / steps;
-            mb.Box(new Vector3(p.x, hh * 0.5f - 0.1f, z), new Vector3(CELL, hh + 0.2f, CELL / steps), Color.white, floorM);
-        }
+        // indirilen basamak: hücre başına 2 x 2 parça, her biri dört basamak; yüksek ucu +Z
+        for (int k = 0; k < 2; k++) foreach (int sd in new[] { -1, 1 }) mb.Part("ext", "lab_stair", new Vector3(p.x + sd * CELL * 0.25f, Mathf.Lerp(h0, h1, k * 0.5f) - 0.01f, p.z + (k - 0.5f) * CELL * 0.5f), Quaternion.Euler(0, 180, 0), new Vector3(CELL * 0.25f, (h1 - h0) * 0.5f + 0.01f, CELL * 0.5f), Color.white * 1.5f);
         var ramp = new GameObject("Ramp"); ramp.transform.SetParent(transform, false);
         var bc = ramp.AddComponent<BoxCollider>();
         float len = Mathf.Sqrt(CELL * CELL + (h1 - h0) * (h1 - h0));
         bc.size = new Vector3(CELL, 0.3f, len + 0.1f);
         ramp.transform.position = new Vector3(p.x, (h0 + h1) * 0.5f - 0.15f, p.z);
         ramp.transform.rotation = Quaternion.Euler(-Mathf.Atan2(h1 - h0, CELL) * Mathf.Rad2Deg, 0, 0);
-        mb.Box(p + new Vector3(0, h1 + WALL_H + 0.25f, 0), new Vector3(CELL, 0.5f, CELL), new Color(0.6f, 0.55f, 0.6f), ceilM);
+        Tiles(mb, p + Vector3.up * (h1 + WALL_H), rng, "lab_top", new Color(0.62f, 0.56f, 0.6f), true);
     }
 
     void Torch(int r, int c, Vector3 p)
@@ -202,8 +197,8 @@ public partial class Dungeon : MonoBehaviour
         var top = CellPos(0, 9) + new Vector3(CELL * 0.5f, StairH(0), CELL * 0.5f);
         Gfx.PointLight(transform, top + new Vector3(0, 3, -1), new Color(1, 0.9f, 0.7f), 8, 20, false, 0);
         for (int i = 0; i < 3; i++) HaloFx.Shaft(transform, top + new Vector3(-2.4f + i * 2.4f, 6.5f, 0), CellPos(3, 8 + i) + new Vector3(0, 0.1f, 1 - i), 1.1f, 1.9f, new Color(0.3f, 0.235f, 0.14f));
-        var glow = Gfx.Box(transform, new Vector3(CELL * 2, WALL_H + 3, 0.2f), top + new Vector3(0, (WALL_H + 3) * 0.5f, 0.4f), Gfx.MatTex(null, new Color(1, 0.95f, 0.8f), 0, false, 0, true));
-        glow.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var glow = new GameObject("Glow"); glow.transform.SetParent(transform, false); glow.transform.localPosition = top + new Vector3(0, (WALL_H + 3) * 0.5f, 0.4f); glow.transform.localScale = new Vector3(CELL * 2, WALL_H + 3, 1); glow.AddComponent<MeshFilter>().sharedMesh = HaloFx.Quad();   // gün ışığı (yalnız ışıma)
+        var gr = glow.AddComponent<MeshRenderer>(); gr.sharedMaterial = Gfx.MatTex(null, new Color(1, 0.95f, 0.8f), 0, false, 0, true); gr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         Prop.Make(transform, top + new Vector3(0, 0, -1.5f), new Vector3(CELL * 2, 4, 1.5f), "trigger", "", () => OnExit?.Invoke());
         Prop.Make(transform, CellPos(3, 10), new Vector3(CELL * 3, 4, 1), "trigger", "", () => Main.I.story.NearExit());
     }

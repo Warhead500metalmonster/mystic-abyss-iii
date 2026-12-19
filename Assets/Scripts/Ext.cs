@@ -13,6 +13,21 @@ public static class Ext
         var g = RigData.Static(rig, n, tint, emit); g.transform.SetParent(parent, false); float s = h > 0 ? h / Size(n, rig).size.y : rig == "ext" ? 1 : 0.443f;
         g.transform.localPosition = pos; g.transform.localRotation = Quaternion.Euler(0, yaw, 0); g.transform.localScale = Vector3.one * s; return g;
     }
+    // bir dünya eşyasının modeli: yerde de envanterde de aynısı durur
+    public static GameObject Item(string id)
+    {
+        Data.ITEMS.TryGetValue(id, out var it); GameObject M(string n, float h = 0, Color? c = null, float e = 0, string rig = "ext") => Make(n, null, Vector3.zero, 0, h, c, e, rig);
+        if (id.StartsWith("note")) return id == "note_hermit" ? M("book", 0.08f, null, 0.1f) : M("note", 0, null, 0.1f);
+        switch (id)
+        {
+            case "bread": case "apple": case "stick": case "bone": case "lockpick": case "pelt": case "meat": return M(id);
+            case "gem_ruby": return M("gem", 0, null, 0.35f); case "abyss_shard": return M("crystal_pink", 0.34f, new Color(1.5f, 1f, 1.9f), 1.6f); case "arrows": return M("quiver_arrow_1", 0, null, 0, "weapons");
+            case "firebolt": return M("crystal", 0.4f, new Color(2.2f, 0.7f, 0.15f), 0.25f); case "smite": return M("crystal", 0.4f, new Color(2f, 1.7f, 0.6f), 0.25f); case "heal": return M("crystal", 0.4f, new Color(0.5f, 1.8f, 0.7f), 0.25f);
+            case "gold": return M("coin"); case "map": return M("scroll", 0.1f); case "fist": return M("glove"); case "eye": return M("crystal_pink", 0.4f, null, 1);
+        }
+        if (it != null && it.type == "potion") return M(it.heal > 0 && it.stam == 0 ? "potion_red" : it.mana > 0 ? "potion_blue" : it.stam > 0 ? "potion_green" : "potion_violet", 0.27f, null, 0.18f);
+        return M("sack_2", 0.26f, null, 0, "tavern");
+    }
     public static void Solid(GameObject g) { g.AddComponent<MeshCollider>().sharedMesh = g.GetComponent<MeshFilter>().sharedMesh; }
 
     // iş parçacığında kullanılacak parçaların köşeleri ana iş parçacığında okunur
@@ -24,7 +39,7 @@ public static class Ext
         var ids = new List<EntityId>(); foreach (var n in SOLID) if (Has(n)) ids.Add(RigData.Load("ext").parts[n].mesh.GetEntityId());
         System.Threading.Tasks.Task.Run(() => { foreach (var i in ids) Physics.BakeMesh(i, false); });
     }
-    public static readonly HashSet<string> SOLID = new() { "house_a", "house_b", "house_c", "house_d", "house_e", "house_f", "keep", "gatehouse", "cliff_cave_rock", "stone-wall", "stone-wall-damaged", "ruin-arch", "tent", "tent_detailedOpen", "stall-red", "stall-green", "fountain-round", "crypt-small", "rock_largeA", "rock_largeB", "rock_tallB", "rock_tallC", "pillar-obelisk" };
+    public static readonly HashSet<string> SOLID = new() { "house_a", "house_b", "house_c", "house_d", "house_e", "house_f", "keep", "gatehouse", "cliff_cave_rock", "stone-wall", "stone-wall-damaged", "ruin-arch", "tent", "tent_detailedOpen", "stall-red", "stall-green", "fountain-round", "crypt-small", "windmill", "carriage", "jetty", "statue_guard", "statue_knight", "statue_sitting", "tree_stump", "log_stackLarge", "woodtower", "rock_largeA", "rock_largeB", "rock_tallB", "rock_tallC", "pillar-obelisk" };
 
     // köşe renkli malzemeler (toplu çizim için)
     static readonly Dictionary<RigData.Part, Material[]> mats = new();

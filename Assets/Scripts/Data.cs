@@ -42,7 +42,7 @@ public class SpellDef
 
 public static class Data
 {
-    public const string VERSION = "0.6.0";
+    public const string VERSION = "0.7.0";
 
     public static readonly string[] ATTRS = { "STR", "DEX", "CON", "INT", "WIS", "CHA" };
     public static readonly Dictionary<string, string> ATTR_NAMES = new() {
@@ -128,8 +128,9 @@ public static class Data
         I(new ItemDef { id = "lockpick", name = "Maymuncuk", type = "misc", value = 5, w = 0.1f });
         I(new ItemDef { id = "bread", name = "Çavdar Ekmeği", type = "potion", heal = 10, stam = 20, value = 2, w = 0.3f });
         I(new ItemDef { id = "apple", name = "Elma", type = "potion", heal = 5, stam = 10, value = 1, w = 0.2f });
+        I(new ItemDef { id = "meat", name = "Av Eti", type = "potion", heal = 8, stam = 15, value = 4, w = 0.5f });
         I(new ItemDef { id = "bone", name = "Kemik Tozu", type = "misc", value = 4, w = 0.2f });
-        I(new ItemDef { id = "pelt", name = "Kurt Postu", type = "misc", value = 12, w = 2 });
+        I(new ItemDef { id = "pelt", name = "Hayvan Postu", type = "misc", value = 12, w = 2 });
         I(new ItemDef { id = "abyss_shard", name = "Uçurum Kristali", type = "misc", value = 60, w = 0.3f });
         I(new ItemDef { id = "gem_ruby", name = "Yakut", type = "misc", value = 90, w = 0.1f });
         I(new ItemDef { id = "stick", name = "Kuru Dal", type = "misc", value = 0, w = 0.5f });
@@ -141,6 +142,7 @@ public static class Data
         E(new EnemyDef { id = "skeleton", name = "İskelet", hp = 42, dmg = 9, speed = 3.2f, reach = 2.0f, rate = 1.4f, model = "graveyard/character-skeleton", goldMin = 2, goldMax = 9, loot = new[] { ("bone", 0.7f), ("potion_heal", 0.25f), ("sword_iron", 0.15f) } });
         E(new EnemyDef { id = "crawler", name = "Kalp Kurtçuğu", hp = 30, dmg = 7, speed = 4.2f, reach = 1.7f, rate = 1.1f, model = "proc:crawler", loot = new[] { ("abyss_shard", 0.35f) } });
         E(new EnemyDef { id = "wolf", name = "Kurt", hp = 34, dmg = 7, speed = 6.4f, reach = 1.7f, rate = 1.0f, model = "proc:wolf", loot = new[] { ("pelt", 0.8f) } });
+        E(new EnemyDef { id = "boar", name = "Yaban Domuzu", hp = 46, dmg = 9, speed = 5.6f, reach = 1.8f, rate = 1.2f, model = "proc:boar", loot = new[] { ("pelt", 0.6f), ("meat", 1f), ("meat", 0.6f) } });
         E(new EnemyDef { id = "bandit", name = "Haydut", hp = 55, dmg = 10, speed = 4.3f, reach = 2.2f, rate = 1.3f, model = "mini/character-raider", goldMin = 5, goldMax = 30, loot = new[] { ("potion_heal", 0.3f), ("bread", 0.4f), ("axe_war", 0.12f), ("armor_chain", 0.06f), ("dagger_glass", 0.04f) } });
         E(new EnemyDef { id = "guard", name = "Kültepe Muhafızı", hp = 80, dmg = 12, speed = 5.0f, reach = 2.4f, rate = 1.3f, model = "mini/character-soldier", goldMin = 10, goldMax = 25, loot = new[] { ("sword_steel", 0.3f), ("armor_chain", 0.2f) } });
         E(new EnemyDef { id = "imperial", name = "İmparatorluk Askeri", hp = 62, dmg = 9, speed = 4.4f, reach = 2.3f, rate = 1.5f, model = "mini/character-knight", goldMin = 8, goldMax = 20, loot = new[] { ("sword_steel", 0.2f), ("potion_heal", 0.3f) } });

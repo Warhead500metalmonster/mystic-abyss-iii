@@ -54,26 +54,8 @@ public class Prop : MonoBehaviour, IInteractable, ILootable
             case "armor":
                 Ext.Make("sack_2", t, Vector3.zero, UnityEngine.Random.Range(0, 360), 0.34f, Color.Lerp(Color.white, it.col, 0.5f), 0, "tavern");
                 break;
-            case "potion":
-                if (id == "bread" || id == "apple") Ext.Make(id, t, Vector3.zero, UnityEngine.Random.Range(0, 360), id == "bread" ? 0.13f : 0.11f);
-                else
-                {
-                    string pb = it.heal > 0 && it.stam == 0 ? "potion_red" : it.mana > 0 ? "potion_blue" : it.stam > 0 ? "potion_green" : "potion_violet"; Ext.Make(pb, t, Vector3.zero, UnityEngine.Random.Range(0, 360), 0.27f, null, 0.18f);
-                }
-                break;
-            case "note":
-                Ext.Make(id.Contains("book") || id.Contains("diary") ? "book" : "scroll", t, new Vector3(0, 0.02f, 0), UnityEngine.Random.Range(0, 360), id.Contains("book") ? 0.08f : 0.075f, null, 0.15f);
-                break;
             default:
-                if (id == "stick")
-                {
-                    var s = Gfx.ModelPivoted("nature/log", t, 0.12f, new Vector3(0.5f, 0, 0.5f));
-                    s.localRotation = Quaternion.Euler(0, UnityEngine.Random.Range(0, 360), 0);
-                }
-                else if (id == "abyss_shard") Ext.Make("crystal_pink", t, Vector3.zero, 40, 0.34f, new Color(1.5f, 1f, 1.9f), 1.6f);
-                else if (id.StartsWith("gem")) { var g = Ext.Make("crystal", t, new Vector3(0.06f, 0.05f, 0), 30, 0.24f, id.Contains("ruby") ? new Color(1.6f, 0.2f, 0.25f) : new Color(0.6f, 0.9f, 1.5f), 0.5f); g.transform.localRotation = Quaternion.Euler(0, 30, 78); }
-                else if (id == "arrows") { var g = Ext.Make("quiver_arrow_1", t, new Vector3(0, 0.07f, 0), UnityEngine.Random.Range(0, 360), 0, null, 0, "weapons"); }
-                else Ext.Make("sack_2", t, Vector3.zero, UnityEngine.Random.Range(0, 360), 0.26f, null, 0, "tavern");
+                var im = Ext.Item(id).transform; im.SetParent(t, false); im.localPosition = new Vector3(0, id == "arrows" ? 0.07f : 0.01f, 0); im.localRotation = Quaternion.Euler(0, UnityEngine.Random.Range(0, 360), 0);
                 break;
         }
         return p;

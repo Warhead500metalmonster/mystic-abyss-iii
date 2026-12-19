@@ -50,8 +50,8 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
             var col = procKind == "rat" ? new Color32(0x4a, 0x3a, 0x46, 255) : procKind == "wolf" ? new Color32(0x5e, 0x5a, 0x55, 255) : new Color32(0x5a, 0x2c, 0x6a, 255);
             proc = Gfx.Creature(procKind, col);
             proc.transform.SetParent(transform, false);
-            Gfx.Blob(transform, procKind == "wolf" ? 0.6f : 0.4f);
-            cc.height = procKind == "wolf" ? 1.0f : 0.6f; cc.radius = procKind == "wolf" ? 0.45f : 0.3f;
+            Gfx.Blob(transform, procKind is "wolf" or "boar" ? 0.6f : 0.4f);
+            cc.height = procKind is "wolf" or "boar" ? 1.0f : 0.6f; cc.radius = procKind is "wolf" or "boar" ? 0.45f : 0.3f;
         }
         else
         {
@@ -225,7 +225,7 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
         if (physical)
         {
             if (cm) { rag = cm.Rag(kick); }
-            else if (proc.TryGetComponent<BeastRig>(out var br)) rag = br.Rag(kick);
+            else if (procKind != "boar" && proc.TryGetComponent<BeastRig>(out var br)) rag = br.Rag(kick);
             else { proc.layer = Phys.RAG; var b = proc.AddComponent<BoxCollider>(); b.center = new Vector3(0, 0.36f, -0.1f); b.size = new Vector3(0.6f, 0.5f, 1.3f); procRb = proc.AddComponent<Rigidbody>(); procRb.mass = 25; Buoy.Add(procRb, 1.2f, 0.35f); procRb.linearDamping = 0.5f; procRb.angularDamping = 1.5f; procRb.linearVelocity = kick * 0.7f; procRb.angularVelocity = Vector3.Cross(Vector3.up, kick) * 0.9f + transform.forward * 3; }
             return;
         }

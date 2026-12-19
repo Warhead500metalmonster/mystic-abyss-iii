@@ -238,7 +238,7 @@ public partial class UI
             var m = compassMarks[mi++]; m.gameObject.SetActive(true); m.sprite = s; m.color = c; Place(m.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(size, size));
         }
         var w = Main.I.world;
-        if (w && Main.I.levelName == "world") foreach (var po in w.pois.Values) { float d = Vector3.Distance(pp, po.pos); if (d < 420 && d > 30) M(po.pos, po.kind is "town" or "village" ? House() : po.kind == "tower" ? Tower() : Cave(), Game.flags.ContainsKey("disc_" + po.id) ? WHITE : new Color(0.55f, 0.55f, 0.55f, 0.9f), 20); }
+        if (w && Main.I.levelName == "world") foreach (var po in w.pois.Values) { float d = Vector3.Distance(pp, po.pos); if (d < (World.Wild(po) ? 190 : 420) && d > 30) M(po.pos, po.kind is "town" or "village" ? House() : po.kind == "tower" ? Tower() : Cave(), Game.flags.ContainsKey("disc_" + po.id) ? WHITE : new Color(0.55f, 0.55f, 0.55f, 0.9f), World.Wild(po) ? 15 : 20); }
         foreach (var e in Enemy.All) if (e.aggro && !e.dead && (e.transform.position - pp).sqrMagnitude < 2500) M(e.transform.position, null, new Color(0.9f, 0.14f, 0.1f), 6);
         var tg = Game.QuestTarget(); if (tg.HasValue) M(tg.Value, Tri(), EMBER, 22, 4);
         for (int i = ti; i < compassTexts.Count; i++) compassTexts[i].gameObject.SetActive(false);

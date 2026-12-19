@@ -21,6 +21,18 @@ public partial class Dungeon
         if (ar.NextDouble() < 0.2) { var b = c - dir * 0.75f + side * A(-1.2f, 1.2f); for (int i = 0; i < 6; i++) mb.Part("rubble", b + new Vector3(A(-0.5f, 0.5f), -0.04f, A(-0.35f, 0.35f)), A(0, 360), A(0.12f, 0.36f), Color.white * A(0.75f, 1)); }
     }
 
+    // 2 metrelik zemin / tavan karoları (indirilen labirent paketi)
+    void Tiles(MB mb, Vector3 p, System.Random rng, string n, Color c, bool down)
+    {
+        foreach (int x in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 }) mb.Part("ext", n, p + new Vector3(x, 0, z), Quaternion.Euler(down ? 180 : 0, rng.Next(4) * 90, 0), Vector3.one, c * A(0.94f, 1.06f));
+    }
+    // merdiven boşluğunda üst sıra duvar
+    void WallTop(MB mb, Vector3 p, Vector3 dir, float tint)
+    {
+        var side = Vector3.Cross(Vector3.up, dir); var k = new Color(0.8f, 0.79f, 0.82f) * tint; foreach (int i in new[] { -1, 1 }) mb.Part("ext", "dw_wall", p + dir * (CELL / 2 + 0.62f) + side * i, Quaternion.LookRotation(-dir), new Vector3(1, WALL_H / 4, 1), k);
+        foreach (int i in new[] { -1, 1 }) mb.Part("ext", "dw_pilaster", p + dir * (CELL / 2 - 0.06f) + side * (i * CELL / 2), Quaternion.LookRotation(-dir), new Vector3(0.8f, WALL_H / 4.57f, 0.8f), k);
+    }
+
     // dar geçitte taş kemer: aynı karo sırt sırta
     void Arch(MB mb, Vector3 p, Vector3 across)
     {

@@ -40,3 +40,26 @@ Alien Bug Animated                         cdmir  -  https://opengameart.org/con
 
 Poly Haven (CC0, https://polyhaven.com): rock_07, rock_09, moon_rock_02, boulder_01, rock_face_01, sweet_potato, grass_medium_01, grass_bermuda_01 ve 0.5.0 bitkileri
 Bitki paketi: OpenGameArt "plant-pack-1" (CC0)
+
+0.7.0 ile eklenenler (OpenGameArt, hepsi CC0)
+Labyrinth / 3D walls and props (zemin, tavan, kiriş, basamak)  -  https://opengameart.org/content/3d-walls-props
+inventory items (maymuncuk, et, ekmek, elma, yakut, kemik tozu, not, altın, dal)  -  https://opengameart.org/content/inventory-items
+Breakable Doors and Windows (kırık cam ve tahta parçaları)  -  https://opengameart.org/content/breakable-doors-and-windows
+Low Poly Goblin (elf kulağı)  -  https://opengameart.org/content/low-poly-goblin-rigged
+Low-poly porcelain terrain dioramas (ufuk dağları, küre)  -  https://opengameart.org/content/low-poly-porcelain-terrain-dioramas-6-tiles
+Low Poly RPG Pack (eldiven)  -  https://opengameart.org/content/low-poly-rpg-pack
+Old Deer Male  -  https://opengameart.org/content/old-deer-male
+Deer Female  -  https://opengameart.org/content/deer-female
+Rabbit  -  https://opengameart.org/content/rabbit-0
+Chicken (animated)  -  https://opengameart.org/content/chicken-animated
+Raven  -  https://opengameart.org/content/raven-0
+Boar  -  https://opengameart.org/content/boar
+LowPoly Animated Farm Animal Pack (inek, koyun, at)  -  https://opengameart.org/content/lowpoly-animated-farm-animal-pack
+old windmill  -  https://opengameart.org/content/old-windmill
+Medieval Boat  -  https://opengameart.org/content/medieval-boat
+Tree Stump  -  https://opengameart.org/content/tree-stump-1
+Medieval Statue  -  https://opengameart.org/content/medieval-statue
+Knight statue  -  https://opengameart.org/content/knight-statue
+horse drawn carriage  -  https://opengameart.org/content/horse-drawn-carriage
+Jetty  -  https://opengameart.org/content/jetty
+Kenney Nature Kit (ekin, tarla toprağı, mantar, kütük yığını; CC0)  -  https://kenney.nl/assets/nature-kit

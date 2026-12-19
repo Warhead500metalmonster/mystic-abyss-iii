@@ -55,9 +55,7 @@ public partial class Story
         f.position = W.Ground(root.position + new Vector3(13.5f, 0, 2));
         f.rotation = Quaternion.Euler(0, -90, 0);
         Ext.Make("door_stone_frame", f, new Vector3(0, 0, 0), 0, 2.75f, new Color(0.86f, 0.8f, 0.95f), 0, "build");
-        Gfx.Box(f, new Vector3(1.5f, 2.2f, 0.03f), new Vector3(0, 1.15f, 0), new Color(0.09f, 0.08f, 0.14f), default, 0.25f);   // cam
-        foreach (var (x, y, l, a) in new[] { (0.05f, 1.5f, 0.9f, 35f), (-0.12f, 1.35f, 0.7f, -50f), (0.2f, 1.2f, 0.6f, 80f), (-0.05f, 1.7f, 0.5f, 100f) })
-            Gfx.Box(f, new Vector3(l, 0.014f, 0.005f), new Vector3(x, y, 0.02f), new Color(0.6f, 0.6f, 0.75f), new Vector3(0, 0, a), 0.5f);
+        Ext.Make("mirror_glass", f, new Vector3(0, 0.05f, -0.01f), 0, 0, null, 0.2f); var sh = Ext.Make("mirror_shards", f, new Vector3(0, 0.08f, 0), 0, 0, null, 0.28f); sh.transform.localScale = new Vector3(0.8f, 0.88f, 0.7f);   // kara cam ve kırık parçalar
         HaloFx.Make(f, new Vector3(0, 1.3f, 0.1f), new Color(0.5f, 0.35f, 1f), 2.4f, 0.16f);
         Prop.Make(root, f.position, new Vector3(1.8f, 2.4f, 1.8f), "use", "[E] Kırık aynaya bak", () => Mirror(f)).once = false;
     }

@@ -39,6 +39,7 @@ public class RigData
             for (int k = 0; k < c.p.Length; k++) { c.p[k] = V(); c.q[k] = new Quaternion(r.ReadInt16(), r.ReadInt16(), r.ReadInt16(), r.ReadInt16()).normalized; }
             d.clips[id] = c;
         }
+        if (name == "ext") foreach (var kv in Load("wild").parts) d.parts[kv.Key] = kv.Value;   // ikinci paket aynı adlarla bulunur
         return cache[name] = d;
     }
 

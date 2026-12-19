@@ -64,11 +64,10 @@ public class Shard : MonoBehaviour
     static readonly Queue<Shard> live = new(); float t;
     public static void Burst(Vector3 p, Vector3 size, Vector3 vel, int n, bool clay)
     {
-        var m = clay ? Gfx.Mat(new Color(0.52f, 0.36f, 0.26f), 0, false) : Gfx.DM("planks", Color.white);
         for (int i = 0; i < n; i++)
         {
             var s = clay ? new Vector3(Random.Range(0.05f, 0.14f), 0.025f, Random.Range(0.05f, 0.14f)) : new Vector3(Random.Range(0.06f, 0.12f), 0.03f, Random.Range(0.25f, 0.6f) * Mathf.Clamp(size.y, 0.5f, 1.1f));
-            var g = Gfx.Box(null, s, p + Vector3.Scale(Random.insideUnitSphere * 0.5f, size), m, Random.insideUnitSphere * 180); g.name = "Shard"; g.layer = Phys.RAG; g.AddComponent<BoxCollider>(); var rb = g.AddComponent<Rigidbody>(); rb.mass = clay ? 0.3f : 0.7f;
+            var g = Ext.Make(clay ? "chip" : "splint" + Random.Range(0, 5), null, p + Vector3.Scale(Random.insideUnitSphere * 0.5f, size), 0, 0, clay ? new Color(1.15f, 0.72f, 0.5f) : null); g.transform.localScale = s; g.transform.rotation = Random.rotation; g.name = "Shard"; g.layer = Phys.RAG; g.AddComponent<BoxCollider>(); var rb = g.AddComponent<Rigidbody>(); rb.mass = clay ? 0.3f : 0.7f;
             rb.linearVelocity = vel * 0.6f + (g.transform.position - p).normalized * Random.Range(1f, 3.2f) + Vector3.up * Random.Range(0.8f, 2.4f); rb.angularVelocity = Random.insideUnitSphere * 12; Buoy.Add(rb, clay ? 0.5f : 1.9f, 0.06f); live.Enqueue(g.AddComponent<Shard>());
         }
         while (live.Count > 70) { var o = live.Dequeue(); if (o) Destroy(o.gameObject); }

@@ -26,7 +26,7 @@ public partial class World
         }
         void Garden(Vector3 p, Quaternion q, float len)
         {
-            var tb = Ext.Size("trough_wood", "props").size; var ts = new Vector3(len / tb.x, 0.36f / tb.y, 0.62f / tb.z); mb.Part("props", "trough_wood", p - Vector3.up * 0.04f, q, ts, W(0.95f)); mb.Grid(p + q * new Vector3(-len * 0.47f, 0.24f, -0.24f), p + q * new Vector3(len * 0.47f, 0.24f, -0.24f), p + q * new Vector3(len * 0.47f, 0.24f, 0.24f), p + q * new Vector3(-len * 0.47f, 0.24f, 0.24f), 1, 1, W(0.6f), dirt);
+            var tb = Ext.Size("trough_wood", "props").size; var ts = new Vector3(len / tb.x, 0.36f / tb.y, 0.62f / tb.z); mb.Part("props", "trough_wood", p - Vector3.up * 0.04f, q, ts, W(0.95f)); var ds = Ext.Size("crops_dirtRow").size; mb.Part("ext", "crops_dirtRow", p + Vector3.up * 0.2f, q, new Vector3(len * 0.95f / ds.x, 1.2f, 0.5f / ds.z), new Color(0.3f, 0.26f, 0.26f));
             for (float x = -len / 2 + 0.25f; x < len / 2; x += 0.32f) Pl(Trees.PINK + rng.Next(5), p + q * new Vector3(x, 0.24f, R(-0.15f, 0.15f)), R(0.42f, 0.62f));
         }
         string[] VINES = { "vine1", "vine2", "vine4" };
@@ -82,7 +82,7 @@ public partial class World
             float gl = h.w / 2 - 1.3f; foreach (int k in new[] { -1, 1 }) if (rng.NextDouble() < 0.75) Garden(H(k * (1.2f + gl / 2), h.d / 2 + 0.62f), q, gl);
             if (rng.NextDouble() < 0.6) Ivy(H((h.w / 2 + 0.05f) * s, R(-0.2f, 0.2f) * h.d) + Vector3.up * 0.2f, rt * s, h.d * 0.55f, R(2.2f, 3.2f));
             if (rng.NextDouble() < 0.55) Ivy(H(R(-0.3f, 0.3f) * h.w, -h.d / 2 - 0.05f) + Vector3.up * 0.2f, -fw, h.w * 0.45f, R(2f, 3.2f));
-            if (rng.NextDouble() < 0.65) { var p = H(-s * (h.w / 2 + 0.8f), -h.d * 0.12f); Logs(p, q * Quaternion.Euler(0, 90, 0), 4, 1.0f); mb.Box(p + Vector3.up * 1.3f + rt * s * 0.1f, new Vector3(1.4f, 0.07f, 1.8f), W(0.85f), plank, q * Quaternion.Euler(0, 0, s * 14)); Solid(p + Vector3.up * 0.4f, new Vector3(1, 0.8f, 1.2f), q.eulerAngles.y); }
+            if (rng.NextDouble() < 0.65) { var p = H(-s * (h.w / 2 + 0.8f), -h.d * 0.12f); Logs(p, q * Quaternion.Euler(0, 90, 0), 4, 1.0f); mb.Part("ext", "splint1", p + Vector3.up * 1.3f + rt * s * 0.1f, q * Quaternion.Euler(0, 0, s * 14), new Vector3(1.4f, 0.07f, 1.8f), W(0.85f)); Solid(p + Vector3.up * 0.4f, new Vector3(1, 0.8f, 1.2f), q.eulerAngles.y); }
         }
         yield return null; if (!root) yield break; Physics.SyncTransforms();
         switch (kind)

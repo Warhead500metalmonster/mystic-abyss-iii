@@ -208,7 +208,7 @@ public class Main : MonoBehaviour
     {
         if (levelName == "dungeon") return "Uçurum, 30. kat";
         string best = "Yabanda"; float bd = 130; var pp = PlayerController.I.transform.position;
-        foreach (var po in world.pois.Values) { float q = Vector2.Distance(new Vector2(pp.x, pp.z), new Vector2(po.pos.x, po.pos.z)); if (q < bd) { bd = q; best = po.name; } }
+        foreach (var po in world.pois.Values) { float q = Vector2.Distance(new Vector2(pp.x, pp.z), new Vector2(po.pos.x, po.pos.z)); if (q < bd && (!World.Wild(po) || q < 45)) { bd = q; best = po.name; } }
         return best;
     }
 
@@ -442,7 +442,7 @@ public class Main : MonoBehaviour
                 }
             case "quest": // Varnhold -> kule -> demo sonu + sistemler
                 {
-                    Game.SetQuest("main", "Uçurumun Sırrı", "Halden Geçidi'ne git.", World.VARNHOLD); Game.gold = 300;
+                    Game.SetFlag("c1_gate"); Game.SetQuest("main", "Uçurumun Sırrı", "Halden Geçidi'ne git.", World.VARNHOLD); Game.gold = 300;
                     yield return new WaitForSeconds(1);
                     story.OnTalk(world.npcs["greta"]); yield return new WaitForSeconds(0.6f); Shot($"{dir}/q_greta.png"); yield return new WaitForSeconds(0.2f);
                     for (int i = 0; i < 6 && UI.I.DialogOpen; i++) { UI.I.Pick(0); yield return new WaitForSeconds(0.25f); }
@@ -470,6 +470,10 @@ public class Main : MonoBehaviour
                 }
             case "ch1": yield return Ch1Test.Run(dir); break;
             case "teaser": yield return levelName == "dungeon" ? Teaser.Heart() : Teaser.Run(dir); break;
+            case "wild": yield return WildTest.Run(dir); break;
+            case "beasts": yield return WildTest.Beasts(dir); break;
+            case "wildkeep": yield return WildTest.Keep(); break;
+            case "wildrun": yield return WildTest.Cross(dir); break;
             case "feet": yield return FeetTest.Run(dir); break;
             case "water": yield return WaterFx.Test(dir); break;
             case "camps": yield return SaveTest.Camps(); break;

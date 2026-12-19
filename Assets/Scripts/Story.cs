@@ -185,6 +185,7 @@ public partial class Story : MonoBehaviour
             case "mira": if (stage == "free") { MiraTalk(n); return; } break;
             case "rahip": RahipTalk(n); return;
         }
+        if (n.npcId.StartsWith("peddler~")) { U.OpenTrade(n); return; }
         StartCoroutine(SmallTalk(n));
     }
 
@@ -201,7 +202,7 @@ public partial class Story : MonoBehaviour
     IEnumerator SmallTalk(Npc n)
     {
         n.faceNode = P.transform;
-        n.Say(RUMORS[UnityEngine.Random.Range(0, RUMORS.Length)], 4);
+        n.Say((W ? W.WildTalk(n) : null) ?? RUMORS[UnityEngine.Random.Range(0, RUMORS.Length)], 4);
         Game.UseSkill("speech", 0.2f);
         yield return new WaitForSeconds(4);
         if (n) n.faceNode = null;
@@ -360,7 +361,7 @@ public partial class Story : MonoBehaviour
     }
 
     // en yakın mekâna (haydut kampı, harabe, kasaba...) uzaklık
-    public float PlaceDist(Vector3 c) { float b = 1e9f; foreach (var po in W.pois.Values) b = Mathf.Min(b, Vector2.Distance(new Vector2(c.x, c.z), new Vector2(po.pos.x, po.pos.z))); return b; }
+    public float PlaceDist(Vector3 c) { float b = 1e9f; foreach (var po in W.pois.Values) b = Mathf.Min(b, Vector2.Distance(new Vector2(c.x, c.z), new Vector2(po.pos.x, po.pos.z)) + (World.Wild(po) ? 60 : 0)); return b; }   // küçük yerler yalnız 50 m ister
 
     // gece kampı: kaçış yönünde, bütün mekânlardan uzak, kuru ve düz bir yer; bulunmazsa yön genişler
     public const float CAMP_CLEAR = 110;

@@ -399,7 +399,7 @@ public class PlayerController : MonoBehaviour
         float reach = w.reach + 0.2f;
         Vector3 fwd = cam.transform.forward, origin = head.position;
         IHittable best = null; float bestD = 999;
-        foreach (var e in Enemy.All)
+        foreach (var e in Animal.Targets())
         {
             if (e == null || e.Dead) continue;
             Vector3 to = (e.transform.position + Vector3.up * 0.8f) - origin;
