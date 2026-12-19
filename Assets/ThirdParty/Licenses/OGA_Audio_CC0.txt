@@ -8,3 +8,8 @@ Diğer swing/bow/cast/heal/yaratık/mus_* dosyaları bu proje için Python DSP i
 w_swing/unsheathe/coin/bite/ogre/shade/slime/beast/spell <- "RPG Sound Pack" by artisticdude (content/rpg-sound-pack)
 w_bow, w_draw <- "Medieval sound effects - Weapon Textures" (content/medieval-sound-effects-weapon-textures)
 w_fire <- "Fire Staff Sound Effects", LEGIT AUDIO (content/fire-staff-sound-effects)
+whisper <- "Ghost breath" by qubodup https://opengameart.org/content/ghost-breath (CC0)
+ghost <- "Ghost" by Ogrebane https://opengameart.org/content/ghost (CC0)
+rift_close <- "Teleport Spell" by Ogrebane https://opengameart.org/content/teleport-spell (CC0)
+rift, rift_open <- "Portal sound" by IgnasD https://opengameart.org/content/portal-sound (CC0)
+bell <- "Basic Sound Effects" https://opengameart.org/content/basic-sound-effects (CC0)

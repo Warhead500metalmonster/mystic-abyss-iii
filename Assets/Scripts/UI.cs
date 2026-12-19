@@ -9,18 +9,17 @@ using UnityEngine.UI;
 
 // Tüm arayüz (uGUI, koddan kurulur): ana menü, karakter yaratma, HUD, pusula, diyalog, sekmeler, ganimet, ticaret,
 // not, seviye atlama, ölüm, başlık kartı, duraklatma, ayarlar.
-public class UI : MonoBehaviour
+public partial class UI : MonoBehaviour
 {
     public static UI I;
-    public static readonly Color GOLD = new(0.86f, 0.72f, 0.42f), INK = new(0.93f, 0.89f, 0.8f), DIM = new(0.62f, 0.58f, 0.52f);
+    public static readonly Color GOLD = new(0.95f, 0.95f, 0.94f), INK = new(0.8f, 0.8f, 0.79f), DIM = new(0.6f, 0.6f, 0.59f);
     Canvas canvas;
     RectTransform root, hud, menuLayer;
     Image black, dmgFlash;
-    Text centerLbl, prompt, sneak, objective, clock, weap, subText, hintText, cross;
+    Text centerLbl, prompt, sneak, objective, weap, subText, hintText;
     GameObject subPanel, hintPanel, dlgPanel;
     Text dlgName, dlgText;
     RectTransform dlgOpts, msgBox, compass;
-    Image hpBar, mpBar, spBar;
     Action<int> dlgCb;
     int dlgN;
     float subT, hintT;
@@ -29,7 +28,6 @@ public class UI : MonoBehaviour
     readonly List<Text> compassTexts = new();
     readonly List<Image> compassMarks = new();
     Camera previewCam; Transform previewRoot; RenderTexture previewRT;
-    string[] levelChoice = { "", "" };
 
     public static UI Create()
     {
@@ -73,17 +71,18 @@ public class UI : MonoBehaviour
     {
         var r = Node(parent, "Text");
         var t = r.gameObject.AddComponent<Text>();
-        t.text = text; t.fontSize = size; t.color = c; t.font = font ? font : Gfx.fontBody; t.alignment = align;
+        t.text = text; t.fontSize = size + 1; t.color = c; t.font = font ? font : Gfx.fontUI; t.alignment = align;
         t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
         t.raycastTarget = false;
-        var sh = r.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.8f); sh.effectDistance = new Vector2(1, -1);
+        var sh = r.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.95f); sh.effectDistance = new Vector2(1.4f, -1.4f);
         return t;
     }
 
     static Image Panel(Transform parent, Color? bg = null, bool border = true)
     {
         var i = Img(parent, bg ?? new Color(0.06f, 0.05f, 0.07f, 0.92f), "Panel");
-        if (border) { var o = i.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.55f, 0.43f, 0.25f, 0.9f); o.effectDistance = new Vector2(2, -2); }
+        if (border) Framed(i, PanelFrame(bg?.a ?? 0.94f));
+        i.raycastTarget = false;
         return i;
     }
 
@@ -91,9 +90,10 @@ public class UI : MonoBehaviour
     {
         var img = Img(parent, new Color(0.14f, 0.11f, 0.1f, 0.95f), "Button");
         img.raycastTarget = true;
-        var o = img.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.45f, 0.35f, 0.2f); o.effectDistance = new Vector2(1, -1);
-        var b = img.gameObject.AddComponent<Button>();
-        var cs = b.colors; cs.normalColor = Color.white; cs.highlightedColor = new Color(1.9f, 1.6f, 1.2f); cs.pressedColor = new Color(2.4f, 1.9f, 1.2f); cs.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.6f); cs.colorMultiplier = 1.5f; b.colors = cs;
+        img.sprite = BtnFrame(0); img.color = Color.white; img.raycastTarget = true;
+        var b = img.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.SpriteSwap;
+        b.spriteState = new SpriteState { highlightedSprite = BtnFrame(1), pressedSprite = BtnFrame(2), selectedSprite = null, disabledSprite = BtnFrame(3) };
+        b.navigation = new Navigation { mode = Navigation.Mode.None };
         b.onClick.AddListener(() => { Sfx.Play("ui"); cb?.Invoke(); });
         var t = Txt(img.transform, text, size, INK, null, TextAnchor.MiddleCenter);
         Anchor(t.rectTransform, Vector2.zero, Vector2.one, new Vector2(12, 2), new Vector2(-12, -2));
@@ -179,51 +179,6 @@ public class UI : MonoBehaviour
 
     void OnDestroy() { Game.Message -= OnMessage; }
 
-    void BuildHud()
-    {
-        hud = Node(root, "HUD"); Fill(hud);
-        hud.gameObject.SetActive(false);
-        dmgFlash = Img(hud, new Color(0.6f, 0, 0, 0), "DamageFlash"); Fill(dmgFlash.rectTransform); dmgFlash.raycastTarget = false;
-        cross = Txt(hud, "·", 30, new Color(1, 1, 1, 0.8f), null, TextAnchor.MiddleCenter);
-        Place(cross.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40));
-        prompt = Txt(hud, "", 21, new Color(1, 0.95f, 0.8f), Gfx.fontSC, TextAnchor.MiddleCenter);
-        Place(prompt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -50), new Vector2(700, 30));
-        sneak = Txt(hud, "", 17, new Color(0.8f, 0.85f, 1f), Gfx.fontSC, TextAnchor.MiddleCenter);
-        Place(sneak.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 60), new Vector2(300, 24));
-        Image Bar(float y, Color c)
-        {
-            var bg = Img(hud, new Color(0, 0, 0, 0.6f), "Bar");
-            Place(bg.rectTransform, Vector2.zero, new Vector2(24, y), new Vector2(260, 16), Vector2.zero);
-            bg.gameObject.AddComponent<Outline>().effectColor = new Color(0.5f, 0.4f, 0.25f, 0.8f);
-            var fg = Img(bg.transform, c, "Fill"); Fill(fg.rectTransform);
-            fg.type = Image.Type.Filled; fg.fillMethod = Image.FillMethod.Horizontal; fg.sprite = WhiteSprite();
-            return fg;
-        }
-        hpBar = Bar(76, new Color(0.72f, 0.12f, 0.1f)); mpBar = Bar(54, new Color(0.18f, 0.32f, 0.8f)); spBar = Bar(32, new Color(0.2f, 0.6f, 0.25f));
-        weap = Txt(hud, "", 17, INK, null, TextAnchor.LowerRight);
-        Place(weap.rectTransform, new Vector2(1, 0), new Vector2(-24, 24), new Vector2(460, 90));
-        compass = Node(hud, "Compass");
-        Place(compass, new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(600, 34));
-        var cbg = Panel(compass, new Color(0, 0, 0, 0.45f)); Fill(cbg.rectTransform);
-        clock = Txt(hud, "", 15, DIM, null, TextAnchor.UpperCenter);
-        Place(clock.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -52), new Vector2(300, 22));
-        objective = Txt(hud, "", 17, new Color(1, 0.9f, 0.65f), null, TextAnchor.UpperRight);
-        Place(objective.rectTransform, new Vector2(1, 1), new Vector2(-24, -60), new Vector2(360, 140));
-        msgBox = Node(hud, "Messages");
-        Place(msgBox, new Vector2(0, 1), new Vector2(20, -16), new Vector2(520, 220));
-        var v = VList(msgBox, 2); v.childAlignment = TextAnchor.UpperLeft;
-        subPanel = Panel(hud, new Color(0, 0, 0, 0.55f), false).gameObject;
-        Place(subPanel.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(780, 64));
-        subText = Txt(subPanel.transform, "", 20, INK, null, TextAnchor.MiddleCenter); subText.supportRichText = true;
-        Anchor(subText.rectTransform, Vector2.zero, Vector2.one, new Vector2(12, 4), new Vector2(-12, -4));
-        subPanel.SetActive(false);
-        hintPanel = Panel(hud).gameObject;
-        Place(hintPanel.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(660, 44));
-        hintText = Txt(hintPanel.transform, "", 16, new Color(0.85f, 0.85f, 0.95f), null, TextAnchor.MiddleCenter);
-        Anchor(hintText.rectTransform, Vector2.zero, Vector2.one, new Vector2(10, 2), new Vector2(-10, -2));
-        hintPanel.SetActive(false);
-    }
-
     static Sprite white;
     static Sprite WhiteSprite()
     {
@@ -253,113 +208,60 @@ public class UI : MonoBehaviour
         if (curMenu == "create" && previewRoot) previewRoot.Rotate(0, dt * 35, 0);
         var p = PlayerController.I;
         if (!hud.gameObject.activeSelf || p == null) return;
-        hpBar.fillAmount = Game.hp / Game.hpMax; mpBar.fillAmount = Game.mp / Game.mpMax; spBar.fillAmount = Game.sp / Game.spMax;
-        var w = Game.Weapon();
-        string wt = w.name;
-        if (w.kind == "bow") wt += $"   Ok: {Game.arrows}";
-        if (Game.spells.Count > 0) { var s = Data.SPELLS[Game.spells[Game.curSpell]]; wt += $"\nBüyü [R]: {s.name} ({(int)s.cost} mana)"; }
-        if (Game.pendingLevels > 0) wt += "\n[L] SEVİYE ATLA!";
-        weap.text = wt;
-        clock.text = Main.I.levelName == "world" ? Game.ClockText() : "Uçurum · 30. Kat";
-        var ob = Game.Objective();
-        objective.text = ob != "" ? "◆ " + ob : "";
-        prompt.text = p.interactTarget != null && !(p.interactTarget is UnityEngine.Object o && o == null) && !p.frozen ? p.interactTarget.Prompt() : "";
-        if (p.crouch)
-        {
-            bool seen = false; foreach (var e in Enemy.All) if (e.aggro) seen = true;
-            sneak.text = seen ? "[ TESPİT EDİLDİN ]" : "[ GİZLİ ]";
-            sneak.color = seen ? new Color(1, 0.4f, 0.3f) : new Color(0.75f, 0.8f, 1f);
-        }
-        else sneak.text = "";
-        DrawCompass(p);
+        UpdateHud(p);
     }
 
-    void DrawCompass(PlayerController p)
-    {
-        float wdt = 600, span = 100;
-        float heading = p.yaw;
-        int ti = 0, mi = 0;
-        Text NextText() { if (ti >= compassTexts.Count) { var t = Txt(compass, "", 20, new Color(1, 0.92f, 0.75f), Gfx.fontSC, TextAnchor.MiddleCenter); compassTexts.Add(t); } var x = compassTexts[ti++]; x.gameObject.SetActive(true); return x; }
-        Image NextMark() { if (mi >= compassMarks.Count) { var m = Img(compass, Color.white, "Mark"); m.raycastTarget = false; compassMarks.Add(m); } var x = compassMarks[mi++]; x.gameObject.SetActive(true); return x; }
-        for (int i = 0; i < 24; i++)
-        {
-            float b = i * 15f;
-            float rel = Mathf.DeltaAngle(heading, b);
-            if (Mathf.Abs(rel) > span) continue;
-            float x = rel / span * wdt * 0.5f;
-            string txt = i switch { 0 => "K", 6 => "D", 12 => "G", 18 => "B", _ => "" };
-            if (txt != "") { var t = NextText(); t.text = txt; Place(t.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 0), new Vector2(30, 30)); }
-            else { var m = NextMark(); m.color = new Color(0.8f, 0.75f, 0.65f, 0.7f); Place(m.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, i % 3 == 0 ? -4 : -7), new Vector2(1.5f, i % 3 == 0 ? 12 : 7)); }
-        }
-        var pp = p.transform.position;
-        void Mark(Vector3 pos, Color c, int shape)
-        {
-            var d = pos - pp;
-            float b = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-            float rel = Mathf.DeltaAngle(heading, b);
-            if (Mathf.Abs(rel) > span) return;
-            float x = rel / span * wdt * 0.5f;
-            var m = NextMark(); m.color = c;
-            if (shape == 0) { Place(m.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -2), new Vector2(12, 12)); m.rectTransform.localRotation = Quaternion.Euler(0, 0, 45); }
-            else if (shape == 1) { Place(m.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 11), new Vector2(7, 7)); m.rectTransform.localRotation = Quaternion.identity; }
-            else { Place(m.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 11), new Vector2(8, 8)); m.rectTransform.localRotation = Quaternion.identity; }
-        }
-        var w = Main.I.world;
-        if (w != null && Main.I.levelName == "world")
-            foreach (var po in w.pois.Values)
-            {
-                float dd = Vector3.Distance(pp, po.pos);
-                if (Game.flags.ContainsKey("disc_" + po.id) && dd < 600 && dd > 30) Mark(po.pos, new Color(0.8f, 0.8f, 0.85f, 0.8f), 2);
-            }
-        foreach (var e in Enemy.All) if (e.aggro && Vector3.Distance(pp, e.transform.position) < 50) Mark(e.transform.position, new Color(1, 0.25f, 0.2f), 1);
-        var tg = Game.QuestTarget();
-        if (tg.HasValue) Mark(tg.Value, GOLD, 0);
-        for (int i = ti; i < compassTexts.Count; i++) compassTexts[i].gameObject.SetActive(false);
-        for (int i = mi; i < compassMarks.Count; i++) compassMarks[i].gameObject.SetActive(false);
-    }
-
+    int openFrame;
     void HandleKeys()
     {
         var kb = Keyboard.current;
-        if (kb == null) return;
-        if (dlgPanel.activeSelf)
-        {
-            if (dlgN == 0 && (kb.spaceKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) Pick(0);
-            for (int i = 0; i < Mathf.Min(9, dlgN); i++) if (kb[Key.Digit1 + i].wasPressedThisFrame) Pick(i);
-            return;
-        }
+        if (kb == null || CaptureKey()) return;
+        if (dlgPanel.activeSelf) { DialogKeys(kb); return; }
         if (Main.I == null || Main.I.state != "play" || Main.I.loading) return;
-        if (kb.f9Key.wasPressedThisFrame) { Save.Load(Save.QUICK); return; }
+        if (Cfg.Down("qload")) { Save.Load(Save.QUICK); return; }
         if (PlayerController.I && PlayerController.I.dead) return;
-        if (kb.f5Key.wasPressedThisFrame && curMenu == "") { Save.Write(Save.QUICK); return; }
-        if (kb.escapeKey.wasPressedThisFrame) { if (curMenu != "") CloseMenu(); else OpenPause(); return; }
+        if (Cfg.Down("qsave") && curMenu == "") { Save.Write(Save.QUICK); return; }
+        if (kb.escapeKey.wasPressedThisFrame) { if (curMenu is "settings" or "saves") OpenPause(); else if (curMenu != "") CloseMenu(); else OpenPause(); return; }
         var p = PlayerController.I;
         if (p == null || p.dead || Main.I.story.busy) return;
-        if (kb.iKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame) ToggleTab("inv");
-        else if (kb.jKey.wasPressedThisFrame) ToggleTab("journal");
-        else if (kb.mKey.wasPressedThisFrame) ToggleTab("map");
-        else if (kb.lKey.wasPressedThisFrame && Game.pendingLevels > 0 && curMenu == "") OpenLevelUp();
+        if (kb.tabKey.wasPressedThisFrame) { if (curMenu == "") OpenCross(); else if (curMenu is not "settings" and not "saves" and not "note" and not "level" and not "demo") CloseMenu(); return; }
+        if (Cfg.Down("inv")) Toggle("list", OpenItems);
+        else if (Cfg.Down("journal")) Toggle("journal", () => OpenJournal("quests"));
+        else if (Cfg.Down("map")) Toggle("map", OpenMap);
+        else if (Cfg.Down("level")) Toggle("skills", OpenSkills);
+        else if (Cfg.Down("fav")) Toggle("list", OpenFavs);
+        else if (curMenu != "") UpdateMenus(kb);
+        else if (!p.frozen) for (int i = 0; i < 3; i++) if (Cfg.Down("pot" + (i + 1))) UsePot(i);
+        if (curMenu == "list" && viewRoot) UpdateMenus(null);
     }
 
     // ================================================================= mesajlar / alt yazı / geçişler
-    void OnMessage(string t)
-    {
-        var l = Txt(msgBox, t, 17, INK);
-        l.gameObject.AddComponent<LayoutElement>().minHeight = 24;
-        msgs.Add((l, 5));
-        while (msgs.Count > 6) { if (msgs[0].t) Destroy(msgs[0].t.gameObject); msgs.RemoveAt(0); }
-    }
-
     public void FlashDamage(float a) { var c = dmgFlash.color; c.a = Mathf.Clamp(0.15f + a / 60f, 0.15f, 0.5f); dmgFlash.color = c; }
 
     public void Subtitle(string nm, string t, float dur)
     {
-        subText.text = nm != "" ? $"<color=#dcb86a>{nm}:</color> {t}" : $"<i>{t}</i>";
-        subPanel.SetActive(!dlgPanel.activeSelf);
+        subText.text = nm != "" ? $"<color=#b5b5b2>{nm}:</color> {t}" : $"<i>{t}</i>";
+        subPanel.SetActive(!dlgPanel.activeSelf && Cfg.subs);
         subT = dur;
     }
 
-    public void Hint(string t) { hintText.text = t; hintPanel.SetActive(true); hintT = 9; }
+    Image corrBg, corrFill;
+    public void Corrosion(float k)
+    {
+        if (!corrBg)
+        {
+            if (k <= 0) return;
+            corrBg = Img(hud, new Color(0.05f, 0.02f, 0.08f, 0.85f), "Korozyon");
+            Anchor(corrBg.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-150, -92), new Vector2(150, -78));
+            corrFill = Img(corrBg.transform, new Color(0.66f, 0.3f, 0.95f), "Fill");
+            var t = Txt(corrBg.transform, "KOROZYON", 15, new Color(0.82f, 0.66f, 1f), Gfx.fontUI, TextAnchor.MiddleCenter);
+            Anchor(t.rectTransform, Vector2.zero, new Vector2(1, 0), new Vector2(0, -24), new Vector2(0, -2));
+        }
+        corrBg.gameObject.SetActive(k > 0.005f);
+        Anchor(corrFill.rectTransform, Vector2.zero, new Vector2(Mathf.Clamp01(k), 1), Vector2.one, -Vector2.one);
+    }
+
+    public void Hint(string t) { hintText.text = Cfg.Keys(t); hintPanel.SetActive(Cfg.On("hints")); hintT = 9; }
     public void SetBlack(float a) { var c = black.color; c.a = a; black.color = c; }
     public void Fade(float a, float dur) => StartCoroutine(FadeCo(a, dur));
 
@@ -385,12 +287,20 @@ public class UI : MonoBehaviour
 
     static void SetAlpha(Graphic g, float a) { var c = g.color; c.a = Mathf.Clamp01(a); g.color = c; }
 
+    public static (Image black, Image dim, CanvasGroup logo, CanvasGroup year, Image eye) TeaserCards(Transform root)
+    {
+        var dim = Img(root, Color.clear, "Dim"); Fill(dim.rectTransform); var lo = Node(root, "Logo"); Place(lo, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(1100, 260)); var g = lo.gameObject.AddComponent<CanvasGroup>(); var ey = Sprt(lo, Cap(), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(150, 85));
+        var t = Txt(lo, "MYSTIC ABYSS III", 92, new Color(0.96f, 0.95f, 0.97f), Gfx.fontTitle, TextAnchor.MiddleCenter); Anchor(t.rectTransform, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(0, -70)); HLine(lo, 34, 0.12f, 0.88f, 0.6f);
+        var ye = Node(root, "Year"); Place(ye, new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(600, 90)); var y = ye.gameObject.AddComponent<CanvasGroup>(); var yt = Txt(ye, "2027", 54, EMBER, Gfx.fontTitle, TextAnchor.MiddleCenter); Fill(yt.rectTransform);
+        var bl = Img(root, Color.black, "Black"); Fill(bl.rectTransform); return (bl, dim, g, y, ey);
+    }
+
     public IEnumerator TitleCard()
     {
         hud.gameObject.SetActive(false);
         var bg = Img(root, new Color(0, 0, 0, 0.35f), "TitleBg"); Fill(bg.rectTransform);
         var box = Node(root, "Title"); Fill(box);
-        var t1 = Txt(box, "MYSTIC ABYSS III", 84, new Color(0.95f, 0.88f, 0.7f), Gfx.fontTitle, TextAnchor.MiddleCenter);
+        var t1 = Txt(box, "MYSTIC ABYSS III", 84, new Color(0.93f, 0.93f, 0.92f), Gfx.fontTitle, TextAnchor.MiddleCenter);
         Anchor(t1.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 0), new Vector2(0, 110));
         t1.GetComponent<Shadow>().effectColor = new Color(0.3f, 0.1f, 0.45f, 0.9f); t1.GetComponent<Shadow>().effectDistance = new Vector2(0, -4);
         var t2 = Txt(box, "AETHELGARD  ·  ÜÇÜNCÜ KİTAP", 26, new Color(0.8f, 0.7f, 0.95f), Gfx.fontTitle, TextAnchor.MiddleCenter);
@@ -408,41 +318,6 @@ public class UI : MonoBehaviour
     }
 
     // ================================================================= diyalog
-    void BuildDialog()
-    {
-        var p = Panel(root);
-        dlgPanel = p.gameObject;
-        var r = p.rectTransform;
-        r.anchorMin = new Vector2(0.5f, 0); r.anchorMax = new Vector2(0.5f, 0); r.pivot = new Vector2(0.5f, 0);
-        r.anchoredPosition = new Vector2(0, 16); r.sizeDelta = new Vector2(880, 200);
-        VList(r, 8, 16, true);
-        var f = r.GetComponent<ContentSizeFitter>(); f.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-        dlgName = Label(r, "", 24, GOLD, Gfx.fontSC);
-        dlgText = Label(r, "", 21);
-        dlgText.supportRichText = true;
-        var sep = Img(r, new Color(0.55f, 0.43f, 0.25f, 0.6f), "Sep"); sep.gameObject.AddComponent<LayoutElement>().minHeight = 1;
-        dlgOpts = Node(r, "Options"); VList(dlgOpts, 4, 0, true);
-        dlgPanel.SetActive(false);
-    }
-
-    public void ShowDialog(string nm, string text, List<string> opts, Action<int> cb)
-    {
-        dlgPanel.SetActive(true);
-        subPanel.SetActive(false);
-        dlgName.text = nm; dlgName.gameObject.SetActive(nm != "");
-        dlgText.text = nm != "" ? text : $"<i>{text}</i>";
-        dlgCb = cb; dlgN = opts.Count;
-        foreach (Transform c in dlgOpts) Destroy(c.gameObject);
-        if (opts.Count == 0) { var b = Btn(dlgOpts, "Devam ▸   [Boşluk]", () => Pick(0), 19, 34); BtnText(b).alignment = TextAnchor.MiddleLeft; }
-        else for (int i = 0; i < opts.Count; i++)
-            {
-                int idx = i;
-                var b = Btn(dlgOpts, $"{i + 1}.  {opts[i]}", () => Pick(idx), 19, 34);
-                BtnText(b).alignment = TextAnchor.MiddleLeft;
-            }
-        Main.I.UpdateCursor();
-    }
-
     int pickFrame = -1;
     public void Pick(int i)
     {
@@ -475,7 +350,7 @@ public class UI : MonoBehaviour
     RectTransform Open(string name, bool dim = true)
     {
         ClearMenu();
-        curMenu = name;
+        curMenu = name; openFrame = Time.frameCount;
         if (PlayerController.I) PlayerController.I.frozen = true;
         Main.I.UpdateCursor();
         if (dim) { var d = Img(menuLayer, new Color(0, 0, 0, 0.45f), "Dim"); Fill(d.rectTransform); d.raycastTarget = true; }
@@ -503,29 +378,20 @@ public class UI : MonoBehaviour
     {
         hud.gameObject.SetActive(false);
         Open("main", false);
-        var bgt = Resources.Load<Texture2D>("UI/menu");
-        if (bgt) { var ri = Node(menuLayer, "Backdrop").gameObject.AddComponent<RawImage>(); ri.texture = bgt; ri.color = new Color(0.8f, 0.75f, 0.85f); Fill(ri.rectTransform); FullBg(new Color(0.03f, 0.01f, 0.06f, 0.35f)); }
-        else FullBg(new Color(0.02f, 0.01f, 0.03f));
+        Backdrop(0.3f);
         // yükselen mor kıvılcımlar
         var sparks = Node(menuLayer, "Sparks"); Fill(sparks);
         sparks.gameObject.AddComponent<MenuSparks>();
-        var col = Node(menuLayer, "Col");
-        Place(col, new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(900, 560));
-        var v = VList(col, 12); v.childAlignment = TextAnchor.MiddleCenter; v.childControlWidth = false;
-        var t1 = Txt(col, "MYSTIC ABYSS III", 78, new Color(0.95f, 0.88f, 0.7f), Gfx.fontTitle, TextAnchor.MiddleCenter);
-        t1.rectTransform.sizeDelta = new Vector2(900, 100); t1.GetComponent<Shadow>().effectColor = new Color(0.35f, 0.1f, 0.5f, 0.9f); t1.GetComponent<Shadow>().effectDistance = new Vector2(0, -4);
-        var t2 = Txt(col, "AETHELGARD  ·  ÜÇÜNCÜ KİTAP", 24, new Color(0.78f, 0.68f, 0.95f), Gfx.fontTitle, TextAnchor.MiddleCenter);
-        t2.rectTransform.sizeDelta = new Vector2(900, 40);
-        Node(col, "Space").sizeDelta = new Vector2(10, 30);
-        var items = new List<(string, Action)>();
-        string last = Save.Latest();
-        if (last != null) { items.Add(("Devam Et", () => Save.Load(last))); items.Add(("Kayıt Yükle", () => OpenSaves(false))); }
-        items.Add(("Yeni Yolculuk", ShowCreate)); items.Add(("Ayarlar", () => OpenSettings(true))); items.Add(("Çıkış", Application.Quit));
-        foreach (var (label, act) in items)
-        {
-            var b = Btn(col, label, act, 24, 48);
-            b.GetComponent<RectTransform>().sizeDelta = new Vector2(320, 48);
-        }
+        var logo = Node(menuLayer, "Logo"); Place(logo, new Vector2(0.36f, 0.56f), Vector2.zero, new Vector2(760, 180), new Vector2(0.5f, 0.5f));
+        var eyeBig = Sprt(logo, Cap(), new Vector2(0.5f, 1), new Vector2(0, 44), new Vector2(150, 85)); eyeBig.color = ABYSS;
+        var t1 = Txt(logo, "MYSTIC ABYSS III", 74, new Color(0.93f, 0.93f, 0.92f), Gfx.fontTitle, TextAnchor.MiddleCenter); Anchor(t1.rectTransform, Vector2.zero, Vector2.one, new Vector2(-100, 40), new Vector2(100, 0));
+        var t2 = Txt(logo, "AETHELGARD", 27, new Color(0.7f, 0.71f, 0.73f), Gfx.fontTitle, TextAnchor.MiddleCenter); Anchor(t2.rectTransform, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, 56));
+        HLine(logo, 66, 0.1f, 0.47f, 0.6f); HLine(logo, 66, 0.53f, 0.9f, 0.6f); Sprt(logo, SmallCap(), new Vector2(0.485f, 0), new Vector2(0, 66), new Vector2(24, 19), true); Sprt(logo, SmallCap(), new Vector2(0.515f, 0), new Vector2(0, 66), new Vector2(24, 19));
+        var items = new List<(string, Action)>(); string last = Save.Latest();
+        if (last != null) { items.Add(("DEVAM ET", () => Save.Load(last))); items.Add(("YÜKLE", () => OpenSaves(false))); }
+        items.Add(("YENİ", ShowCreate)); items.Add(("AYARLAR", () => OpenSettings(true))); items.Add(("ÇIKIŞ", Application.Quit));
+        var col = Node(menuLayer, "Col"); Place(col, new Vector2(1, 0.5f), new Vector2(-110, -40), new Vector2(330, items.Count * 58)); VList(col, 6);
+        foreach (var (label, act) in items) { var b = Btn(col, label, act, 31, 52); BtnText(b).alignment = TextAnchor.MiddleRight; BtnText(b).font = Gfx.fontTitle; BtnText(b).fontSize = 28; BtnText(b).color = new Color(0.86f, 0.83f, 0.88f); }
         var ver = Txt(menuLayer, $"Sürüm {Data.VERSION}   ·   Kenney ve OpenGameArt CC0 asset'leriyle", 15, DIM, null, TextAnchor.LowerCenter);
         Anchor(ver.rectTransform, Vector2.zero, new Vector2(1, 0), new Vector2(0, 12), new Vector2(0, 40));
     }
@@ -575,7 +441,7 @@ public class UI : MonoBehaviour
         }
         void Choice(string title, string[] items, Func<int> get, Action<int> set)
         {
-            Label(list, title, 18, GOLD, Gfx.fontSC);
+            Label(list, title, 18, GOLD, Gfx.fontUI);
             var row = Node(list, "Choices");
             var gl = row.gameObject.AddComponent<GridLayoutGroup>(); gl.cellSize = new Vector2(132, 34); gl.spacing = new Vector2(6, 6);
             var btns = new List<Button>();
@@ -617,32 +483,17 @@ public class UI : MonoBehaviour
     }
 
     // ================================================================= duraklatma / ayarlar
-    public void OpenPause()
-    {
-        Open("pause");
-        Time.timeScale = 0;
-        var v = CenterPanel(new Vector2(440, 400));
-        Label(v, "DURAKLATILDI", 28, GOLD, Gfx.fontTitle).alignment = TextAnchor.MiddleCenter;
-        Btn(v, "Devam Et", CloseMenu);
-        Btn(v, "Kaydet", () => OpenSaves(true)).interactable = Save.Can();
-        Btn(v, "Yükle", () => OpenSaves(false));
-        Btn(v, "Ayarlar", () => OpenSettings(false));
-        Btn(v, "Ana Menüye Dön", () => { if (Save.Can()) Save.Write(Save.AUTO); Time.timeScale = 1; UnityEngine.SceneManagement.SceneManager.LoadScene(0); });
-        Btn(v, "Oyundan Çık", Application.Quit);
-        Label(v, Save.Can() ? "Çıkarken otomatik kaydedilir.  [F5] hızlı kayıt · [F9] hızlı yükle" : "Şu anda kaydedilemez; son kayıttan devam edersin.", 14, DIM).alignment = TextAnchor.MiddleCenter;
-    }
-
     // kaydet / yükle ekranı; confirm = onay bekleyen yuva
     public void OpenSaves(bool save, string confirm = null)
     {
         bool fromMenu = Main.I.state != "play", fromDeath = PlayerController.I && PlayerController.I.dead;
         Open("saves", !fromMenu);
-        if (fromMenu || fromDeath) FullBg(new Color(0.02f, 0.01f, 0.03f));
+        if (fromMenu || fromDeath) Backdrop(0.62f);
         var slots = new List<string>();
         if (!save) foreach (var s in new[] { Save.AUTO, Save.QUICK, Save.PREV }) if (Save.Exists(s)) slots.Add(s);
         slots.AddRange(Save.SLOTS);
-        var v = CenterPanel(new Vector2(760, 130 + slots.Count * 66));
-        Label(v, save ? "KAYDET" : "YÜKLE", 28, GOLD, Gfx.fontTitle).alignment = TextAnchor.MiddleCenter;
+        var v = CenterPanel(new Vector2(780, 170 + slots.Count * 66));
+        Title(v, save ? "KAYDET" : "YÜKLE");
         foreach (var s in slots)
         {
             var d = Save.Read(s); bool broken = d == null && Save.Exists(s);
@@ -661,297 +512,18 @@ public class UI : MonoBehaviour
         Btn(v, "Geri", () => { if (fromMenu) ShowMainMenu(); else if (fromDeath) DeathScreen(true); else OpenPause(); });
     }
 
-    public void OpenSettings(bool fromMenu)
-    {
-        Open("settings", !fromMenu);
-        if (fromMenu) FullBg(new Color(0.02f, 0.01f, 0.03f));
-        var v = CenterPanel(new Vector2(560, 610));
-        Label(v, "AYARLAR", 28, GOLD, Gfx.fontTitle);
-        Label(v, "Fare hassasiyeti", 18);
-        MakeSlider(v, 0.03f, 0.4f, Main.I.sens, x => { Main.I.sens = x; if (PlayerController.I) PlayerController.I.sens = x; PlayerPrefs.SetFloat("sens", x); });
-        Label(v, "Ses", 18);
-        MakeSlider(v, 0, 1, Sfx.volume, x => { Sfx.volume = x; PlayerPrefs.SetFloat("vol", x); });
-        Label(v, "Müzik", 18);
-        MakeSlider(v, 0, 1, Sfx.musicVol, x => { Sfx.musicVol = x; PlayerPrefs.SetFloat("mus", x); });
-        Label(v, "Piksel boyutu", 18);
-        var row = Row(v, 36);
-        foreach (var (nm, ln) in new[] { ("İri (240)", 240), ("Orta (360)", 360), ("İnce (540)", 540) })
-        {
-            var pb = Btn(row, nm, () => { Main.I.SetLines(ln); OpenSettings(fromMenu); }, 15, 32); pb.gameObject.AddComponent<LayoutElement>().preferredWidth = 130;
-            if (Main.lowLines == ln) BtnText(pb).color = GOLD;
-        }
-        var fs = Btn(row, Screen.fullScreen ? "Pencere" : "Tam ekran", () =>
-        {
-            if (Screen.fullScreen) Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
-            else Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
-        }, 15, 32); fs.gameObject.AddComponent<LayoutElement>().preferredWidth = 110;
-        Label(v, "Retro ekran filtresi", 18);
-        MakeSlider(v, 0, 1, Main.I.retro, x => Main.I.SetRetro(x));
-        Btn(v, "Geri", () => { if (fromMenu) ShowMainMenu(); else OpenPause(); });
-    }
-
     static void MakeSlider(Transform parent, float min, float max, float val, Action<float> cb)
     {
-        var bg = Img(parent, new Color(0.15f, 0.12f, 0.1f), "Slider");
+        var bg = Img(parent, Color.white, "Slider"); bg.color = new Color(0.02f, 0.02f, 0.025f, 1); var bl = bg.gameObject.AddComponent<Outline>(); bl.effectColor = new Color(0.6f, 0.6f, 0.6f, 0.6f); bl.effectDistance = new Vector2(1, -1);
         bg.gameObject.AddComponent<LayoutElement>().minHeight = 22;
         var s = bg.gameObject.AddComponent<Slider>();
         var fillArea = Node(bg.transform, "FillArea"); Fill(fillArea);
-        var fill = Img(fillArea, GOLD * 0.8f, "Fill"); Fill(fill.rectTransform);
+        Anchor(fillArea, Vector2.zero, Vector2.one, new Vector2(2, 3), new Vector2(-2, -3)); var fill = Img(fillArea, new Color(0.5f, 0.52f, 0.54f), "Fill"); Fill(fill.rectTransform);
         var handleArea = Node(bg.transform, "HandleArea"); Fill(handleArea);
-        var handle = Img(handleArea, INK, "Handle"); handle.rectTransform.sizeDelta = new Vector2(14, 0);
+        var handle = Img(handleArea, Color.white, "Handle"); handle.rectTransform.sizeDelta = new Vector2(9, 8);
         s.fillRect = fill.rectTransform; s.handleRect = handle.rectTransform; s.targetGraphic = handle;
         s.minValue = min; s.maxValue = max; s.value = val;
         s.onValueChanged.AddListener(x => cb(x));
-    }
-
-    // ================================================================= sekmeler
-    void ToggleTab(string tab)
-    {
-        if (curMenu == "tabs" && curTab == tab) { CloseMenu(); return; }
-        if (curMenu != "" && curMenu != "tabs") return;
-        OpenTabs(tab);
-    }
-
-    public void OpenTabs(string tab)
-    {
-        Open("tabs"); curTab = tab;
-        var v = CenterPanel(new Vector2(1040, 620));
-        var hb = Row(v, 38);
-        foreach (var (id, nm) in new[] { ("inv", "Envanter [I]"), ("char", "Karakter"), ("journal", "Günlük [J]"), ("map", "Harita [M]") })
-        {
-            var b = Btn(hb, nm, () => OpenTabs(id), 18, 36);
-            b.gameObject.AddComponent<LayoutElement>().preferredWidth = 150;
-            if (id == tab) BtnText(b).color = GOLD;
-        }
-        Node(hb, "Space").gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
-        Btn(hb, "Kapat ✕", CloseMenu, 18, 36).gameObject.AddComponent<LayoutElement>().preferredWidth = 120;
-        var body = Node(v, "Body"); body.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
-        switch (tab)
-        {
-            case "inv": TabInv(body); break;
-            case "char": TabChar(body); break;
-            case "journal": TabJournal(body); break;
-            case "map": TabMap(body); break;
-        }
-    }
-
-    void TabInv(RectTransform body)
-    {
-        var left = Node(body, "Left"); Anchor(left, Vector2.zero, new Vector2(0.58f, 1), Vector2.zero, Vector2.zero);
-        var list = Scroll(left, out _); Fill((RectTransform)list.parent);
-        var order = new Dictionary<string, int> { { "weapon", 0 }, { "armor", 1 }, { "potion", 2 }, { "ammo", 3 }, { "note", 4 }, { "misc", 5 } };
-        var items = new List<InvEntry>(Game.inv);
-        items.Sort((a, b) => order[Data.ITEMS[a.id].type].CompareTo(order[Data.ITEMS[b.id].type]));
-        if (items.Count == 0) Label(list, "Hiçbir şeyin yok.", 18, DIM);
-        foreach (var e in items)
-        {
-            var it = Data.ITEMS[e.id];
-            bool eq = Game.eqWeapon == e.id || Game.eqArmor == e.id;
-            string info = it.type switch { "weapon" => $"hasar {(int)it.dmg}", "armor" => $"zırh {(int)it.armor}", "potion" => "kullan", "note" => "oku", _ => "" };
-            string id = e.id;
-            var b = Btn(list, $"{(eq ? "◆ " : "")}{it.name}{(e.n > 1 ? " x" + e.n : "")}   — {info}", () => { Game.UseItem(id); if (Data.ITEMS[id].type != "note") OpenTabs("inv"); }, 18, 34);
-            BtnText(b).alignment = TextAnchor.MiddleLeft;
-            if (eq) BtnText(b).color = GOLD;
-        }
-        var right = Node(body, "Right"); Anchor(right, new Vector2(0.6f, 0), Vector2.one, Vector2.zero, Vector2.zero);
-        VList(right, 6);
-        var w = Game.Weapon();
-        Label(right, Game.pname, 28, GOLD, Gfx.fontTitle);
-        Label(right, $"{Data.RACES[Game.race].name} {Data.CLASSES[Game.cls].name} · {Game.level}. seviye", 18, DIM);
-        Label(right, $"Silah: {w.name} (hasar {(w.kind == "bow" ? (int)Game.BowDamage(1) : (int)Game.MeleeDamage(false))})", 18);
-        Label(right, $"Zırh: {(Game.eqArmor != "" ? Data.ITEMS[Game.eqArmor].name : "Yok")} ({(int)Game.ArmorValue()})", 18);
-        Label(right, $"Ok: {Game.arrows}", 18);
-        Label(right, $"Altın: {Game.gold}", 18, GOLD);
-        Label(right, $"Yük: {Game.CarryWeight():F1} / {Game.CarryMax():F0}", 18, Game.CarryWeight() > Game.CarryMax() ? new Color(1, 0.5f, 0.4f) : INK);
-        Label(right, "Tıkla: kuşan / çıkar / kullan / oku", 15, DIM);
-    }
-
-    void TabChar(RectTransform body)
-    {
-        var a = Node(body, "A"); Anchor(a, Vector2.zero, new Vector2(0.45f, 1), Vector2.zero, Vector2.zero); VList(a, 4);
-        Label(a, Game.pname, 30, GOLD, Gfx.fontTitle);
-        Label(a, $"{Data.RACES[Game.race].name} {Data.CLASSES[Game.cls].name}", 18, DIM);
-        Label(a, $"Seviye {Game.level}   (sonraki: {Game.levelProgress}/6 ana beceri artışı)", 18);
-        if (Game.pendingLevels > 0) Btn(a, "Seviye Atla!", OpenLevelUp);
-        Label(a, $"Can {(int)Game.hp}/{(int)Game.hpMax}   Mana {(int)Game.mp}/{(int)Game.mpMax}   Dayanıklılık {(int)Game.sp}/{(int)Game.spMax}", 17);
-        Label(a, "ÖZELLİKLER", 18, GOLD, Gfx.fontSC);
-        foreach (var at in Data.ATTRS) Label(a, $"{Data.ATTR_NAMES[at]}   {Game.attrs[at]}     <size=14><color=#9e9484>{Data.ATTR_DESC[at]}</color></size>", 18);
-        Label(a, $"Öldürülen: {Game.kills}", 16, DIM);
-        var b = Node(body, "B"); Anchor(b, new Vector2(0.5f, 0), Vector2.one, Vector2.zero, Vector2.zero); VList(b, 4);
-        Label(b, "BECERİLER  (kullandıkça gelişir)", 18, GOLD, Gfx.fontSC);
-        foreach (var s in Data.SKILLS)
-        {
-            bool maj = Game.majors.Contains(s);
-            float frac = Game.skills[s] - Mathf.Floor(Game.skills[s]);
-            int bars = Mathf.RoundToInt(frac * 20);
-            Label(b, $"{(maj ? "★ " : "   ")}{Data.SKILL_NAMES[s],-14} {Game.Skill(s),3}   <color=#6b5a3a>{new string('|', bars)}</color>", 18, maj ? GOLD : INK);
-        }
-        Label(b, "★ ana beceriler seviye atlamanı sağlar.", 15, DIM);
-    }
-
-    void TabJournal(RectTransform body)
-    {
-        var list = Scroll(body, out _); Fill((RectTransform)list.parent);
-        if (Game.quests.Count == 0) Label(list, "Günlüğün boş.", 18, DIM);
-        var ids = new List<string>(Game.quests.Keys);
-        ids.Sort((a, b) => Game.quests[a].done.CompareTo(Game.quests[b].done));
-        foreach (var id in ids)
-        {
-            var q = Game.quests[id];
-            Label(list, (q.done ? "✓ " : "◆ ") + q.title, 24, q.done ? DIM : GOLD, Gfx.fontSC);
-            for (int i = q.log.Count - 1; i >= Mathf.Max(0, q.log.Count - 5); i--)
-                Label(list, (i == q.log.Count - 1 ? "• " : "   ") + q.log[i], i == q.log.Count - 1 ? 17 : 15, i == q.log.Count - 1 ? INK : DIM);
-        }
-        var notes = Game.inv.FindAll(e => Data.ITEMS[e.id].type == "note");
-        if (notes.Count > 0)
-        {
-            Label(list, "NOTLAR", 20, GOLD, Gfx.fontSC);
-            foreach (var n in notes) { var nid = n.id; Btn(list, Data.ITEMS[nid].name, () => ShowNote(nid)); }
-        }
-    }
-
-    Texture2D mapTex;
-    void TabMap(RectTransform body)
-    {
-        var w = Main.I.world;
-        var mapR = Node(body, "Map"); Anchor(mapR, Vector2.zero, new Vector2(0.64f, 1), Vector2.zero, Vector2.zero);
-        var raw = mapR.gameObject.AddComponent<RawImage>();
-        var right = Node(body, "Right"); Anchor(right, new Vector2(0.66f, 0), Vector2.one, Vector2.zero, Vector2.zero); VList(right, 5);
-        Label(right, "BİLİNEN YERLER", 20, GOLD, Gfx.fontSC);
-        if (w == null || Main.I.levelName != "world") { raw.color = new Color(0.78f, 0.7f, 0.52f); Label(right, "Uçurumun içinde harita işe yaramaz.", 16, DIM); return; }
-        // harita dokusu (bir kez)
-        Vector2 center = new(150, -50); float size = 2000;
-        if (mapTex == null)
-        {
-            int N = 200;
-            mapTex = new Texture2D(N, N, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
-                {
-                    float wx = center.x + (x / (float)N - 0.5f) * size, wz = center.y + (y / (float)N - 0.5f) * size;
-                    float h = w.RawHeight(wx, wz);
-                    Color c = new(0.78f, 0.7f, 0.52f);
-                    if (h < World.WATER_Y) c = new Color(0.45f, 0.55f, 0.6f);
-                    else if (h > 30) c = Color.Lerp(c, new Color(0.5f, 0.45f, 0.38f), Mathf.Clamp01((h - 30) / 40));
-                    mapTex.SetPixel(x, y, c);
-                }
-            foreach (var road in w.roads)
-                for (int i = 0; i < road.Count - 1; i++)
-                    for (float t = 0; t <= 1; t += 0.05f)
-                    {
-                        var pnt = Vector2.Lerp(road[i], road[i + 1], t);
-                        int px = (int)((pnt.x - center.x) / size * N + N / 2), py = (int)((pnt.y - center.y) / size * N + N / 2);
-                        if (px >= 0 && py >= 0 && px < N && py < N) mapTex.SetPixel(px, py, new Color(0.45f, 0.3f, 0.15f));
-                    }
-            mapTex.Apply();
-        }
-        raw.texture = mapTex;
-        Vector2 ToUi(Vector3 p) => new((p.x - center.x) / size, (p.z - center.y) / size);
-        void Marker(Vector3 p, Color c, float s, string label = null, float rot = 0)
-        {
-            var m = Img(mapR, c, "M"); var uv = ToUi(p);
-            m.rectTransform.anchorMin = m.rectTransform.anchorMax = new Vector2(0.5f + uv.x, 0.5f + uv.y);
-            m.rectTransform.sizeDelta = new Vector2(s, s); m.rectTransform.localRotation = Quaternion.Euler(0, 0, rot);
-            if (label != null)
-            {
-                var t = Txt(m.transform, label, 14, new Color(0.2f, 0.12f, 0.05f), Gfx.fontSC);
-                t.GetComponent<Shadow>().enabled = false;
-                Place(t.rectTransform, new Vector2(1, 0.5f), new Vector2(6, 0), new Vector2(240, 20), new Vector2(0, 0.5f));
-            }
-        }
-        foreach (var po in w.pois.Values)
-        {
-            bool known = Game.flags.ContainsKey("disc_" + po.id) || (po.id == "varnhold" && Game.quests.ContainsKey("main")) || (po.id == "tower" && Game.Flag("greta_tower"));
-            if (known) Marker(po.pos, po.id == "abyss" ? new Color(0.5f, 0.15f, 0.6f) : new Color(0.25f, 0.15f, 0.08f), 9, po.name);
-        }
-        var tg = Game.QuestTarget();
-        if (tg.HasValue) Marker(tg.Value, new Color(0.8f, 0.55f, 0.1f), 12, null, 45);
-        var pl = PlayerController.I;
-        if (pl) Marker(pl.transform.position, new Color(0.8f, 0.1f, 0.1f), 12, null, -pl.yaw + 45);
-        Label(right, Main.I.story.stage == "free" ? "Hızlı yolculuk için tıkla." : "Şimdilik hızlı yolculuk yapamazsın.", 15, DIM);
-        foreach (var po in w.pois.Values)
-        {
-            if (!Game.flags.ContainsKey("disc_" + po.id)) continue;
-            var p = po;
-            var b = Btn(right, po.name, () => Main.I.FastTravel(p.pos, p.name), 17, 32);
-            b.interactable = Main.I.story.stage == "free" && po.id != "abyss" && !(po.id == "dunmere" && Game.Flag("dunmere_hostile"));
-        }
-    }
-
-    // ================================================================= ganimet
-    public void OpenLoot(ILootable target)
-    {
-        Open("loot");
-        var v = CenterPanel(new Vector2(540, 460));
-        Label(v, target.LootName, 26, GOLD, Gfx.fontSC);
-        var listHolder = Node(v, "ListHolder"); listHolder.gameObject.AddComponent<LayoutElement>().minHeight = 290;
-        var list = Scroll(listHolder, out _); Fill((RectTransform)list.parent);
-        if (target.LootGold > 0) Btn(list, $"Altın x{target.LootGold}", () => { Game.gold += target.LootGold; Game.Msg($"+{target.LootGold} altın"); target.LootGold = 0; Sfx.Play("coins"); AfterLoot(target); });
-        foreach (var e in new List<InvEntry>(target.Loot))
-        {
-            var it = Data.ITEMS[e.id];
-            var en = e;
-            Btn(list, $"{it.name}{(e.n > 1 ? " x" + e.n : "")}", () => { Game.AddItem(en.id, en.n); target.Loot.Remove(en); Sfx.Play("pickup"); AfterLoot(target); });
-        }
-        if (target.Loot.Count == 0 && target.LootGold == 0) Label(list, "Boş.", 18, DIM);
-        var hb = Row(v, 38);
-        Btn(hb, "Hepsini Al", () =>
-        {
-            if (target.LootGold > 0) { Game.gold += target.LootGold; Game.Msg($"+{target.LootGold} altın"); Sfx.Play("coins"); }
-            target.LootGold = 0;
-            foreach (var e2 in target.Loot) Game.AddItem(e2.id, e2.n);
-            target.Loot.Clear();
-            Sfx.Play("pickup");
-            AfterLoot(target);
-            CloseMenu();
-        }).gameObject.AddComponent<LayoutElement>().preferredWidth = 180;
-        Btn(hb, "Kapat", CloseMenu).gameObject.AddComponent<LayoutElement>().preferredWidth = 140;
-        Label(v, $"Altın: {Game.gold}", 16, DIM);
-    }
-
-    void AfterLoot(ILootable t)
-    {
-        if (t.IsGear && t.Loot.Count == 0) Main.I.story.OnGearTaken();
-        if (curMenu == "loot") OpenLoot(t);
-    }
-
-    // ================================================================= ticaret
-    static readonly string[] STOCK = { "potion_heal", "potion_mana", "potion_stam", "arrows", "sword_steel", "dagger_glass", "axe_war", "bow_long", "armor_chain", "bread" };
-
-    static int Price(string id, bool buy)
-    {
-        float v = Data.ITEMS[id].value;
-        float k = 1f - (Game.Skill("speech") + Game.attrs["CHA"] * 0.2f) / 400f;
-        return buy ? Mathf.Max(1, Mathf.RoundToInt(v * (1.2f * k + 0.3f))) : Mathf.Max(0, Mathf.RoundToInt(v * (0.45f / k)));
-    }
-
-    public void OpenTrade(Npc n)
-    {
-        Open("trade");
-        var v = CenterPanel(new Vector2(940, 560));
-        Label(v, $"{n.npcName}     —     Altının: {Game.gold}", 24, GOLD, Gfx.fontSC);
-        var hb = Node(v, "Cols"); hb.gameObject.AddComponent<LayoutElement>().minHeight = 400;
-        var a = Node(hb, "Buy"); Anchor(a, Vector2.zero, new Vector2(0.49f, 1), Vector2.zero, Vector2.zero);
-        var b = Node(hb, "Sell"); Anchor(b, new Vector2(0.51f, 0), Vector2.one, Vector2.zero, Vector2.zero);
-        var la = Scroll(a, out _); Fill((RectTransform)la.parent);
-        var lb = Scroll(b, out _); Fill((RectTransform)lb.parent);
-        Label(la, "SATIN AL", 18, GOLD, Gfx.fontSC);
-        Label(lb, "SAT", 18, GOLD, Gfx.fontSC);
-        foreach (var id in STOCK)
-        {
-            int pr = Price(id, true); string iid = id;
-            var bt = Btn(la, $"{Data.ITEMS[id].name}  —  {pr} altın", () => { if (Game.gold < pr) { Game.Msg("Yeterli altının yok."); return; } Game.gold -= pr; Game.AddItem(iid); Game.UseSkill("speech", 0.6f); Sfx.Play("coins"); OpenTrade(n); });
-            bt.interactable = Game.gold >= pr; BtnText(bt).alignment = TextAnchor.MiddleLeft;
-        }
-        foreach (var e in new List<InvEntry>(Game.inv))
-        {
-            var it = Data.ITEMS[e.id];
-            if (it.type == "note" || it.value <= 0) continue;
-            if ((Game.eqWeapon == e.id || Game.eqArmor == e.id) && e.n <= 1) continue;
-            int pr = Price(e.id, false); string iid = e.id;
-            var bt = Btn(lb, $"{it.name}{(e.n > 1 ? " x" + e.n : "")}  —  {pr} altın", () => { Game.RemoveItem(iid); Game.gold += pr; Game.UseSkill("speech", 0.6f); Sfx.Play("coins"); OpenTrade(n); });
-            BtnText(bt).alignment = TextAnchor.MiddleLeft;
-        }
-        Btn(v, "Kapat", CloseMenu);
     }
 
     // ================================================================= not
@@ -965,43 +537,9 @@ public class UI : MonoBehaviour
         var v = Node(p.transform, "Inner"); Anchor(v, Vector2.zero, Vector2.one, new Vector2(30, 24), new Vector2(-30, -24)); VList(v, 10);
         var t = Label(v, Data.ITEMS[id].name, 26, new Color(0.3f, 0.15f, 0.05f), Gfx.fontSC); t.GetComponent<Shadow>().enabled = false;
         Data.NOTES.TryGetValue(id, out var body);
-        var bt = Label(v, body ?? "...", 19, new Color(0.18f, 0.1f, 0.04f)); bt.GetComponent<Shadow>().enabled = false;
+        var bt = Label(v, body ?? "...", 20, new Color(0.18f, 0.1f, 0.04f), Gfx.fontBody); bt.GetComponent<Shadow>().enabled = false;
         bt.GetComponent<LayoutElement>().flexibleHeight = 1;
         Btn(v, "Kapat", () => { CloseMenu(); Main.I.story.OnNoteRead(id); });
-    }
-
-    // ================================================================= seviye atlama
-    public void OpenLevelUp()
-    {
-        Open("level");
-        levelChoice = new[] { "", "" };
-        var v = CenterPanel(new Vector2(580, 500));
-        Label(v, $"SEVİYE {Game.level + 1}", 32, GOLD, Gfx.fontTitle);
-        Label(v, "Uçurumun karanlığı içinde bir şey daha güçlendi. Birincil özelliğini (+5) ve ikincil özelliğini (+3) seç.", 16, DIM);
-        var info = Label(v, "", 18, GOLD);
-        var btns = new Dictionary<string, Text>();
-        foreach (var a in Data.ATTRS)
-        {
-            var row = Row(v, 34);
-            Txt(row, $"{Data.ATTR_NAMES[a]} ({Game.attrs[a]})", 18, INK, null, TextAnchor.MiddleLeft).gameObject.AddComponent<LayoutElement>().preferredWidth = 260;
-            for (int k = 0; k < 2; k++)
-            {
-                int kk = k; string aa = a;
-                var b = Btn(row, k == 0 ? "+5" : "+3", () =>
-                {
-                    levelChoice[kk] = aa;
-                    foreach (var a2 in Data.ATTRS) btns[a2 + kk].color = a2 == aa ? GOLD : INK;
-                    info.text = $"Birincil: {(levelChoice[0] != "" ? Data.ATTR_NAMES[levelChoice[0]] : "—")}   ·   İkincil: {(levelChoice[1] != "" ? Data.ATTR_NAMES[levelChoice[1]] : "—")}";
-                }, 18, 32);
-                b.gameObject.AddComponent<LayoutElement>().preferredWidth = 90;
-                btns[a + k] = BtnText(b);
-            }
-        }
-        Btn(v, "Onayla", () =>
-        {
-            if (levelChoice[0] == "" || levelChoice[1] == "" || levelChoice[0] == levelChoice[1]) { info.text = "İki farklı özellik seçmelisin."; return; }
-            Game.DoLevelUp(levelChoice[0], levelChoice[1]); Sfx.Play("level"); CloseMenu();
-        });
     }
 
     // ================================================================= ölüm / demo sonu
@@ -1018,14 +556,28 @@ public class UI : MonoBehaviour
         if (Save.Latest() != null) Btn(col, "Kayıt Yükle", () => OpenSaves(false), 20, 44);
     }
 
+    // bölüm sonu: göz açılır, bölüm adı belirir, seçimlerin sonucu ve düğme ardından gelir
     public void DemoEnd()
     {
-        Open("demo");
-        var v = CenterPanel(new Vector2(700, 420));
-        Label(v, "DEMO SONU", 40, GOLD, Gfx.fontTitle).alignment = TextAnchor.MiddleCenter;
-        Label(v, "Münzevinin günlüğü seni Kral Aldren'in mührüne ve Taçsız Şehir'e yönlendiriyor. Uçurumun kapısını kapatma yolculuğu tam oyunda devam edecek.\n\nMystic Abyss III demosunu oynadığın için teşekkürler! Açık dünyada dolaşmaya, harabeleri ve haydut kampını keşfetmeye devam edebilirsin.", 19);
-        Label(v, $"Seviye {Game.level} · {Game.kills} düşman · {Game.ClockText()}", 16, DIM);
-        Btn(v, "Keşfetmeye Devam Et", CloseMenu, 22, 44);
+        Open("demo", false); FullBg(new Color(0.01f, 0.003f, 0.02f, 0.72f)); Sfx.Play("bell", 0.8f, 0.8f); var seq = new List<CanvasGroup>();
+        RectTransform Part(float y, float h, float w = 1100) { var r = Node(menuLayer, "Part"); Place(r, new Vector2(0.5f, 0.5f), new Vector2(0, y), new Vector2(w, h)); var g = r.gameObject.AddComponent<CanvasGroup>(); g.alpha = 0; seq.Add(g); return r; }
+        void T(RectTransform p, string s, int size, Color c, Font f) { var t = Txt(p, s, size, c, f, TextAnchor.MiddleCenter); Fill(t.rectTransform); }
+        var gl = Part(190, 300); var hi = Img(gl, new Color(0.45f, 0.2f, 0.8f, 0.4f)); hi.sprite = HaloSprite(); hi.raycastTarget = false; Fill(hi.rectTransform); endEye = Sprt(gl, Cap(), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(170, 96)).rectTransform; endEye.GetComponent<Image>().color = ABYSS;
+        T(Part(112, 30), "B Ö L Ü M   I", 21, EMBER, Gfx.fontTitle); T(Part(52, 96), "YABANCI", 78, WHITE, Gfx.fontTitle);
+        var ln = Part(-8, 20, 620); HLine(ln, 0, 0, 0.46f, 0.6f, 0.5f); HLine(ln, 0, 0.54f, 1, 0.6f, 0.5f); Sprt(ln, SmallCap(), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30, 20)).color = EMBER;
+        T(Part(-44, 34), "Kalp sustu. Çan hâlâ dokuz kez çalıyor.", 23, new Color(0.84f, 0.82f, 0.87f), null);
+        string hand = Game.Flag("c1_hami_maren") ? "Maren'in eli" : Game.Flag("c1_hami_kul") ? "Külün eli" : "Hiç kimse";
+        var row = Part(-118, 64, 760); int i = 0; foreach (var (k, v) in new[] { ("İLK GEDİK", Game.Flag("c1_sealed") ? "Kapandı" : "Açık kaldı"), ("SEÇTİĞİN EL", hand), ("SEVİYE", Game.level.ToString()) }) { var c = Node(row, "C"); Anchor(c, new Vector2(i / 3f, 0), new Vector2((i + 1) / 3f, 1), Vector2.zero, Vector2.zero); var a = Txt(c, k, 16, GREY, null, TextAnchor.UpperCenter); Fill(a.rectTransform); var b = Txt(c, v, 24, WHITE, Gfx.fontTitle, TextAnchor.LowerCenter); Fill(b.rectTransform); i++; }
+        var bt = Part(-212, 50, 420); var btn = Btn(bt, "Dünyaya dön", CloseMenu, 25, 46); Fill((RectTransform)btn.transform); T(Part(-264, 26), "Bölüm II yolda", 17, GREY, null); StartCoroutine(EndCo(seq));
+    }
+    RectTransform endEye;
+    IEnumerator EndCo(List<CanvasGroup> seq)
+    {
+        for (float t = 0; t < 5.5f; t += Time.unscaledDeltaTime)
+        {
+            if (curMenu != "demo" || !endEye) yield break; endEye.localScale = new Vector3(1, Mathf.SmoothStep(0.03f, 1, (t - 0.3f) / 1.1f), 1);
+            for (int i = 0; i < seq.Count; i++) if (seq[i]) seq[i].alpha = Mathf.SmoothStep(0, 1, (t - (i == 0 ? 0 : 0.7f + i * 0.42f)) / 0.9f); yield return null;
+        }
     }
 }
 

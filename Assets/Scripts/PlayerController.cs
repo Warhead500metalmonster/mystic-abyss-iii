@@ -25,6 +25,7 @@ public class PlayerController : MonoBehaviour
     Vector3 vel;
     public IInteractable interactTarget;
     public Vector3? cineLook;
+    bool runOn; Vector2 mouseV;
     public System.Action OnDied;
     public System.Action<float> OnHurt;
     float tpDist;
@@ -52,7 +53,7 @@ public class PlayerController : MonoBehaviour
         cg.tag = "MainCamera";
         cg.transform.SetParent(head, false);
         cam = cg.AddComponent<Camera>();
-        cam.nearClipPlane = 0.03f; cam.farClipPlane = 1200; cam.fieldOfView = 70;
+        cam.nearClipPlane = 0.03f; cam.farClipPlane = 1200; cam.fieldOfView = Cfg.fov;
         cg.AddComponent<AudioListener>();
         vm = new GameObject("Viewmodel").transform;
         vm.SetParent(cam.transform, false);
@@ -87,7 +88,7 @@ public class PlayerController : MonoBehaviour
             rr.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
     }
 
-    public bool HasShield() => (vmKind == "sword" || vmKind == "mace" || vmKind == "axe" || vmKind == "dagger") && (Game.cls == "warrior" || Game.cls == "priest");
+    public bool HasShield() => Game.LeftSpell == "" && (vmKind == "sword" || vmKind == "mace" || vmKind == "axe" || vmKind == "dagger") && (Game.cls == "warrior" || Game.cls == "priest");
 
     // zırha göre kol: deri eldiven, zincir kol, cüppe yeni
     static Gfx.Look ArmLook()
@@ -132,7 +133,7 @@ public class PlayerController : MonoBehaviour
         {
             string path = vmKind switch { "staff" => "mini/weapon-spear", "mace" => "survival/tool-hammer", "axe" => "survival/tool-axe", "dagger" => "mini/weapon-dagger", _ => w.glow ? "mini/weapon-sword-glow" : "mini/weapon-sword" };
             var wm = Gfx.ModelPivoted(path, vmWeapon, vmKind == "dagger" ? 0.4f : vmKind == "staff" ? 1.3f : 0.85f, new Vector3(0.5f, 0.08f, 0.5f));
-            wm.localRotation = Quaternion.Euler(vmKind == "dagger" ? 35 : 13, 0, vmKind == "staff" ? 4 : 7); // uç yukarı
+            wm.localRotation = Quaternion.Euler(vmKind == "dagger" ? 35 : 13, 0, vmKind == "staff" ? 4 : 7) * Quaternion.Euler(0, vmKind is "sword" or "dagger" ? 102 : 0, 0); // uç yukarı, keskin ağız ileri
             Gfx.NoShadows(wm.gameObject);
         }
         else vmLeft.gameObject.SetActive(true);
@@ -164,24 +165,26 @@ public class PlayerController : MonoBehaviour
         if (Cursor.lockState == CursorLockMode.Locked)
         {
             Vector2 d = ms.delta.ReadValue();
+            if (Cfg.smooth) d = mouseV = Vector2.Lerp(mouseV, d, Mathf.Min(1, Time.unscaledDeltaTime * 22));
             yaw += d.x * sens;
-            pitch = Mathf.Clamp(pitch - d.y * sens, -85, 85);
+            pitch = Mathf.Clamp(pitch - d.y * sens * (Cfg.invertY ? -1 : 1), -85, 85);
         }
-        if (kb.vKey.wasPressedThisFrame) SetTp(!tp);
-        if (kb.leftCtrlKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame) crouch = !crouch;
-        if (kb.spaceKey.wasPressedThisFrame && cc.isGrounded && Game.sp > 8)
+        if (Cfg.Down("view")) SetTp(!tp);
+        if (Cfg.holdCrouch) crouch = Cfg.Held("crouch"); else if (Cfg.Down("crouch")) crouch = !crouch;
+        if (Cfg.toggleRun && Cfg.Down("run")) runOn = !runOn;
+        if (Cfg.Down("jump") && cc.isGrounded && Game.sp > 8)
         {
             vel.y = 7f; Game.sp -= 8; Game.UseSkill("athletics", 0.3f);
         }
-        if (kb.rKey.wasPressedThisFrame) TryCast();
-        if (kb.tKey.wasPressedThisFrame && Game.spells.Count > 0)
+        if (Cfg.Down("cast")) TryCast();
+        if (Cfg.Down("spell") && Game.spells.Count > 0)
         {
             Game.curSpell = (Game.curSpell + 1) % Game.spells.Count;
             Game.Msg("Hazır büyü: " + Data.SPELLS[Game.spells[Game.curSpell]].name);
             Game.Changed_();
         }
-        if (kb.eKey.wasPressedThisFrame && held) { Release(0); return; }
-        if (kb.eKey.wasPressedThisFrame && interactTarget != null && !(interactTarget is Object o && o == null))
+        if (Cfg.Down("use") && held) { Release(0); return; }
+        if (Cfg.Down("use") && interactTarget != null && !(interactTarget is Object o && o == null))
             interactTarget.Interact(this);
     }
 
@@ -211,11 +214,11 @@ public class PlayerController : MonoBehaviour
         var kb = Keyboard.current;
         if (!frozen && kb != null)
         {
-            if (kb.wKey.isPressed) inp.y += 1; if (kb.sKey.isPressed) inp.y -= 1;
-            if (kb.dKey.isPressed) inp.x += 1; if (kb.aKey.isPressed) inp.x -= 1;
+            if (Cfg.Held("fwd")) inp.y += 1; if (Cfg.Held("back")) inp.y -= 1;
+            if (Cfg.Held("right")) inp.x += 1; if (Cfg.Held("left")) inp.x -= 1;
             inp = Vector2.ClampMagnitude(inp, 1);
         }
-        running = !frozen && kb != null && kb.leftShiftKey.isPressed && inp.magnitude > 0.1f && Game.sp > 1 && !crouch;
+        running = !frozen && kb != null && (Cfg.toggleRun ? runOn : Cfg.Held("run")) && inp.magnitude > 0.1f && Game.sp > 1 && !crouch;
         float spd = 4.2f;
         if (running) spd = 7.6f;
         if (crouch) spd = 2.3f;
@@ -245,7 +248,7 @@ public class PlayerController : MonoBehaviour
                 Sfx.Play(Main.I.levelName == "dungeon" ? "step_stone" : "step", Random.Range(0.85f, 1.15f), crouch ? 0.25f : 0.6f);
         }
         float bh = Data.RACES[Game.race].h * 1.62f;
-        float ht = bh * (crouch ? 0.62f : 1f) + (!tp ? Mathf.Sin(phase * 2) * 0.045f * Mathf.Min(1, hv / 4) : 0);
+        float ht = bh * (crouch ? 0.62f : 1f) + (!tp ? Mathf.Sin(phase * 2) * 0.045f * Cfg.bob * Mathf.Min(1, hv / 4) : 0);
         head.localPosition = new Vector3(0, Mathf.Lerp(head.localPosition.y, ht, Mathf.Min(1, dt * 12)), 0);
         // kamera (3. şahıs: geri çekil, duvara çarpınca yaklaş)
         float wantDist = tp ? 2.8f : 0f;
@@ -258,21 +261,24 @@ public class PlayerController : MonoBehaviour
         }
         tpDist = Mathf.Lerp(tpDist, wantDist, dt * 10);
         Vector3 camLocal = tp ? new Vector3(0.45f, 0.15f, -tpDist) : Vector3.zero;
-        if (shake > 0) { shake = Mathf.Max(0, shake - dt * 3); camLocal += Random.insideUnitSphere * shake * 0.08f; }
+        if (shake > 0) { shake = Mathf.Max(0, shake - dt * 3); camLocal += Random.insideUnitSphere * shake * 0.08f * Cfg.shake; }
         cam.transform.localPosition = camLocal;
+        for (float left = Mathf.Min(dt, 0.1f); left > 0; left -= 0.01f) { float h = Mathf.Min(left, 0.01f); punchV += (-punch * 260 - punchV * 19) * h; punch += punchV * h; }
+        cam.transform.localRotation = Quaternion.Euler(punch * Cfg.shake);
 
         // kaynaklar
-        if (running && hv > 1) { Game.sp = Mathf.Max(0, Game.sp - 11 * dt); regenPause = 0.6f; if (Random.value < dt * 2) Game.UseSkill("athletics", 0.25f); }
+        if (running && hv > 1) { Game.sp = Mathf.Max(0, Game.sp - (Perks.Has("athletics2") ? 7.2f : 11) * dt); regenPause = 0.6f; if (Random.value < dt * 2) Game.UseSkill("athletics", 0.25f); }
         if (crouch && hv > 0.5f && Random.value < dt * 0.6f) Game.UseSkill("sneak", 0.15f);
         regenPause = Mathf.Max(0, regenPause - dt);
         if (regenPause <= 0) Game.sp = Mathf.Min(Game.spMax, Game.sp + (14 + Game.attrs["CON"] * 0.1f) * dt);
-        Game.mp = Mathf.Min(Game.mpMax, Game.mp + (0.8f + Game.attrs["WIS"] * 0.03f) * dt);
+        Game.mp = Mathf.Min(Game.mpMax, Game.mp + (0.8f + Game.attrs["WIS"] * 0.03f) * (Perks.Has("restoration2") ? 1.4f : 1) * dt);
         Game.hp = Mathf.Min(Game.hpMax, Game.hp + 0.12f * dt);
         spellCd = Mathf.Max(0, spellCd - dt);
         Combat(dt);
-        AnimateVm(dt, hv);
+        { AnimateVm(dt, hv); AimSleeve(); }
         if (model)
         {
+            model.crouch = crouch; model.block = blocking;
             if (swingT < 0)
             {
                 if (hv > 5) model.Play("sprint"); else if (hv > 0.5f) model.Play("walk");
@@ -299,24 +305,31 @@ public class PlayerController : MonoBehaviour
             if (lmb && Game.arrows > 0)
             {
                 if (holdT < 0) { holdT = 0; Sfx.Play("bowdraw", 1f, 0.7f); }
-                holdT += dt * w.speed * (0.8f + Game.attrs["DEX"] / 300f);
-                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, rmb ? 55 : 64, dt * 6);
+                holdT += dt * w.speed * (0.8f + Game.attrs["DEX"] / 300f) * (Perks.Has("archery4") ? 1.3f : 1);
+                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, rmb ? Cfg.fov - (Perks.Has("archery2") ? 30 : 15) : Cfg.fov - 6, dt * 6);
             }
             else if (lmb && Game.arrows <= 0 && ms.leftButton.wasPressedThisFrame) Game.Msg("Okun kalmadı.");
             else if (holdT >= 0) { ShootArrow(Mathf.Clamp01(holdT)); holdT = -1; }
-            else cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 70, dt * 6);
+            else cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Cfg.fov, dt * 6);
             return;
         }
-        cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 70, dt * 6);
-        blocking = rmb && swingT < 0 && Game.sp > 0.5f;
+        cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Cfg.fov, dt * 6);
+        bashT -= dt; bool leftMagic = Game.LeftSpell != ""; if (leftMagic && rmb && ms.rightButton.wasPressedThisFrame) Cast(Game.LeftSpell);
+        blocking = rmb && !leftMagic && swingT < 0 && Game.sp > 0.5f;
         if (swingT >= 0)
         {
+            if (hitStop > 0) { hitStop -= dt; return; }
             swingT += dt / swingDur;
             if (swingT >= 0.5f && !swingHitDone) { swingHitDone = true; MeleeHit(); }
             if (swingT >= 1) swingT = -1;
             return;
         }
-        if (blocking) return;
+        if (blocking)
+        {
+            // savunurken vuruş: kalkan / kabza darbesi
+            if (ms.leftButton.wasPressedThisFrame && Game.sp > 8 && bashT <= 0) Bash();
+            return;
+        }
         if (lmb)
         {
             if (holdT < 0) holdT = 0;
@@ -326,13 +339,19 @@ public class PlayerController : MonoBehaviour
         else if (holdT >= 0) { StartSwing(false); holdT = -1; }
     }
 
+    float bashT;
+    void Bash()
+    {
+        bashT = 0.9f; Game.sp -= 8; regenPause = 0.8f; Sfx.Play("block", 0.8f); Shake(0.3f); Game.UseSkill("block", 0.6f); bool strong = Perks.Has("block3");
+        foreach (var e in Enemy.All.ToArray()) { if (e.Dead) continue; var to = e.transform.position - transform.position; if (to.magnitude < 2.6f && Vector3.Angle(transform.forward, to) < 60) { e.Hurt(strong ? 8 : 3, transform.position, true); e.Stagger(strong ? 1.6f : 0.9f); UI.I.HitFoe(e); } }
+    }
+
     public void StartSwing(bool power)
     {
         var w = Game.Weapon();
-        float cost = power ? 18 : 6;
-        if (Game.sp < cost * 0.5f) { power = false; cost = 4; }
-        Game.sp = Mathf.Max(0, Game.sp - cost);
-        regenPause = 0.8f;
+        float cost = power ? (Perks.Has("melee3") ? 12.5f : 18) : 0;   // hafif vuruş dayanıklılık harcamaz
+        if (Game.sp < cost * 0.5f) { power = false; cost = 0; }
+        if (cost > 0) { Game.sp = Mathf.Max(0, Game.sp - cost); regenPause = 0.8f; }
         swingPower = power; swingHitDone = false; swingT = 0;
         swingDur = (power ? 0.62f : 0.44f) / (w.speed * (0.85f + Game.attrs["DEX"] / 400f));
         Sfx.Play("swing", power ? 0.9f : 1.1f);
@@ -379,15 +398,19 @@ public class PlayerController : MonoBehaviour
             bool sneak = best.IsUnaware() && crouch;
             if (sneak)
             {
-                dmg *= vmKind == "dagger" ? 3 : 2;
-                Game.Msg($"Gizli saldırı! x{(vmKind == "dagger" ? 3 : 2)}");
+                float mul = (vmKind == "dagger" ? 3 : 2) * (Perks.Has("sneak2") ? 2 : 1); dmg *= mul;
+                Game.Msg($"{mul:0} kat hasarlı gizli saldırı!");
                 Game.UseSkill("sneak", 2);
             }
-            best.Hurt(dmg, transform.position, swingPower);
+            if (Perks.Has("melee4") && Random.value < 0.15f) { dmg *= 1.5f; Sfx.Play("slice", 0.7f); Shake(0.4f); }
+            best.Hurt(dmg, transform.position, swingPower); if (best is Enemy be) { UI.I.HitFoe(be); if (swingPower && Perks.Has("melee5")) be.Stagger(1.3f); }
             Game.UseSkill("melee", swingPower ? 1.5f : 1f);
-            shake = Mathf.Max(shake, swingPower ? 0.25f : 0.12f);
-            Sfx.Play(vmKind == "fist" ? "hit" : "slice", Random.Range(0.85f, 1.1f));
-            Sfx.Play("hit", Random.Range(0.85f, 1.1f), 0.6f);
+            Impact(best as Enemy, best.Dead);
+        }
+        // duvara ya da taşa çarpan silah geri teper, kıvılcım çıkarır
+        else if (vmKind != "fist" && Physics.Raycast(origin, fwd, out var wall, reach * 0.8f, ~0, QueryTriggerInteraction.Ignore) && !wall.rigidbody && wall.collider is not TerrainCollider && wall.normal.y < 0.6f && !wall.collider.transform.IsChildOf(transform))
+        {
+            HitFx.Spawn(wall.point + wall.normal * 0.05f, new Color(1, 0.75f, 0.35f), wall.normal, 9, true); Sfx.Play("block", Random.Range(1.15f, 1.35f), 0.45f); hitStop = 0.05f; Punch(-1.2f, 1.5f, -1.5f); shake = Mathf.Max(shake, 0.15f);
         }
     }
 
@@ -397,7 +420,7 @@ public class PlayerController : MonoBehaviour
         Game.arrows--;
         var p = Projectile.Spawn("arrow", cam.transform.position + cam.transform.forward * 0.6f - cam.transform.up * 0.05f,
             cam.transform.forward * Mathf.Lerp(18, 55, draw), Game.BowDamage(draw), true, Color.white, 9f);
-        if (crouch) p.sneakMult = 2;
+        if (crouch) p.sneakMult = Perks.Has("sneak3") ? 3 : 2; if (Perks.Has("archery3") && Random.value < 0.5f) Game.arrows++;
         Game.UseSkill("archery", 0.5f + draw * 0.7f);
         Sfx.Play("bow");
         if (model) model.PlayOnce(model.Has("holding-both-shoot") ? "holding-both-shoot" : "attack-melee-right");
@@ -406,11 +429,16 @@ public class PlayerController : MonoBehaviour
 
     public void TryCast()
     {
-        if (Game.spells.Count == 0 || spellCd > 0 || swingT >= 0) return;
-        string sid = Game.spells[Game.curSpell];
+        if (Game.spells.Count == 0) return;
+        Cast(Game.spells[Game.curSpell]);
+    }
+
+    public void Cast(string sid)
+    {
+        if (spellCd > 0 || swingT >= 0) return; float cost = Game.SpellCost(sid);
         var s = Data.SPELLS[sid];
-        if (Game.mp < s.cost) { Game.Msg("Yeterli manan yok."); return; }
-        Game.mp -= s.cost; spellCd = s.cd; castT = 0;
+        if (Game.mp < cost) { Game.Msg("Yeterli manan yok."); return; }
+        Game.mp -= cost; spellCd = s.cd; castT = 0;
         if (s.heal > 0)
         {
             float amt = Game.SpellPower(sid);
@@ -430,31 +458,44 @@ public class PlayerController : MonoBehaviour
 
     public void RecordSpellHit() => Game.UseSkill("destruction", 1f);
 
+    float hitStop; Vector3 punch, punchV;
+    public void Punch(float pitch, float yaw, float roll) => punchV += new Vector3(pitch, yaw, roll) * 20;
+    // silahın ağırlığı: yavaş silah daha uzun donar, daha sert sarsar
+    void Impact(Enemy e, bool kill)
+    {
+        float k = (swingPower ? 1.7f : 1) / Mathf.Clamp(Game.Weapon().speed, 0.6f, 1.5f) * (vmKind is "axe" or "mace" ? 1.2f : 1); hitStop = Mathf.Clamp(0.06f * k + (kill ? 0.03f : 0), 0.045f, 0.16f); if (e && !kill) e.Freeze(hitStop);
+        Punch(1.6f * k, -1.9f * k, 2.2f * k); shake = Mathf.Max(shake, 0.22f * k); cam.fieldOfView -= 2.2f * k;
+        bool bone = e && e.kind == "skeleton"; Sfx.Play(bone ? "bones" : vmKind is "mace" or "fist" ? "hit" : "slice", Random.Range(0.82f, 0.98f)); Sfx.Play("thud", (swingPower ? 0.62f : 0.8f) * Random.Range(0.95f, 1.05f), 1); Sfx.Play("hit", (swingPower ? 0.6f : 0.75f) * Random.Range(0.95f, 1.05f), 0.8f); if (kill) Sfx.Play("thud", 0.5f, 1);
+    }
+
+    public void Shake(float k) => shake = Mathf.Max(shake, k);
+
     public void TakeDamage(float amount, Vector3? from, bool raw = false)
     {
         if (dead || invuln) return;
         float dmg = amount;
         if (!raw)
         {
-            dmg *= 100f / (100f + Game.ArmorValue() * 3f);
+            dmg *= Cfg.dmgIn * 100f / (100f + Game.ArmorValue() * 3f);
             if (blocking && from.HasValue)
             {
                 Vector3 to = from.Value - transform.position; to.y = 0;
                 if (Vector3.Angle(transform.forward, to) < 70)
                 {
-                    float red = 0.55f + Game.Skill("block") / 250f + (HasShield() ? 0.15f : 0f);
+                    float red = 0.55f + Game.Skill("block") / 250f + (HasShield() ? 0.15f : 0f) + (Perks.Has("block1") ? 0.15f : 0);
                     dmg *= 1f - Mathf.Min(0.92f, red);
-                    Game.sp = Mathf.Max(0, Game.sp - amount * 0.8f);
+                    Game.sp = Mathf.Max(0, Game.sp - amount * (Perks.Has("block2") ? 0.4f : 0.8f));
+                    if (Perks.Has("block4")) foreach (var e in Enemy.All.ToArray()) if (!e.Dead && (e.transform.position - from.Value).sqrMagnitude < 0.5f) { e.Hurt(amount * 0.25f, transform.position, false); break; }
                     regenPause = 0.8f;
                     Game.UseSkill("block", 1);
                     Sfx.Play("block");
-                    shake = 0.1f;
+                    shake = 0.3f; Punch(-2.4f, 0, Random.Range(-1.5f, 1.5f)); Sfx.Play("thud", 0.9f, 0.8f); HitFx.Spawn(head.position + transform.forward * 0.7f - Vector3.up * 0.15f, new Color(1, 0.75f, 0.35f), -transform.forward, 7, true);
                 }
             }
         }
         Game.hp -= dmg;
         shake = Mathf.Max(shake, Mathf.Clamp(dmg / 20f, 0.1f, 0.6f));
-        OnHurt?.Invoke(dmg);
+        OnHurt?.Invoke(dmg); if (dmg > 2) { float pk = Mathf.Clamp(dmg / 9f, 0.6f, 2.2f); float sd = from.HasValue ? Mathf.Sign(Vector3.Dot(transform.right, from.Value - transform.position)) : 1; Punch(-1.4f * pk, 1.2f * sd * pk, 2.6f * sd * pk); Sfx.Play("thud", 0.75f, 0.9f); }
         if (dmg > 2) Sfx.Play("hurt", Random.Range(0.9f, 1.1f));
         if (Game.hp <= 0)
         {
@@ -469,8 +510,9 @@ public class PlayerController : MonoBehaviour
     {
         float hv = new Vector2(vel.x, vel.z).magnitude;
         float n = 14;
-        if (running) n = 26;
+        if (running) n = Perks.Has("sneak4") ? 15 : 26;
         if (crouch) n = 4 + 6 * (1 - Game.Skill("sneak") / 100f);
+        if (crouch && Perks.Has("sneak1")) n *= 0.7f;
         if (hv < 0.3f) n *= 0.6f;
         if (swingT >= 0 || holdT >= 0) n += 4;
         return n;
@@ -503,11 +545,17 @@ public class PlayerController : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ görünüm
+    void AimSleeve()
+    {
+        var sl = vmWeapon ? vmWeapon.Find("Sleeve") : null; if (!sl) return; var d = vmWeapon.localPosition - new Vector3(0.4f, -0.72f, -0.25f);
+        sl.rotation = vm.rotation * Quaternion.LookRotation(d, Vector3.up);
+    }
+
     void AnimateVm(float dt, float hv)
     {
         if (tp) return;
         float t = Time.time;
-        float m = Mathf.Min(1, hv / 4);
+        float m = Mathf.Min(1, hv / 4) * Cfg.bob;
         float bx = Mathf.Sin(phase) * 0.012f * m;
         float by = Mathf.Abs(Mathf.Cos(phase)) * 0.014f * m + Mathf.Sin(t * 1.6f) * 0.004f;
         Vector3 p = new(0.3f + bx, -0.33f + by, 0.52f);
@@ -533,10 +581,11 @@ public class PlayerController : MonoBehaviour
             }
             else
             {
-                float k2 = Mathf.SmoothStep(0, 1, s);
-                p = new Vector3(Mathf.Lerp(0.45f, -0.25f, k2), Mathf.Lerp(-0.1f, -0.5f, k2), 0.55f + Mathf.Sin(s * Mathf.PI) * 0.25f);
-                r = new Vector3(Mathf.Lerp(-28, 88, k2), Mathf.Lerp(-17, 23, k2), Mathf.Lerp(50, -45, k2));
+                float k2 = s < 0.34f ? -0.16f * Mathf.Sin(s / 0.34f * Mathf.PI * 0.5f) : s < 0.6f ? Mathf.LerpUnclamped(-0.16f, 0.9f, Mathf.Pow((s - 0.34f) / 0.26f, 1.5f)) : Mathf.Lerp(0.9f, 1, (s - 0.6f) / 0.4f);
+                p = new Vector3(Mathf.LerpUnclamped(0.45f, -0.25f, k2), Mathf.LerpUnclamped(-0.1f, -0.5f, k2), 0.55f + Mathf.Sin(s * Mathf.PI) * 0.25f);
+                r = new Vector3(Mathf.LerpUnclamped(-28, 88, k2), Mathf.LerpUnclamped(-17, 23, k2), Mathf.LerpUnclamped(50, -45, k2));
             }
+            if (hitStop > 0) p += Random.insideUnitSphere * 0.008f;
             vmWeapon.localPosition = p;
             vmWeapon.localRotation = Quaternion.Euler(r);
         }

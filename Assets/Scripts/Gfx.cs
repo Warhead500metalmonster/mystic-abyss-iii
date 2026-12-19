@@ -8,7 +8,7 @@ public static partial class Gfx
     static readonly Dictionary<string, Material> mats = new();
     static readonly Dictionary<string, Texture2D> texs = new();
     static Material basePS1;
-    public static Font fontTitle, fontBody, fontSC;
+    public static Font fontTitle, fontBody, fontSC, fontUI;
 
     public static void Init()
     {
@@ -16,7 +16,7 @@ public static partial class Gfx
         mats.Clear(); aspect.Clear(); plain.Clear();
         clothMat = MatTex(Tex("cloth"), Color.white, 0, true);
         fontTitle = Resources.Load<Font>("Fonts/Cinzel");
-        fontBody = Resources.Load<Font>("Fonts/Alegreya");
+        fontBody = Resources.Load<Font>("Fonts/Alegreya"); fontUI = Resources.Load<Font>("Fonts/BarlowCondensed-Medium");
         fontSC = Resources.Load<Font>("Fonts/AlegreyaSC-Bold");
     }
 
@@ -164,13 +164,14 @@ public static partial class Gfx
         return g;
     }
 
-    public static Light PointLight(Transform p, Vector3 pos, Color c, float intensity, float range, bool shadows = false)
+    public static Light PointLight(Transform p, Vector3 pos, Color c, float intensity, float range, bool shadows = false, float halo = 1)
     {
         var g = new GameObject("Light");
         g.transform.SetParent(p, false);
         g.transform.localPosition = pos;
         var l = g.AddComponent<Light>();
         l.type = LightType.Point; l.color = c; l.intensity = intensity; l.range = range; l.shadows = LightShadows.None;
+        if (halo > 0) HaloFx.Make(g.transform, Vector3.zero, c, Mathf.Clamp(range * 0.21f, 0.7f, 2.8f) * halo, 0.42f, l);
         return l;
     }
 
@@ -185,6 +186,43 @@ public static partial class Gfx
 
     public static void NoShadows(GameObject g) { foreach (var r in g.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
 
+    // eşyanın 34x34 resminden kalınlıklı piksel model
+    static readonly Dictionary<string, Mesh> iconMesh = new();
+    public static GameObject IconModel(string id)
+    {
+        var t = Resources.Load<Texture2D>("UI/Icons/" + id); if (!t) return null;
+        if (!iconMesh.TryGetValue(id, out var me) || !me)
+        {
+            int W = t.width, H = t.height; var px = t.GetPixels(); bool On(int x, int y) => x >= 0 && y >= 0 && x < W && y < H && px[y * W + x].a > 0.5f; var mb = new MB(); mb.texel = 1; float s = 1f / W, z = 0.045f;
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
+                {
+                    if (!On(x, y)) continue; var c = px[y * W + x]; float a = x * s - 0.5f, b = y * s - 0.5f, a1 = a + s, b1 = b + s; Vector3 P(float i, float j, float k) => new(i, j, k);
+                    mb.Quad(P(a, b, -z), P(a1, b, -z), P(a1, b1, -z), P(a, b1, -z), c, null); mb.Quad(P(a1, b, z), P(a, b, z), P(a, b1, z), P(a1, b1, z), c, null); var e = c * 0.7f; e.a = 1;
+                    if (!On(x - 1, y)) mb.Quad(P(a, b, z), P(a, b, -z), P(a, b1, -z), P(a, b1, z), e, null); if (!On(x + 1, y)) mb.Quad(P(a1, b, -z), P(a1, b, z), P(a1, b1, z), P(a1, b1, -z), e, null);
+                    if (!On(x, y + 1)) mb.Quad(P(a, b1, -z), P(a1, b1, -z), P(a1, b1, z), P(a, b1, z), e, null); if (!On(x, y - 1)) mb.Quad(P(a, b, z), P(a1, b, z), P(a1, b, -z), P(a, b, -z), e, null);
+                }
+            iconMesh[id] = me = mb.CommitSingle();
+        }
+        var g = new GameObject("Icon3D"); g.AddComponent<MeshFilter>().sharedMesh = me; g.AddComponent<MeshRenderer>().sharedMaterial = Mat(Color.white, 0, true); return g;
+    }
+
+    static Material textMat;
+    public static Material TextMat()
+    {
+        if (textMat) return textMat;
+        textMat = new Material(Resources.Load<Shader>("Shaders/WorldText")) { mainTexture = fontSC.material.mainTexture };
+        Font.textureRebuilt += f => { if (f == fontSC && textMat) textMat.mainTexture = f.material.mainTexture; };
+        return textMat;
+    }
+
+    // ahşaba boyanmış yazı (kameraya dönmez)
+    public static TextMesh Painted(Transform p, string text, Vector3 pos, Vector3 rot, Color c, float size)
+    {
+        var t = Label(p, text, pos, c, size, 48);
+        Object.DestroyImmediate(t.GetComponent<Billboard>()); t.transform.localEulerAngles = rot;
+        return t;
+    }
+
     public static TextMesh Label(Transform p, string text, Vector3 pos, Color c, float size = 0.05f, int fontSize = 64)
     {
         var g = new GameObject("Label");
@@ -193,7 +231,7 @@ public static partial class Gfx
         var t = g.AddComponent<TextMesh>();
         t.text = text; t.font = fontSC; t.fontSize = fontSize; t.characterSize = size;
         t.anchor = TextAnchor.MiddleCenter; t.alignment = TextAlignment.Center; t.color = c;
-        g.GetComponent<MeshRenderer>().sharedMaterial = fontSC.material;
+        g.GetComponent<MeshRenderer>().sharedMaterial = TextMat();
         g.AddComponent<Billboard>();
         return t;
     }
@@ -415,6 +453,24 @@ public class MB
     }
 
     readonly List<Vector2> off = new();
+    public void Tree(Trees.Kind k, Vector3 p, float rot, float H, Color tint)
+    {
+        float cs = Mathf.Cos(rot) * H, sn = Mathf.Sin(rot) * H; var root = new Vector2(p.x, p.z);
+        while (off.Count < v.Count) off.Add(Vector2.zero);
+        foreach (var s in k.subs)
+        {
+            int b = v.Count; var t = Tris(s.mat);
+            for (int i = 0; i < s.v.Length; i++)
+            {
+                var q = s.v[i]; var m = s.n[i];
+                v.Add(new Vector3(p.x + q.x * cs + q.z * sn, p.y + q.y * H, p.z - q.x * sn + q.z * cs));
+                n.Add(new Vector3(m.x * cs + m.z * sn, m.y * H, -m.x * sn + m.z * cs) / H);
+                c.Add(A1(s.c[i] * tint)); uv.Add(s.uv[i]); off.Add(root);
+            }
+            foreach (var i in s.idx) t.Add(b + i);
+        }
+    }
+
     // kameraya dönen sprite (Daggerfall usulü): yatay kayma TEXCOORD1'de, shader döndürür
     public void Sprite(Vector3 p, float w, float h, Material m, Color tint, float baseDark = 0.65f)
     {

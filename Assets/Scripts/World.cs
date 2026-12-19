@@ -6,7 +6,7 @@ using UnityEngine;
 public class World : MonoBehaviour
 {
     const float CH = 128f;      // parça boyu (m)
-    const int VIEW = 5;         // görüş halkası (parça)
+    static int VIEW => Cfg.view;         // görüş halkası (parça)
     public const float WATER_Y = -9f;
 
     public static readonly Vector3 ABYSS = Vector3.zero;
@@ -19,7 +19,7 @@ public class World : MonoBehaviour
     class Flat { public Vector2 c; public float r, h; }
     class Seg { public Vector2 a, b; public float w; }
     public class Poi { public string id, name, kind; public Vector3 pos; public bool built; public Transform node; }
-    class Chunk { public ChunkData data; public GameObject grass; public System.Threading.Tasks.Task<MB> grassTask; public GameObject go; public Mesh mesh, vegMesh; public bool coll, ground; public List<(Vector3 p, float r)> trunks; }
+    class Chunk { public ChunkData data; public GameObject grass, trees; public System.Threading.Tasks.Task<MB> grassTask, treeTask; public GameObject go; public Mesh mesh, vegMesh; public bool coll, ground; public List<(Vector3 p, float r)> trunks; }
     readonly List<GameObject> statics = new();
     readonly List<Flat> yards = new();
 
@@ -37,7 +37,8 @@ public class World : MonoBehaviour
     Light sun, moon;
     Material starMat, cloudMat, rockMat, groundMat;
     Material[] spriteMats, grassMats; Material[] ridgeMats;
-    Transform skyDome, water, sunDisc, moonDisc;
+    Transform skyDome, water, sunDisc, moonDisc, sunHalo; MeshRenderer sunHaloR; MaterialPropertyBlock haloPb;
+    public Vector3 sunDir = Vector3.up; public float sunRays; public Color sunCol = Color.white;
     Mesh domeMesh; Color[] domeCols; readonly List<float> domeT = new();
 
     public Vector3 DunmereRoot => pois["dunmere"].node ? pois["dunmere"].node.position : Ground(DUNMERE);
@@ -133,8 +134,8 @@ public class World : MonoBehaviour
         Road(2.2f, new(620, -140), new(900, -260), new(1400, -300));
         Road(1.0f, new(230, 60), new(330, 240));
         P("abyss", ABYSS, "Kara Çukur (Uçurumun Ağzı)", "abyss");
-        P("dunmere", DUNMERE, "Dunmere Köyü", "village");
-        P("varnhold", VARNHOLD, "Varnhold Kasabası", "town");
+        P("dunmere", DUNMERE, "Kültepe Köyü", "village");
+        P("varnhold", VARNHOLD, "Halden Geçidi", "town");
         P("tower", TOWER, "Eski Gözcü Kulesi", "tower");
         P("camp", CAMP, "Haydut Kampı", "camp");
         P("shrine", SHRINE, "Yol Ayrımı Sunağı", "shrine");
@@ -155,11 +156,12 @@ public class World : MonoBehaviour
         groundMat.SetTexture("_Grass", Gfx.Tex("grass")); groundMat.SetTexture("_Dirt", Gfx.Tex("dirt"));
         groundMat.SetTexture("_Rock", Gfx.Tex("wall_rock")); groundMat.SetTexture("_Sand", Gfx.Tex("sand"));
         Material S(string tex, Color c) { var m = new Material(Gfx.MatTex(Gfx.Tex(tex), c, 0, true, 0.45f)); m.SetFloat("_Affine", 0); m.SetFloat("_Billboard", 1); return m; }
-        Material F(string tex, Color c) { var m = S(tex, c); m.SetFloat("_Sway", 0.09f); m.SetFloat("_Far", 88); return m; }
+        Material F(string tex, Color c) { var m = S(tex, c); m.SetFloat("_Sway", 0.09f); m.SetFloat("_Far", Cfg.Get("grassd")); return m; }
         grassMats = new[] { F("tuft", new Color(0.92f, 1.0f, 0.82f)), F("grass_tall", new Color(0.95f, 1.0f, 0.85f)), F("fern", new Color(0.62f, 0.5f, 0.5f)), F("fl_pink", Color.white), F("fl_red", Color.white), F("fl_white", new Color(0.95f, 0.92f, 0.85f)), F("fl_purple", Color.white), F("fl_yellow", Color.white), F("tuft", new Color(1.35f, 1.15f, 0.8f)) };
         spriteMats = new[] { S("fir", new Color(0.8f, 0.92f, 0.88f)), S("wide-tree", new Color(0.78f, 1.12f, 0.95f)), S("pear-tree", new Color(0.85f, 1.1f, 0.95f)), S("red-tree", new Color(1.25f, 1.0f, 0.9f)), S("tree_dead", new Color(1.3f, 1.25f, 1.2f)),
             S("thorn-bush", new Color(0.85f, 1.1f, 0.95f)), S("berry-bush", new Color(1.4f, 1.6f, 1.4f)), S("thick-leafes", new Color(1.2f, 1.4f, 1.2f)), S("tuft", new Color(1.35f, 1.1f, 0.95f)), S("tuft", new Color(1.0f, 1.0f, 0.9f)) };
         rockMat = Gfx.DM("wall_rock", Color.white);
+        Trees.Ensure();
     }
 
     static Material NoFog(Material m) { m = new Material(m); m.SetFloat("_NoFog", 1); return m; }
@@ -241,6 +243,8 @@ public class World : MonoBehaviour
             b.GetComponent<Renderer>().sharedMaterial = m; return b;
         }
         sunDisc = Disc(new Color(1, 0.95f, 0.72f), 26); moonDisc = Disc(new Color(0.86f, 0.89f, 0.96f), 20);
+        var hg = new GameObject("SunHalo"); sunHalo = hg.transform; sunHalo.SetParent(skyDome, false); sunHalo.localScale = Vector3.one * 620;
+        hg.AddComponent<MeshFilter>().sharedMesh = HaloFx.Quad(); sunHaloR = hg.AddComponent<MeshRenderer>(); sunHaloR.sharedMaterial = HaloFx.Add(HaloFx.Tex(), 1002); haloPb = new MaterialPropertyBlock();
         // yıldızlar
         var smesh = new Mesh();
         var svs = new List<Vector3>(); var sts = new List<int>();
@@ -287,27 +291,35 @@ public class World : MonoBehaviour
         float day = Mathf.Clamp01(Mathf.Sin(a) * 2.5f + 0.25f);
         float dusk = Mathf.Clamp01(1 - Mathf.Abs(Mathf.Sin(a)) * 4) * (h > 4.5f && h < 20.5f ? 1 : 0);
         sun.transform.rotation = Quaternion.LookRotation(-dir);
-        sun.intensity = Mathf.Clamp(Mathf.Sin(a) * 1.4f, 0, 0.85f);
+        sun.intensity = Mathf.Clamp(Mathf.Sin(a) * 1.7f, 0, 1.12f);
         sun.enabled = sun.intensity > 0.01f;
-        sun.color = Color.Lerp(new Color(1, 0.95f, 0.85f), new Color(1, 0.55f, 0.3f), dusk);
+        sun.color = Color.Lerp(new Color(1, 0.9f, 0.72f), new Color(1, 0.5f, 0.24f), dusk);
         var md = -dir; if (md.y < 0.15f) md.y = 0.15f;
         moon.transform.rotation = Quaternion.LookRotation(-md.normalized);
-        moon.intensity = (1 - day) * 0.3f;
-        var amb = Color.Lerp(new Color(0.1f, 0.11f, 0.2f), new Color(0.5f, 0.52f, 0.55f), day);
+        moon.intensity = (1 - day) * 0.22f; moon.color = new Color(0.5f, 0.45f, 1f);
+        var amb = Color.Lerp(new Color(0.042f, 0.034f, 0.1f), new Color(0.32f, 0.345f, 0.42f), day); amb = Color.Lerp(amb, new Color(0.34f, 0.17f, 0.2f), dusk * 0.5f);
+        Mood.dark = Mathf.Clamp01(1 - day * 2.4f) * 0.8f; Mood.motes = 0.3f; Mood.mote = new Color(0.75f, 0.9f, 0.35f);
         Shader.SetGlobalColor("_MA_Ambient", amb);
         RenderSettings.ambientLight = amb;
-        var fog = Color.Lerp(new Color(0.05f, 0.06f, 0.11f), new Color(0.64f, 0.74f, 0.84f), day);
-        fog = Color.Lerp(fog, new Color(0.85f, 0.5f, 0.35f), dusk * 0.5f);
+        var fog = Color.Lerp(new Color(0.024f, 0.014f, 0.06f), new Color(0.5f, 0.57f, 0.7f), day);
+        fog = Color.Lerp(fog, new Color(0.62f, 0.3f, 0.24f), dusk * 0.5f);
+        if (vistaFog >= 0) fog = Color.Lerp(Color.Lerp(fog, new Color(0.6f, 0.69f, 0.82f), 0.7f), new Color(0.93f, 0.94f, 0.95f), vistaWhite);
         RenderSettings.fogColor = fog;
-        RenderSettings.fogDensity = Mathf.Lerp(0.0115f, 0.0049f, day);
+        RenderSettings.fogDensity = vistaFog >= 0 ? vistaFog : Mathf.Lerp(0.0135f, 0.0056f, day);
         if (Camera.main) Camera.main.backgroundColor = fog;
-        var top = Color.Lerp(new Color(0.02f, 0.03f, 0.08f), new Color(0.24f, 0.45f, 0.8f), day);
+        var top = Color.Lerp(new Color(0.03f, 0.01f, 0.08f), new Color(0.17f, 0.33f, 0.66f), day);
         top = Color.Lerp(top, new Color(0.35f, 0.3f, 0.5f), dusk * 0.4f);
+        if (vistaFog >= 0) top = Color.Lerp(top, fog, vistaWhite);
         for (int i = 0; i < domeCols.Length; i++) domeCols[i] = Color.Lerp(fog, top, Mathf.Pow(domeT[i], 0.6f));
         domeMesh.colors = domeCols;
-        for (int i = 0; i < 2; i++) { var rc = Color.Lerp(fog, Color.Lerp(new Color(0.03f, 0.04f, 0.1f), i == 0 ? new Color(0.42f, 0.54f, 0.76f) : new Color(0.3f, 0.43f, 0.6f), day), i == 0 ? 0.72f : 0.85f); rc = Color.Lerp(rc, new Color(0.6f, 0.36f, 0.42f), dusk * 0.4f); rc.a = 0.97f; ridgeMats[i].SetColor("_BaseColor", rc); }
+        for (int i = 0; i < 2; i++) { var rc = Color.Lerp(fog, Color.Lerp(new Color(0.03f, 0.04f, 0.1f), i == 0 ? new Color(0.42f, 0.54f, 0.76f) : new Color(0.3f, 0.43f, 0.6f), day), i == 0 ? 0.72f : 0.85f); rc = Color.Lerp(rc, new Color(0.6f, 0.36f, 0.42f), dusk * 0.4f); rc.a = vistaFog >= 0 ? 0 : 0.97f; ridgeMats[i].SetColor("_BaseColor", rc); }
         Shader.SetGlobalVector("_MA_Player", PlayerController.I ? PlayerController.I.transform.position : Vector3.down * 999);
         var cb = Color.Lerp(new Color(0.07f, 0.08f, 0.14f), new Color(1f, 1f, 1f), day) + new Color(0.25f, 0.02f, -0.08f, 0) * dusk; cb.a = Mathf.Lerp(0.6f, 0.95f, day); cloudMat.SetColor("_BaseColor", cb);
+        // güneşin havaya saçılan ışığı: sis parlaması, ekran ışınları, gökteki hale
+        float up = Mathf.Clamp01(dir.y * 8 + 0.4f); sunDir = dir; sunCol = Color.Lerp(new Color(1, 0.86f, 0.62f), new Color(1, 0.46f, 0.2f), dusk); sunRays = up * (0.55f * day + 0.85f * dusk);
+        Shader.SetGlobalVector("_MA_SunDir", dir); Shader.SetGlobalVector("_MA_SunGlow", sunCol.linear * (up * (0.16f * day + 0.34f * dusk)));
+        sunHalo.localPosition = dir * 560; sunHalo.rotation = Quaternion.LookRotation(sunHalo.position - skyDome.position); var hc = sunCol * (up * (0.3f + 0.35f * dusk)); haloPb.SetVector("_BaseColor", new Vector4(hc.r, hc.g, hc.b, 1)); sunHaloR.SetPropertyBlock(haloPb);
+        float morning = Mathf.Clamp01(1 - Mathf.Abs(h - 6.6f) / 2.2f); Mood.mist = Mathf.Max(Mathf.Lerp(0.42f, 0.1f, day), morning * 0.6f, dusk * 0.4f); Mood.mistCol = Color.Lerp(fog * 1.15f, sunCol, dusk * 0.18f) + new Color(0.02f, 0.018f, 0.035f);
         sunDisc.localPosition = dir * 600; sunDisc.localRotation = Quaternion.FromToRotation(Vector3.up, -dir); moonDisc.localRotation = Quaternion.FromToRotation(Vector3.up, -md.normalized); sunDisc.gameObject.SetActive(dir.y > -0.05f);
         moonDisc.localPosition = md.normalized * 600; moonDisc.gameObject.SetActive(day < 0.6f);
         starMat.SetColor("_BaseColor", new Color(1, 1, 1, Mathf.Clamp01(1 - day * 1.6f) * 0.9f));
@@ -350,10 +362,12 @@ public class World : MonoBehaviour
         foreach (var k in keyBuf)
         {
             int dd = Mathf.Max(Mathf.Abs(k.x - pc.x), Mathf.Abs(k.y - pc.y)); var c = chunks[k];
-            if (dd > VIEW + 1) { Destroy(c.mesh); if (c.vegMesh) Destroy(c.vegMesh); DropGrass(c); Destroy(c.go); chunks.Remove(k); continue; }
+            if (dd > VIEW + 1) { Destroy(c.mesh); if (c.vegMesh) Destroy(c.vegMesh); DropGrass(c); DropTrees(c); Destroy(c.go); chunks.Remove(k); continue; }
+            if (dd > 2) DropTrees(c); else if (dd <= 1 && !c.trees && c.treeTask == null && c.data.trees.Count > 0) c.treeTask = System.Threading.Tasks.Task.Run(() => TreeMesh(c.data));
             if (dd > 2) DropGrass(c); else if (dd <= 1 && !c.grass && c.grassTask == null) c.grassTask = System.Threading.Tasks.Task.Run(() => Grass(c.data));
             if (did) continue;
             if (c.grassTask != null && c.grassTask.IsCompleted && !c.grass) { if (c.grassTask.IsFaulted) { Debug.LogException(c.grassTask.Exception); c.grass = new GameObject("x"); c.grass.transform.SetParent(c.go.transform); } else c.grass = Gfx.MeshObj(c.go.transform, c.grassTask.Result, "Grass"); c.grassTask = null; did = true; continue; }
+            if (c.treeTask != null && c.treeTask.IsCompleted && !c.trees) { if (c.treeTask.IsFaulted) { Debug.LogException(c.treeTask.Exception); c.trees = new GameObject("x"); c.trees.transform.SetParent(c.go.transform); } else c.trees = Gfx.MeshObj(c.go.transform, c.treeTask.Result, "Trees"); c.treeTask = null; did = true; continue; }
             if (dd <= 2 && !c.ground) { AddGroundCollider(c); did = true; }
             else if (dd <= 1 && !c.coll) { AddTreeColliders(c); did = true; }
         }
@@ -428,13 +442,39 @@ public class World : MonoBehaviour
     const int N = 64;
     class ChunkData
     {
-        public Vector2Int k; public Vector3[] v, n; public Color[] c; public Vector4[] w0; public Vector2[] w1; public MB veg; public float[,] hs;
+        public Vector2Int k; public Vector3[] v, n; public Color[] c; public Vector4[] w0; public Vector2[] w1; public MB veg; public float[,] hs; public readonly List<(int k, Vector3 p, float rot, float H, Color tint)> trees = new();
         public readonly List<(Vector3 p, float r)> trunks = new(); public float wolfRoll; public int seed;
     }
     static int[] tris;
     readonly Dictionary<Vector2Int, System.Threading.Tasks.Task<ChunkData>> pending = new();
 
     static float Gauss01(float a, float b, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
+
+    // tanıtım çekimi: ince hava ve ufukta sarp dağlar (kaba, tek ağ)
+    public static float vistaFog = -1, vistaWhite;
+    static readonly (float x, float z, float r, float h)[] CRAGS = { (1330, -330, 300, 330), (1560, -120, 250, 250), (1500, -640, 380, 420), (1900, -380, 420, 400), (2050, 160, 520, 470), (1700, 520, 360, 300), (2300, -900, 620, 520), (1250, -900, 260, 230) };
+    float VistaHeight(float x, float z)
+    {
+        float h = RawHeight(x, z), g = 0; foreach (var c in CRAGS)
+        {
+            float d = Vector2.Distance(new Vector2(x, z), new Vector2(c.x, c.z)) / c.r; if (d >= 1) continue;
+            float n = 1 - Mathf.Abs(Fbm(x * 0.006f + c.x, z * 0.006f - c.z, 4)) * 2.1f, b = Mathf.Pow(1 - d, 1.55f); g = Mathf.Max(g, c.h * 0.6f * b * Mathf.Lerp(0.55f, 1.15f, Mathf.Clamp01(n)));
+        }
+        return h * (g > 0 ? Mathf.Clamp01(1 - g / 400) : 1) + g;
+    }
+    public void BuildVista(Vector3 c)
+    {
+        const float ST = 15; const int NX = 190, NZ = 200; float ox = c.x - 500, oz = c.z - 1500; var v = new Vector3[NX * NZ]; var n = new Vector3[NX * NZ]; var col = new Color[NX * NZ]; var w0 = new Vector4[NX * NZ]; var w1 = new Vector2[NX * NZ]; var t = new List<int>();
+        var hs = new float[NX + 2, NZ + 2]; for (int j = 0; j < NZ + 2; j++) for (int i = 0; i < NX + 2; i++) hs[i, j] = VistaHeight(ox + (i - 1) * ST, oz + (j - 1) * ST);
+        for (int j = 0; j < NZ; j++) for (int i = 0; i < NX; i++)
+            {
+                int q = j * NX + i; float x = ox + i * ST, z = oz + j * ST, h = hs[i + 1, j + 1]; var nn = new Vector3(hs[i, j + 1] - hs[i + 2 > NX + 1 ? NX + 1 : i + 2, j + 1], 2 * ST, hs[i + 1, j] - hs[i + 1, j + 2 > NZ + 1 ? NZ + 1 : j + 2]).normalized; bool lake = h < WATER_Y;
+                float rock = Mathf.Max(Gauss01(0.12f, 0.24f, 1 - nn.y), Gauss01(60, 95, h)), snow = Gauss01(95, 175, h + Fbm(x * 0.013f, z * 0.013f, 4) * 130) * Gauss01(0.8f, 0.5f, 1 - nn.y), forest = Gauss01(-0.12f, 0.06f, Fbm(x * 0.006f, z * 0.006f, 2)), r = (1 - rock) * (1 - snow), m = 0.85f + Fbm(x * 0.01f, z * 0.01f, 3) * 0.4f;
+                v[q] = new Vector3(x, lake ? WATER_Y - 1 : h - 7, z); n[q] = lake ? Vector3.up : nn; w0[q] = lake ? Vector4.zero : new Vector4(r * (1 - forest), r * forest, 0, rock * (1 - snow)); w1[q] = new Vector2(0, lake ? 1 : snow); col[q] = lake ? new Color(0.3f, 0.46f, 0.66f) : new Color(m, m, m * 0.98f) * (forest > 0.5f && rock < 0.5f ? 0.62f : 0.95f); col[q].a = 1;
+                if (i < NX - 1 && j < NZ - 1) { t.Add(q); t.Add(q + NX); t.Add(q + 1); t.Add(q + 1); t.Add(q + NX); t.Add(q + NX + 1); }
+            }
+        var me = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; me.SetVertices(v); me.SetNormals(n); me.SetColors(col); me.SetUVs(0, w0); me.SetUVs(1, w1); me.SetTriangles(t, 0); var go = new GameObject("Vista"); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = me; go.AddComponent<MeshRenderer>().sharedMaterial = groundMat;
+    }
 
     ChunkData Compute(Vector2Int k)
     {
@@ -487,6 +527,16 @@ public class World : MonoBehaviour
             float fx = Mathf.Clamp((x - ox) / step, 0, N - 0.001f), fz = Mathf.Clamp((z - oz) / step, 0, N - 0.001f); int i = (int)fx, j = (int)fz; fx -= i; fz -= j;
             return Mathf.Lerp(Mathf.Lerp(hs[i + 1, j + 1], hs[i + 2, j + 1], fx), Mathf.Lerp(hs[i + 1, j + 2], hs[i + 2, j + 2], fx), fz);
         }
+        // ağacın altı gölgeli: zemin köşe renkleri koyulaşır (gerçek gölge maliyeti yok)
+        void Shade(float x, float z, float rad, float k)
+        {
+            int i0 = Mathf.Max(0, Mathf.CeilToInt((x - rad - ox) / step)), i1 = Mathf.Min(N, Mathf.FloorToInt((x + rad - ox) / step)), j0 = Mathf.Max(0, Mathf.CeilToInt((z - rad - oz) / step)), j1 = Mathf.Min(N, Mathf.FloorToInt((z + rad - oz) / step));
+            for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++)
+                {
+                    float q = 1 - Mathf.Sqrt((ox + i * step - x) * (ox + i * step - x) + (oz + j * step - z) * (oz + j * step - z)) / rad; if (q <= 0) continue;
+                    ref var cc = ref d.c[j * V + i]; float m = Mathf.Max(0.42f / Mathf.Max(0.42f, cc.g), 1 - k * Mathf.Min(1, q * 1.6f)); cc = new Color(cc.r * m, cc.g * m, cc.b * m, 1);
+                }
+        }
         for (int i = 0; i < 190; i++)
         {
             float wx = ox + Rn() * CH, wz = oz + Rn() * CH, fn = Fbm(wx * 0.006f, wz * 0.006f, 2), roll = Rn(), pick = Rn(), size = Rn(), rot = Rn() * 90, tint = 0.82f + Rn() * 0.3f;
@@ -502,12 +552,35 @@ public class World : MonoBehaviour
             if (Blocked(wx, wz, local, kind >= 5 && kind < 8 ? 2.4f : 4f)) continue;
             var p = new Vector3(wx, hh - 0.12f, wz);
             if (kind == 8) { float r = 0.7f + size * size * 2.2f; veg.Rock(p + Vector3.up * r * 0.25f, r, Color.white * tint * 1.7f, rockMat, rng); if (size > 0.4f) veg.Rock(p + new Vector3(r, r * 0.1f, r * 0.4f), r * 0.5f, Color.white * tint * 1.6f, rockMat, rng); d.trunks.Add((p, r * 0.8f)); continue; }
+            if (kind < 5)
+            {
+                // Trees.all: 0-1 iğne yapraklı, 2 ulu ağaç, 3 geniş, 4 huş, 5 fidan
+                int tk = kind switch { 0 => rot < 55 ? 0 : 1, 1 => rot < 40 ? 2 : 3, 2 => 4, 3 => 3, _ => 5 };
+                float th = tk switch { 0 => 10 + size * 8, 1 => 8 + size * 7, 2 => 12 + size * 7, 3 => 8 + size * 4, 4 => 8.5f + size * 4, _ => 3.5f + size * 2.5f };
+                var tc = (kind == 3 ? new Color(1.9f, 0.78f, 0.42f) : tk < 2 ? new Color(0.82f, 1.0f, 0.95f) : new Color(1.02f, 1.04f, 0.85f)) * tint;
+                d.trees.Add((tk, p, rot * 0.07f, th, tc)); d.trunks.Add((p, tk == 5 ? 0.12f : tk == 2 ? 0.55f : 0.32f));
+                veg.Sprite(p, th * Trees.all[tk].radius * 2, th, Trees.all[tk].sprite, tc, 0.9f);
+                Shade(wx, wz, tk == 5 ? 1.5f : Mathf.Max(2.2f, th * Trees.all[tk].radius * 0.8f), 0.5f);
+                continue;
+            }
             float H = kind switch { 0 => 9 + size * 8, 1 => 7.5f + size * 4, 2 => 6.5f + size * 2, 3 => 6 + size * 3, 4 => 3.5f + size * 3, 5 => 1.5f + size * 0.8f, 6 => 1.4f + size, _ => 1f + size * 0.6f };
             float W = H * (kind == 0 ? 0.85f : 1.05f);
             veg.Sprite(p, W, H, spriteMats[kind], new Color(tint, tint, tint * 0.95f));
             if (kind < 5) d.trunks.Add((p, kind == 4 ? 0.15f : 0.35f));
         }
         return d;
+    }
+
+    // yakın çevrenin 3B ağaçları (ayrı iş parçacığında)
+    static MB TreeMesh(ChunkData d) { var mb = new MB(); foreach (var (k, p, rot, H, tint) in d.trees) mb.Tree(Trees.all[k], p, rot, H, tint); return mb; }
+    void DropTrees(Chunk c) { c.treeTask = null; if (!c.trees) return; if (c.trees.TryGetComponent<MeshFilter>(out var mf)) Destroy(mf.sharedMesh); Destroy(c.trees); c.trees = null; }
+
+    public int ChunkCount => chunks.Count;
+    public bool Busy { get { if (queue.Count + pending.Count > 0) return true; foreach (var c in chunks.Values) if (c.grassTask != null || c.treeTask != null) return true; return false; } }
+    public void RefreshGrass()
+    {
+        foreach (var m in grassMats) m.SetFloat("_Far", Cfg.Get("grassd"));
+        foreach (var c in chunks.Values) DropGrass(c);
     }
 
     void DropGrass(Chunk c) { c.grassTask = null; if (!c.grass) return; if (c.grass.TryGetComponent<MeshFilter>(out var mf)) Destroy(mf.sharedMesh); Destroy(c.grass); c.grass = null; }
@@ -521,7 +594,7 @@ public class World : MonoBehaviour
             float fx = Mathf.Clamp((x - ox) / step, 0, N - 0.001f), fz = Mathf.Clamp((z - oz) / step, 0, N - 0.001f); int i = (int)fx, j = (int)fz; fx -= i; fz -= j;
             return Mathf.Lerp(Mathf.Lerp(hs[i + 1, j + 1], hs[i + 2, j + 1], fx), Mathf.Lerp(hs[i + 1, j + 2], hs[i + 2, j + 2], fx), fz);
         }
-        for (int i = 0; i < 7200; i++)
+        for (int i = 0; i < 7200 * Cfg.grass; i++)
         {
             float wx = ox + Rn() * CH, wz = oz + Rn() * CH, a = Rn(), b = Rn(), c = Rn(), tint = 0.78f + Rn() * 0.34f;
             int gi = Mathf.RoundToInt((wz - oz) / step) * V + Mathf.RoundToInt((wx - ox) / step); var w = d.w0[gi];
@@ -745,7 +818,7 @@ public class World : MonoBehaviour
         // kapı feneri
         var lp = hgo.TransformPoint(new Vector3(1.3f, 2.3f, d / 2 + 0.35f));
         var lm = Gfx.Box(hgo, new Vector3(0.18f, 0.26f, 0.18f), new Vector3(1.3f, 2.3f, d / 2 + 0.3f), new Color(1, 0.78f, 0.4f), default, 1.5f); nightGlows.Add(lm);
-        if (big || rng.NextDouble() < 0.45) { var l = Gfx.PointLight(hgo, new Vector3(1.3f, 2.4f, d / 2 + 1f), new Color(1, 0.66f, 0.32f), 1.6f, 9); nightLights.Add(l); }
+        if (big || rng.NextDouble() < 0.45) { var l = Gfx.PointLight(hgo, new Vector3(1.3f, 2.4f, d / 2 + 0.6f), new Color(1, 0.52f, 0.2f), 2.2f, 10); nightLights.Add(l); }
     }
 
     public void Smoke(Transform parent, Vector3 worldPos, float scale)
@@ -780,14 +853,14 @@ public class World : MonoBehaviour
         if (!lit) return null;
         Place("nature/campfire_logs", f, parent.position, 40, 0.45f, false);
         FlameFx.Make(f, new Vector3(0, 0.12f, 0), 1.15f); FlameFx.Make(f, new Vector3(0.18f, 0.1f, 0.1f), 0.75f); FlameFx.Make(f, new Vector3(-0.16f, 0.1f, -0.08f), 0.8f);
-        var l = Gfx.PointLight(f, Vector3.up * 1.1f, new Color(1, 0.6f, 0.3f), 2.6f, 12, true);
+        var l = Gfx.PointLight(f, Vector3.up * 1.1f, new Color(1, 0.5f, 0.2f), 3.1f, 13, true);
         fires.Add(l);
         Smoke(f, parent.position + Vector3.up * 1.1f, 0.6f);
         Sfx.Loop3D(f.gameObject, "fire", 12);
         return l;
     }
 
-    Npc MakeNpc(Transform parent, string id, string name, string model, Vector3 local, float wander = 4, string weapon = "", bool shield = false)
+    public Npc MakeNpc(Transform parent, string id, string name, string model, Vector3 local, float wander = 4, string weapon = "", bool shield = false)
     {
         var n = Npc.Spawn(parent, id, name, model, Ground(parent.position + local) + Vector3.up * 0.1f, wander);
         n.weapon = weapon; n.shield = shield;
@@ -824,9 +897,31 @@ public class World : MonoBehaviour
     {
         if (signsDone) return;
         signsDone = true;
-        Sign(new Vector3(238, 0, 52), ("Dunmere", new Vector2(40, 380)), ("Varnhold", new Vector2(620, -140)), ("Gözcü Kulesi", new Vector2(-380, -480)));
-        Sign(new Vector3(32, 0, 362), ("Varnhold", new Vector2(230, 60)), ("Kuzey Geçidi", new Vector2(10, 600)));
-        Sign(new Vector3(600, 0, -128), ("Dunmere", new Vector2(420, -60)), ("Doğu Yolu", new Vector2(900, -260)));
+        Sign(new Vector3(238, 0, 52), ("Kültepe", new Vector2(40, 380)), ("Halden Geçidi", new Vector2(620, -140)), ("Gözcü Kulesi", new Vector2(-380, -480)));
+        Sign(new Vector3(32, 0, 362), ("Halden Geçidi", new Vector2(230, 60)), ("Kuzey Geçidi", new Vector2(10, 600)));
+        Sign(new Vector3(600, 0, -128), ("Kültepe", new Vector2(420, -60)), ("Doğu Yolu", new Vector2(900, -260)));
+    }
+
+    // direkten sarkan resimli tabela; iki yüzü de boyalı
+    void HangSign(Transform root, Vector3 at, float rotY, string icon)
+    {
+        var r = new GameObject("HangSign").transform; r.SetParent(root, false); r.position = Ground(at); r.rotation = Quaternion.Euler(0, rotY, 0);
+        var wood = Gfx.DM("planks", new Color(0.42f, 0.3f, 0.21f)); var iron = new Color(0.16f, 0.15f, 0.16f);
+        Gfx.Box(r, new Vector3(0.17f, 3.1f, 0.17f), new Vector3(0, 1.55f, 0), wood); Gfx.Box(r, new Vector3(1.3f, 0.12f, 0.12f), new Vector3(0.55f, 2.85f, 0), wood);
+        Gfx.Box(r, new Vector3(0.62f, 0.08f, 0.08f), new Vector3(0.24f, 2.58f, 0), wood, new Vector3(0, 0, 45));
+        foreach (var x in new[] { 0.36f, 0.94f }) Gfx.Box(r, new Vector3(0.03f, 0.22f, 0.03f), new Vector3(x, 2.7f, 0), iron);
+        Gfx.Box(r, new Vector3(0.9f, 0.9f, 0.06f), new Vector3(0.65f, 2.15f, 0), Gfx.TexMat(icon, Color.white));
+        var post = r.gameObject.AddComponent<CapsuleCollider>(); post.radius = 0.12f; post.height = 3; post.center = Vector3.up * 1.5f;
+    }
+
+    // duvara çakılı, çerçeveli ad tabelası (yüzü -Z)
+    void NameBoard(Transform root, Vector3 at, string text, float w)
+    {
+        var r = new GameObject("NameBoard").transform; r.SetParent(root, false); r.position = at;
+        var dark = Gfx.DM("planks", new Color(0.36f, 0.25f, 0.17f));
+        Gfx.Box(r, new Vector3(w, 0.95f, 0.08f), Vector3.zero, Gfx.DM("planks", new Color(0.62f, 0.45f, 0.32f)));
+        foreach (var s in new[] { -1, 1 }) { Gfx.Box(r, new Vector3(w + 0.16f, 0.1f, 0.14f), new Vector3(0, 0.47f * s, 0), dark); Gfx.Box(r, new Vector3(0.1f, 1.04f, 0.14f), new Vector3((w * 0.5f + 0.03f) * s, 0, 0), dark); }
+        Gfx.Painted(r, text, new Vector3(0, 0, -0.05f), Vector3.zero, new Color(0.95f, 0.78f, 0.4f), 0.11f);
     }
 
     void Sign(Vector3 p, params (string name, Vector2 to)[] entries)
@@ -840,16 +935,11 @@ public class World : MonoBehaviour
             var arm = new GameObject("Arm").transform; arm.SetParent(root, false);
             arm.localPosition = new Vector3(0, 2.6f - i * 0.45f, 0);
             arm.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg - 90, 0);
-            Gfx.Box(arm, new Vector3(1.6f, 0.35f, 0.06f), new Vector3(0.85f, 0, 0), new Color(0.54f, 0.42f, 0.25f));
-            foreach (var s in new[] { -1, 1 })
-            {
-                var lg = new GameObject("Text"); lg.transform.SetParent(arm, false);
-                lg.transform.localPosition = new Vector3(0.85f, 0, 0.035f * s);
-                lg.transform.localRotation = Quaternion.Euler(0, s > 0 ? 180 : 0, 0);
-                var tm = lg.AddComponent<TextMesh>();
-                tm.text = name; tm.font = Gfx.fontSC; tm.fontSize = 48; tm.characterSize = 0.022f; tm.anchor = TextAnchor.MiddleCenter; tm.color = new Color(0.15f, 0.08f, 0.03f);
-                lg.GetComponent<MeshRenderer>().sharedMaterial = Gfx.fontSC.material;
-            }
+            var wood = Gfx.DM("planks", new Color(0.82f, 0.64f, 0.46f)); var edge = Gfx.DM("planks", new Color(0.4f, 0.29f, 0.2f));
+            Gfx.Box(arm, new Vector3(1.75f, 0.36f, 0.06f), new Vector3(0.8f, 0, 0), wood);
+            Gfx.Box(arm, new Vector3(0.255f, 0.255f, 0.058f), new Vector3(1.675f, 0, 0), wood, new Vector3(0, 0, 45));   // ok ucu
+            foreach (var y in new[] { -1, 1 }) Gfx.Box(arm, new Vector3(1.77f, 0.035f, 0.075f), new Vector3(0.79f, y * 0.18f, 0), edge);
+            foreach (var s in new[] { -1, 1 }) Gfx.Painted(arm, name, new Vector3(0.82f, -0.01f, 0.034f * s), new Vector3(0, s > 0 ? 180 : 0, 0), new Color(0.1f, 0.05f, 0.03f), 0.027f);
             i++;
         }
     }
@@ -879,6 +969,21 @@ public class World : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- Dunmere
+    public void Crops(Transform root, Vector3 fp, System.Random rng = null)
+    {
+        rng ??= new System.Random(5);
+        for (int row = 0; row < 8; row++)
+        {
+            Gfx.Box(root, new Vector3(14, 0.25f, 0.8f), Vector3.zero, new Color(0.35f, 0.25f, 0.14f)).transform.position = Ground(fp + new Vector3(0, 0, -7 + row * 2)) + Vector3.up * 0.05f;
+            for (int k = 0; k < 7; k++) Place("nature/plant_bushSmall", root, Ground(fp + new Vector3(-6 + k * 2, 0, -7 + row * 2)), (float)rng.NextDouble() * 360, 0.6f, false);
+        }
+        for (int k = 0; k < 4; k++)
+        {
+            Place("town/fence", root, Ground(fp + new Vector3(-6 + k * 4, 0, -9)), 90, 1.2f);
+            Place("town/fence", root, Ground(fp + new Vector3(-6 + k * 4, 0, 9)), 90, 1.2f);
+        }
+    }
+
     void BuildDunmere(Transform root)
     {
         var rng = new System.Random(404);
@@ -903,16 +1008,7 @@ public class World : MonoBehaviour
         foreach (var f in new[] { new Vector2(-55, -30), new Vector2(55, -25), new Vector2(-50, 50) })
         {
             var fp = Ground(b + new Vector3(f.x, 0, f.y));
-            for (int row = 0; row < 8; row++)
-            {
-                Gfx.Box(root, new Vector3(14, 0.25f, 0.8f), Vector3.zero, new Color(0.35f, 0.25f, 0.14f)).transform.position = Ground(fp + new Vector3(0, 0, -7 + row * 2)) + Vector3.up * 0.05f;
-                for (int k = 0; k < 7; k++) Place("nature/plant_bushSmall", root, Ground(fp + new Vector3(-6 + k * 2, 0, -7 + row * 2)), (float)rng.NextDouble() * 360, 0.6f, false);
-            }
-            for (int k = 0; k < 4; k++)
-            {
-                Place("town/fence", root, Ground(fp + new Vector3(-6 + k * 4, 0, -9)), 90, 1.2f);
-                Place("town/fence", root, Ground(fp + new Vector3(-6 + k * 4, 0, 9)), 90, 1.2f);
-            }
+            Crops(root, fp, rng);
         }
         Smoke(root, root.position + new Vector3(0, 6, 26), 4);
         // demirci, odunluk, pazar yeri, ahır eşyaları
@@ -922,6 +1018,7 @@ public class World : MonoBehaviour
         Set("props", "crate", root, new Vector3(10.6f, 0, 4), 12); Set("props", "crate", root, new Vector3(10.4f, 0, 4.9f), -20); Set("tavern", "sack_2", root, new Vector3(9.6f, 0, 4.5f), 0, false); Set("tavern", "basket", root, new Vector3(-10.4f, 0, 5), 0); Set("props", "basket_2", root, new Vector3(-10.6f, 0, 4), 0, false); Set("tavern", "barrel", root, new Vector3(-6.2f, 0, 5.4f), 0);
         Set("props", "hitching_post", root, new Vector3(17, 0, -3), 90); Set("props", "trough_wood", root, new Vector3(15.6f, 0, -3), 90); Set("props", "hay_bundle", root, new Vector3(17.6f, 0, -6.4f), 30, true, 0.3f); Set("props", "hay_bundle", root, new Vector3(18.4f, 0, -7.6f), 100, true, 0.3f); Set("props", "hay_bundle", root, new Vector3(-43, 0, -22), 10, true, 0.3f);
         Set("tavern", "firewood", root, new Vector3(5.4f, 0, 18.3f), 90, false, 0.05f); Set("tavern", "firewood", root, new Vector3(5.4f, 0, 18.7f), 88, false, 0.05f); Set("tavern", "barrel", root, new Vector3(-6.4f, 0, 18.2f), 0);
+        HangSign(root, b + new Vector3(-12.6f, 0, 3.4f), 0, "sign_smith"); HangSign(root, b + new Vector3(5.6f, 0, 2.4f), 180, "sign_trade");
         var cf = new GameObject("VillageFire").transform; cf.SetParent(root); cf.position = Ground(b + new Vector3(-6, 0, -6));
         Campfire(cf, true);
         // köylüler
@@ -930,13 +1027,14 @@ public class World : MonoBehaviour
         MakeNpc(root, "osric", "Demirci Osric", "mini/character-worker", new Vector3(-12, 0, 2), 2, "mace");
         MakeNpc(root, "tilda", "Çoban Tilda", "mini/character-female-b", new Vector3(10, 0, -10), 5);
         MakeNpc(root, "edwin", "Rahip Edwin", "graveyard/character-keeper", new Vector3(2, 0, 12), 2);
-        MakeNpc(root, "halvard", "Reis Halvard", "mini/character-male-f", new Vector3(0, 0, 21), 0);
+        MakeNpc(root, "halvard", "Muhtar Bran Halvik", "mini/character-male-f", new Vector3(0, 0, 21), 0);
         for (int i = 0; i < 4; i++)
-            MakeNpc(root, "guard" + i, "Dunmere Muhafızı", "mini/character-soldier", new Vector3(-5 + i * 3.4f, 0, 17 - (i % 2) * 2), 1, "sword", true);
+            MakeNpc(root, "guard" + i, "Kültepe Muhafızı", "mini/character-soldier", new Vector3(-5 + i * 3.4f, 0, 17 - (i % 2) * 2), 1, "sword", true);
         string[] vm = { "mini/character-male-a", "mini/character-female-a", "mini/character-male-b", "mini/character-female-c", "mini/character-male-c" };
         string[] vn = { "Köylü Ama", "Köylü Hob", "Köylü Nell", "Köylü Pip", "Köylü Wat" };
         for (int i = 0; i < 5; i++) MakeNpc(root, "vil" + i, vn[i], vm[i], new Vector3((float)rng.NextDouble() * 40 - 20, 0, (float)rng.NextDouble() * 40 - 30), 8);
         if (Game.Flag("dunmere_hostile")) MakeDunmereHostile();
+        else MakeNpc(root, "mira", "Mira", "mini/character-female-b", new Vector3(-1.6f, 0, -12.8f), 1.5f).height = 1.28f;
     }
 
     public void MakeDunmereHostile()
@@ -945,6 +1043,7 @@ public class World : MonoBehaviour
         {
             var n = npcs[id];
             if (!n) continue;
+            if (id == "mira") { if (n.transform.IsChildOf(DunmereTransform)) { Destroy(n.gameObject); npcs.Remove(id); } continue; }
             if (id.StartsWith("guard"))
             {
                 var e = Enemy.Spawn("guard", n.transform.position, n.transform.parent, 1f);
@@ -974,11 +1073,8 @@ public class World : MonoBehaviour
             Place("castle/tower-square", root, Ground(b + new Vector3(-50, 0, s * 6)), 90, 7f);
         // han ve evler
         House(root, Ground(b + new Vector3(0, 0, 16)), 180, 6, 4, false, new Color(0.35f, 0.2f, 0.15f), rng, true);
-        var sp = Ground(b + new Vector3(0, 0, 10.55f)) + Vector3.up * 3.55f;
-        Gfx.Box(root, new Vector3(6.4f, 0.95f, 0.12f), root.InverseTransformPoint(sp), Gfx.DM("planks", new Color(0.75f, 0.6f, 0.5f)));
-        var sign = Gfx.Label(root, "YORGUN EJDER", Vector3.zero, new Color(1f, 0.86f, 0.5f), 0.15f);
-        sign.transform.position = sp - new Vector3(0, 0, 0.09f);
-        Destroy(sign.GetComponent<Billboard>()); sign.transform.rotation = Quaternion.identity;
+        NameBoard(root, Ground(b + new Vector3(0, 0, 10.5f)) + Vector3.up * 3.5f, "Yorgun Ejder", 4.6f);
+        HangSign(root, b + new Vector3(4.6f, 0, 8.6f), 90, "sign_inn"); HangSign(root, b + new Vector3(15.8f, 0, -7.6f), 0, "sign_trade");
         float[][] spots = { new float[] { -22, -14 }, new float[] { 22, -14 }, new float[] { -24, 12 }, new float[] { 24, 18 }, new float[] { 10, -32 }, new float[] { -10, -32 }, new float[] { 34, -2 }, new float[] { -34, 0 } };
         var roofs = new[] { new Color(0.72f, 0.28f, 0.25f), new Color(0.3f, 0.6f, 0.55f), new Color(0.3f, 0.35f, 0.6f) };
         foreach (var s in spots)
@@ -1005,11 +1101,12 @@ public class World : MonoBehaviour
         }
         MakeNpc(root, "greta", "Hancı Greta", "mini/character-female-e", new Vector3(0, 0, 7.6f), 0);
         MakeNpc(root, "fenwick", "Tüccar Fenwick", "mini/character-male-c", new Vector3(13, 0, -4), 0);
-        MakeNpc(root, "vguard0", "Varnhold Muhafızı", "mini/character-knight", new Vector3(-46, 0, 3), 0, "sword", true);
-        MakeNpc(root, "vguard1", "Varnhold Muhafızı", "mini/character-knight", new Vector3(-46, 0, -3), 0, "sword", true);
+        MakeNpc(root, "vguard0", "Halden Muhafızı", "mini/character-knight", new Vector3(-46, 0, 3), 0, "sword", true);
+        MakeNpc(root, "vguard1", "Halden Muhafızı", "mini/character-knight", new Vector3(-46, 0, -3), 0, "sword", true);
         string[] tm = { "mini/character-male-d", "mini/character-female-f", "mini/character-male-b", "mini/character-female-a", "mini/character-male-a" };
         string[] tn = { "Kasabalı Ivo", "Kasabalı Rena", "Ozan Lior", "Kasabalı Dagny", "Yaşlı Corm" };
         for (int i = 0; i < 5; i++) MakeNpc(root, "town" + i, tn[i], tm[i], new Vector3((float)rng.NextDouble() * 50 - 25, 0, (float)rng.NextDouble() * 33 - 28), 10);
+        Main.I.story.C1Town(root);
     }
 
     // ---------------------------------------------------------------- Gözcü Kulesi
@@ -1040,6 +1137,7 @@ public class World : MonoBehaviour
         Enemy.Spawn("zombie", Ground(b + new Vector3(-8, 0, -4)) + Vector3.up * 0.2f, root, 1.1f);
         var boss = Enemy.Spawn("draugr", Ground(b + new Vector3(0, 0, -8)) + Vector3.up * 0.2f, root, 1f);
         boss.tag2 = "tower_boss";
+        Main.I.story.C1Tower(root);
     }
 
     // ---------------------------------------------------------------- Haydut kampı
@@ -1064,6 +1162,7 @@ public class World : MonoBehaviour
         Set("craft", "cooking_cauldron", root, Vector3.zero, 30, false); Set("props", "bench_wood", root, new Vector3(2.4f, 0, 0.8f), 75); Set("props", "wooden_log", root, new Vector3(-0.6f, 0, -2.6f), 95); Set("tavern", "sack_2", root, new Vector3(-4.4f, 0, 3.4f), 0, false); Set("tavern", "barrel", root, new Vector3(-4.6f, 0, 4.5f), 0); Set("props", "cart", root, new Vector3(7, 0, -9), 130);
         Prop.Chest(root, Ground(b + new Vector3(-3, 0, 4)), 20, new List<InvEntry> { new() { id = "note_bandit", n = 1 }, new() { id = "potion_heal", n = 2 }, new() { id = "bow_long", n = 1 }, new() { id = "arrows", n = 1 } }, 65, "Haydut Sandığı");
         for (int i = 0; i < 4; i++) Enemy.Spawn("bandit", Ground(b + new Vector3((float)rng.NextDouble() * 12 - 6, 0, (float)rng.NextDouble() * 12 - 6)) + Vector3.up * 0.2f, root, 1f);
+        Main.I.story.C1Camp(root);
     }
 
     void BuildShrine(Transform root)

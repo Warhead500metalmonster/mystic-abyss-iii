@@ -42,7 +42,7 @@ public class SpellDef
 
 public static class Data
 {
-    public const string VERSION = "0.3.0";
+    public const string VERSION = "0.4.0";
 
     public static readonly string[] ATTRS = { "STR", "DEX", "CON", "INT", "WIS", "CHA" };
     public static readonly Dictionary<string, string> ATTR_NAMES = new() {
@@ -142,7 +142,9 @@ public static class Data
         E(new EnemyDef { id = "crawler", name = "Kalp Kurtçuğu", hp = 30, dmg = 7, speed = 4.2f, reach = 1.7f, rate = 1.1f, model = "proc:crawler", loot = new[] { ("abyss_shard", 0.35f) } });
         E(new EnemyDef { id = "wolf", name = "Kurt", hp = 34, dmg = 7, speed = 6.4f, reach = 1.7f, rate = 1.0f, model = "proc:wolf", loot = new[] { ("pelt", 0.8f) } });
         E(new EnemyDef { id = "bandit", name = "Haydut", hp = 55, dmg = 10, speed = 4.3f, reach = 2.2f, rate = 1.3f, model = "mini/character-raider", goldMin = 5, goldMax = 30, loot = new[] { ("potion_heal", 0.3f), ("bread", 0.4f), ("axe_war", 0.12f), ("armor_chain", 0.06f), ("dagger_glass", 0.04f) } });
-        E(new EnemyDef { id = "guard", name = "Dunmere Muhafızı", hp = 80, dmg = 12, speed = 5.0f, reach = 2.4f, rate = 1.3f, model = "mini/character-soldier", goldMin = 10, goldMax = 25, loot = new[] { ("sword_steel", 0.3f), ("armor_chain", 0.2f) } });
+        E(new EnemyDef { id = "guard", name = "Kültepe Muhafızı", hp = 80, dmg = 12, speed = 5.0f, reach = 2.4f, rate = 1.3f, model = "mini/character-soldier", goldMin = 10, goldMax = 25, loot = new[] { ("sword_steel", 0.3f), ("armor_chain", 0.2f) } });
+        E(new EnemyDef { id = "imperial", name = "İmparatorluk Askeri", hp = 62, dmg = 9, speed = 4.4f, reach = 2.3f, rate = 1.5f, model = "mini/character-knight", goldMin = 8, goldMax = 20, loot = new[] { ("sword_steel", 0.2f), ("potion_heal", 0.3f) } });
+        E(new EnemyDef { id = "rahip", name = "Kara Rahip", hp = 70, dmg = 10, speed = 4.4f, reach = 2.1f, rate = 1.1f, model = "mini/character-rahip", goldMin = 60, goldMax = 90, loot = new[] { ("potion_mana", 1f), ("abyss_shard", 1f) } });
         E(new EnemyDef { id = "draugr", name = "Kule Muhafızı", hp = 120, dmg = 15, speed = 3.6f, reach = 2.4f, rate = 1.5f, model = "graveyard/character-vampire", goldMin = 30, goldMax = 60, scale = 1.3f, loot = new[] { ("sword_abyss", 1f), ("gem_ruby", 0.6f) } });
         E(new EnemyDef { id = "zombie", name = "Çürümüş Ölü", hp = 50, dmg = 9, speed = 2.6f, reach = 2.0f, rate = 1.6f, model = "graveyard/character-zombie", goldMin = 0, goldMax = 5, loot = new[] { ("bone", 0.5f) } });
     }
@@ -151,8 +153,8 @@ public static class Data
     static void E(EnemyDef d) { ENEMIES[d.id] = d; }
 
     public static readonly Dictionary<string, string> NOTES = new() {
-        { "note_dead", "Tobin'e,\n\nOtuzuncu kattayız. Kalp burada, duvarların içinde atıyor. Dördümüzden ikimiz kaldı.\n\nYaşlılar derdi ki: 'Kalp susarsa merdiven yeniden yüzeye açılır.' Eğer bu mektup sana ulaşırsa, ben başaramamışım demektir.\n\nDunmere'ye dönme. Oradakiler Uçurumdan dönen hiç kimseyi affetmez.\n\n— Ardan" },
-        { "note_bandit", "Reis'in adamlarına söyle: yolda uçurumdan çıkan biri görülürse dokunmasınlar, BİZE getirsinler. Kara Rahip iyi altın veriyor.\n— K." },
-        { "note_hermit", "Yüz yıl önce Kral Aldren'in büyücüleri dağın altındaki kuyuyu 'Kalp' için açtılar. Kalbin atışını dinlemek istediler; o da onları dinledi.\n\nUçurum bir yara değil, bir kapı. Ve her kapının iki tarafı vardır.\n\nKalp öldü mü? Hayır. Kalp bir efendiye hizmet ediyordu. Yolu kapatmak isteyen, Aldren'in mührünü bulmalı. Mühür, Gümüş Tepe'nin ötesinde, Taçsız Şehir'de...\n\n(Sayfanın geri kalanı yırtılmış.)" },
+        { "note_dead", "Tobin'e,\n\nOtuzuncu kattayız. Kalp burada, duvarların içinde atıyor. Dördümüzden ikimiz kaldı.\n\nYaşlılar derdi ki: 'Kalp susarsa merdiven yeniden yüzeye açılır.' Eğer bu mektup sana ulaşırsa, ben başaramamışım demektir.\n\nKültepe'ye dönme. Oradakiler Uçurumdan dönen hiç kimseyi affetmez.\n\n— Ardan" },
+        { "note_bandit", "Muhtar'ın adamlarına söyle: yolda uçurumdan çıkan biri görülürse dokunmasınlar, BİZE getirsinler. Kara Rahip iyi altın veriyor.\n— K." },
+        { "note_hermit", "Yüz yıl önce Kral Aldren'in büyücüleri kuyuyu açmış derler. Meclis arşivinde yirmi yıl çalıştım. O yıla ait tek bir kazı kaydı yok. Bir tane bile.\n\nKapının taşı ise en az bin dokuz yüz yaşında. Harç yok, oyuk yok. Taşın kendisi bir cümle. Onu yazan halkın adı: SERETH.\n\nBirisi hepimize yalan söylüyor.\n\nAşağıdaki Kalp bir canavar değil. Bir şeyi TUTUYOR.\n\nAynaya bakma. Kırdım, yine de orada.\n\n(Son sayfa yırtılmış.)" },
     };
 }

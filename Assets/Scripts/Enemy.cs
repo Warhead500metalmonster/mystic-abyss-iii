@@ -74,7 +74,7 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
     {
         float dt = Time.deltaTime;
         var pl = PlayerController.I;
-        if (dead || pl == null) return;
+        if (dead || pl == null) return; if (freeze > 0) { freeze -= dt; return; }
         Vector3 toP = pl.transform.position - transform.position;
         float dist = toP.magnitude;
         if (dist > 120 && !aggro) return;
@@ -176,15 +176,17 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
             pl.TakeDamage(d.dmg * levelMult * Random.Range(0.85f, 1.15f), transform.position);
     }
 
+    float freeze; public void Freeze(float s) { freeze = s; if (cm) cm.hold = s; }
+    public string ShownName => d.name; public void Stagger(float s) { if (dead) return; stun = Mathf.Max(stun, s); atkT = -1; }
     public void Hurt(float dmg, Vector3 from, bool power)
     {
         if (dead) return;
-        hp -= dmg; flash = 0.15f; if (Random.value < 0.5f) Sfx.PlayAt(Voice, transform.position, Random.Range(1.05f, 1.25f));
+        dmg *= Cfg.dmgOut; hp -= dmg; flash = 0.15f; if (Random.value < 0.5f) Sfx.PlayAt(Voice, transform.position, Random.Range(1.05f, 1.25f));
         Alert();
         Vector3 kb = transform.position - from; kb.y = 0;
-        vel += kb.normalized * (power ? 9 : 4); kick = Phys.Kick(kb, power, dmg); if (cm) cm.Flinch(kb, power ? 1 : 0.55f);
-        HitFx.Spawn(transform.position + Vector3.up * cc.height * 0.65f, kind == "skeleton" ? new Color(0.85f, 0.8f, 0.68f) : kind == "crawler" ? new Color(0.6f, 0.15f, 0.7f) : new Color(0.45f, 0.04f, 0.03f), kb);
-        if (power) { stun = 0.6f; atkT = -1; }
+        vel += kb.normalized * (power ? 12 : 6.5f); kick = Phys.Kick(kb, power, dmg); if (cm) cm.Flinch(kb, power ? 1 : 0.75f);
+        HitFx.Spawn(transform.position + Vector3.up * cc.height * 0.65f, kind == "skeleton" ? new Color(0.85f, 0.8f, 0.68f) : kind == "crawler" ? new Color(0.6f, 0.15f, 0.7f) : new Color(0.45f, 0.04f, 0.03f), kb, power ? 24 : 14);
+        if (power) { stun = 0.75f; atkT = -1; } else stun = Mathf.Max(stun, 0.2f);
         DmgNumber.Show(transform.position + Vector3.up * (cc.height + 0.2f), dmg);
         if (hp <= 0) Die();
     }
@@ -254,6 +256,7 @@ public class DmgNumber : MonoBehaviour
     float t; TextMesh tm; Vector3 start;
     public static void Show(Vector3 pos, float dmg)
     {
+        if (!Cfg.dmgNumbers) return;
         var tm = Gfx.Label(null, Mathf.RoundToInt(dmg).ToString(), pos + new Vector3(Random.Range(-0.3f, 0.3f), 0, 0), new Color(1, 0.85f, 0.5f), 0.04f);
         var d = tm.gameObject.AddComponent<DmgNumber>();
         d.tm = tm; d.start = tm.transform.position;

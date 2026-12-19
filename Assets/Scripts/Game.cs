@@ -45,6 +45,15 @@ public static class Game
     public static void Msg(string t) => Message?.Invoke(t);
     public static void Changed_() => Changed?.Invoke();
 
+    // sol ele alınan büyü; sağ tıkla yapılır
+    public static string LeftSpell
+    {
+        get => flags.TryGetValue("lh_spell", out var v) && v is int i && i > 0 && i <= spells.Count ? spells[i - 1] : "";
+        set => flags["lh_spell"] = value == "" ? 0 : spells.IndexOf(value) + 1;
+    }
+    static int Pick(string k) => flags.TryGetValue("lv_" + k, out var v) && v is int i ? i : 0;
+    public static float SpellCost(string id) { var s = Data.SPELLS[id]; return s.cost * (Perks.Has(s.skill + "1") ? 0.75f : 1); }
+
     public static bool Flag(string k) => flags.TryGetValue(k, out var v) && v is bool b && b;
     public static void SetFlag(string k, object v = null) { flags[k] = v ?? true; }
 
@@ -100,6 +109,7 @@ public static class Game
         mpMax = 20 + attrs["INT"] * 1.1f + attrs["WIS"] * 0.4f;
         spMax = 70 + attrs["CON"] * 0.6f + attrs["DEX"] * 0.3f;
         if (eqArmor != "") mpMax += Data.ITEMS[eqArmor].mana;
+        hpMax += Pick("CAN") * 8 + (Perks.Has("athletics3") ? 30 : 0); mpMax += Pick("MANA") * 8; spMax += Pick("DAYANIKLILIK") * 8;
         hp = Mathf.Min(hp, hpMax); mp = Mathf.Min(mp, mpMax); sp = Mathf.Min(sp, spMax);
         Changed_();
     }
@@ -118,13 +128,12 @@ public static class Game
         if (after > before)
         {
             Msg($"{Data.SKILL_NAMES[s]} becerin yükseldi: {after}");
-            if (majors.Contains(s))
             {
                 levelProgress++;
                 if (levelProgress >= 6)
                 {
                     levelProgress = 0; pendingLevels++;
-                    Msg("Seviye atlamaya hazırsın! [L] tuşuna bas.");
+                    UI.I?.Banner("SEVİYE ATLADIN", Cfg.Keys("Beceriler menüsünü aç  [L]"));
                     LevelReady?.Invoke();
                 }
             }
@@ -138,7 +147,6 @@ public static class Game
         pendingLevels--; level++;
         attrs[a] += 5; attrs[b] += 3;
         Recalc(); hp = hpMax;
-        Msg($"{level}. seviyeye ulaştın.");
         Changed_();
     }
 
@@ -208,21 +216,22 @@ public static class Game
     {
         var w = Weapon();
         float d = w.dmg * (0.6f + attrs["STR"] / 120f) * (0.75f + Skill("melee") / 100f);
+        if (Perks.Has("melee1")) d *= 1.2f; if (Perks.Has("melee2")) d *= 1.2f;
         return power ? d * 1.9f : d;
     }
     public static float BowDamage(float draw) =>
-        Weapon().dmg * (0.5f + attrs["DEX"] / 140f) * (0.75f + Skill("archery") / 100f) * Mathf.Lerp(0.35f, 1.2f, draw);
+        (Perks.Has("archery1") ? 1.2f : 1) * Weapon().dmg * (0.5f + attrs["DEX"] / 140f) * (0.75f + Skill("archery") / 100f) * Mathf.Lerp(0.35f, 1.2f, draw);
 
     public static float SpellPower(string sid)
     {
         var s = Data.SPELLS[sid];
         float m = Weapon().magic;
-        if (s.dmg > 0) return s.dmg * (0.6f + attrs["INT"] / 110f) * (0.75f + Skill("destruction") / 100f) * m;
-        return s.heal * (0.6f + attrs["WIS"] / 110f) * (0.75f + Skill("restoration") / 100f) * m;
+        if (s.dmg > 0) return s.dmg * (0.6f + attrs["INT"] / 110f) * (0.75f + Skill("destruction") / 100f) * m * (Perks.Has("destruction2") ? 1.25f : 1);
+        return s.heal * (0.6f + attrs["WIS"] / 110f) * (0.75f + Skill("restoration") / 100f) * m * (Perks.Has("restoration3") ? 1.5f : 1);
     }
 
     public static float CarryWeight() { float t = 0; foreach (var e in inv) t += Data.ITEMS[e.id].w * e.n; return t; }
-    public static float CarryMax() => 60 + attrs["STR"] * 1.5f;
+    public static float CarryMax() => (Perks.Has("athletics1") ? 40 : 0) + 60 + attrs["STR"] * 1.5f;
 
     // ---------------- görevler ----------------
     public static void SetQuest(string id, string title, string text, Vector3? target = null, bool done = false)

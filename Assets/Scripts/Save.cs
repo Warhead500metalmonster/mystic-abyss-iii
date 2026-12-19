@@ -47,6 +47,7 @@ public static class Save
     // Zindan ve yerleşimler her seferinde aynı sırayla kurulur: kimlik = bölge + sıra numarası.
     static string scope; static int scopeN;
     public static readonly Dictionary<string, ObjSave> world = new();
+    public static float Played => played;
     public static void Begin(string s) { scope = s; scopeN = 0; }
     public static string NextId() => scope == null ? "" : scope + ":" + scopeN++;
     public static void End(Transform root)

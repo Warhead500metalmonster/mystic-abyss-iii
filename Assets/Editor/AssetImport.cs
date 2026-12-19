@@ -16,6 +16,7 @@ public class AssetImport : AssetPostprocessor
     {
         var ti = (TextureImporter)assetImporter;
         string p = assetPath.Replace('\\', '/');
+        if (p.Contains("/UI/Icons/")) { ti.isReadable = true; ti.mipmapEnabled = false; ti.filterMode = FilterMode.Point; ti.textureCompression = TextureImporterCompression.Uncompressed; ti.npotScale = TextureImporterNPOTScale.None; ti.alphaIsTransparency = true; }
         if (p.Contains("/Resources/Tex/"))
         {
             bool veg = p.Contains("/Tex/Veg/");

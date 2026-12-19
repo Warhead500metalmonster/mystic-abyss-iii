@@ -61,7 +61,7 @@ public class Projectile : MonoBehaviour
             if (e != null && !e.Dead)
             {
                 float d = dmg;
-                if (e.IsUnaware() && sneakMult > 1) { d *= sneakMult; Game.Msg("Gizli atış! x2"); Game.UseSkill("sneak", 1.5f); }
+                if (e.IsUnaware() && sneakMult > 1) { d *= sneakMult; Game.Msg($"{sneakMult:0} kat hasarlı gizli atış!"); Game.UseSkill("sneak", 1.5f); }
                 e.Hurt(d, p - vel.normalized * 3, false);
                 if (kind != "arrow" && PlayerController.I) PlayerController.I.RecordSpellHit();
                 Sfx.PlayAt("hit", p); if (kind == "arrow") { Destroy(gameObject); return; }

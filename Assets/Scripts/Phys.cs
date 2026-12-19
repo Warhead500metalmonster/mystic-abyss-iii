@@ -66,6 +66,12 @@ public class Ragdoll : MonoBehaviour
         }
         return l;
     }
+    static List<D> Monk()
+    {
+        var l = new List<D> { new("Hips", "Spine1", 0.26f, null, 0, 0, 0, 14), new("Spine1", "Head", 0.3f, "Hips", -30, 45, 25, 22), new("Head", null, 0.22f, "Spine1", -40, 40, 30, 6) };
+        foreach (var s in new[] { "_L", "_R" }) { l.Add(new("Arm" + s, "ForeArm" + s, 0.11f, "Spine1", -85, 85, 75, 3)); l.Add(new("ForeArm" + s, "Hand" + s, 0.09f, "Arm" + s, -8, 115, 12, 2.5f)); l.Add(new("UpLeg" + s, "Leg" + s, 0.15f, "Hips", -30, 85, 35, 8)); l.Add(new("Leg" + s, "Foot" + s, 0.12f, "UpLeg" + s, -110, 8, 8, 5)); }
+        return l;
+    }
     static List<D> Wolf()
     {
         var l = new List<D> { new("Bone", "Neck1", 0.5f, null, 0, 0, 0, 26), new("Neck1", "Head", 0.34f, "Bone", -40, 40, 35, 6), new("Head", null, 0.28f, "Neck1", -35, 35, 30, 4), new("Tail1", "Tail3", 0.14f, "Bone", -50, 50, 45, 1.5f) };
@@ -82,9 +88,9 @@ public class Ragdoll : MonoBehaviour
     public static Ragdoll Make(RigModel r, string kind, Vector3 vel)
     {
         var g = r.gameObject.AddComponent<Ragdoll>(); var map = new Dictionary<string, Rigidbody>(); Physics.SyncTransforms();
-        foreach (var d in kind switch { "wolf" => Wolf(), "rat" => Rat(), _ => Human() })
+        foreach (var d in kind switch { "wolf" => Wolf(), "rat" => Rat(), _ => r.Bone("Hips") ? Monk() : Human() })
         {
-            var b = r.Bone(d.bone); if (!b) continue; b.gameObject.layer = Phys.RAG;
+            var b = r.Bone(d.bone); if (!b || d.par != null && !map.ContainsKey(d.par)) continue; b.gameObject.layer = Phys.RAG;
             Vector3 e = d.end != null && r.Bone(d.end) ? b.InverseTransformPoint(r.Bone(d.end).position) : b.InverseTransformDirection(kind is "wolf" or "rat" ? r.transform.forward : b.parent ? (b.position - b.parent.position).normalized : Vector3.up) * 0.42f;
             int ax = Mathf.Abs(e.x) > Mathf.Abs(e.y) ? Mathf.Abs(e.x) > Mathf.Abs(e.z) ? 0 : 2 : Mathf.Abs(e.y) > Mathf.Abs(e.z) ? 1 : 2;
             var c = b.gameObject.AddComponent<CapsuleCollider>(); c.direction = ax; c.radius = d.r; c.center = e * 0.5f; c.height = e.magnitude + d.r * 0.9f;
@@ -93,6 +99,7 @@ public class Ragdoll : MonoBehaviour
             var j = b.gameObject.AddComponent<CharacterJoint>(); j.connectedBody = map[d.par]; j.axis = b.InverseTransformDirection(r.transform.right); j.swingAxis = b.InverseTransformDirection(r.transform.forward);
             j.lowTwistLimit = new SoftJointLimit { limit = d.lo }; j.highTwistLimit = new SoftJointLimit { limit = d.hi }; j.swing1Limit = new SoftJointLimit { limit = d.sw }; j.swing2Limit = new SoftJointLimit { limit = d.sw * 0.7f }; j.enableProjection = true; j.enablePreprocessing = false;
         }
+        if (!g.main) { g.main = r.transform; g.enabled = false; return g; }
         float baseY = g.main.position.y;
         foreach (var rb in g.rbs) { float up = Mathf.Clamp(rb.worldCenterOfMass.y - baseY, -0.8f, 0.8f); rb.linearVelocity = vel * (0.75f + up * 0.55f); rb.angularVelocity = Vector3.Cross(Vector3.up, vel) * 0.45f + Random.insideUnitSphere * 1.5f; }
         return g;
@@ -149,14 +156,16 @@ public class PhysProp : MonoBehaviour, IInteractable
 public class HitFx : MonoBehaviour
 {
     readonly List<(Transform t, Vector3 v)> bits = new(); float life;
-    public static void Spawn(Vector3 p, Color c, Vector3 dir, int n = 7)
+    public static void Spawn(Vector3 p, Color c, Vector3 dir, int n = 7, bool spark = false)
     {
         var f = new GameObject("HitFx").AddComponent<HitFx>(); f.transform.position = p;
-        for (int i = 0; i < n; i++) { float s = Random.Range(0.025f, 0.055f); var b = Gfx.Box(f.transform, Vector3.one * s, Vector3.zero, c, Random.insideUnitSphere * 180).transform; f.bits.Add((b, dir.normalized * Random.Range(0.8f, 2.6f) + Random.insideUnitSphere * 1.6f + Vector3.up * 1.4f)); }
+        for (int i = 0; i < n; i++) { float s = Random.Range(0.025f, 0.055f) * (spark ? 0.5f : n > 12 ? 1.15f : 1); var b = Gfx.Box(f.transform, Vector3.one * s, Vector3.zero, c, Random.insideUnitSphere * 180).transform; f.bits.Add((b, dir.normalized * Random.Range(0.8f, 2.6f) + Random.insideUnitSphere * 1.6f + Vector3.up * 1.4f)); }
+        // çarpma anının kısa parlaması
+        if (Cfg.halo > 0) { var l = Gfx.PointLight(f.transform, Vector3.zero, spark ? new Color(1, 0.7f, 0.35f) : new Color(1, 0.5f, 0.4f), spark ? 2.2f : 1.3f, 3.5f, false, 0); Destroy(l.gameObject, 0.07f); }
     }
     void Update()
     {
         life += Time.deltaTime; for (int i = 0; i < bits.Count; i++) { var (t, v) = bits[i]; v.y -= 11 * Time.deltaTime; t.position += v * Time.deltaTime; bits[i] = (t, v); }
-        if (life > 0.55f) Destroy(gameObject);
+        if (life > 0.8f) Destroy(gameObject);
     }
 }

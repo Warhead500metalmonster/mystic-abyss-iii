@@ -42,13 +42,13 @@ public static partial class Gfx
     // birinci şahıs el ve ön kol: yumruk orijinde (kabza +Y boyunca), kol -Z'ye uzanır
     public static GameObject Arm(Transform parent, Look o, bool left)
     {
-        var L = new Loft(); var w = Loft.W(0); Rect rArm = Skin.Uv(Skin.ARM), rH = Skin.Uv(o.gloves ? Skin.LEATHER : Skin.FLESH), rLea = Skin.Uv(Skin.LEATHER); int s = left ? -1 : 1;
+        var L = new Loft(); var LS = new Loft(); var w = Loft.W(0); Rect rArm = Skin.Uv(Skin.ARM), rH = Skin.Uv(o.gloves ? Skin.LEATHER : Skin.FLESH), rLea = Skin.Uv(Skin.LEATHER); int s = left ? -1 : 1;
         var back = Quaternion.Euler(-90, 0, 0); // halka ekseni +Y -> -Z
         bool robe = o.wear == Wear.Robe;
-        L.Tube(new[] { Loft.R(0.03f, 0.023f, 0.029f, 0.029f, w), Loft.R(0.07f, 0.025f, 0.026f, 0.026f, w), Loft.R(0.12f, 0.028f, 0.028f, 0.028f, w) }, 8, rH, new Vector3(0.012f * s, 0, 0), back);
+        LS.Tube(new[] { Loft.R(0.03f, 0.023f, 0.029f, 0.029f, w), Loft.R(0.07f, 0.025f, 0.026f, 0.026f, w), Loft.R(0.12f, 0.028f, 0.028f, 0.028f, w) }, 8, rH, new Vector3(0.012f * s, 0, 0), back);
         float c = robe ? 0.055f : 0.036f;
-        L.Tube(new[] { Loft.R(0.1f, 0.025f, 0.025f, 0.025f, w, 0, 0), Loft.R(0.094f, c, c, c, w, 0, 0.02f), Loft.R(0.2f, c + 0.006f, c + 0.006f, c + 0.006f, w, 0, 0.2f), Loft.R(0.34f, c + 0.018f, c + 0.016f, c + 0.016f, w, 0, 0.4f), Loft.R(0.6f, c + 0.02f, c + 0.02f, c + 0.02f, w, 0, 0.8f), Loft.R(1.3f, c + 0.03f, c + 0.03f, c + 0.03f, w, 0, 1) }, 10, rArm, new Vector3(0.012f * s, 0, 0), back);
-        if (!robe) L.Tube(new[] { Loft.R(0.098f, c - 0.004f, c - 0.004f, c - 0.004f, w), Loft.R(0.1f, c + 0.005f, c + 0.005f, c + 0.005f, w), Loft.R(0.19f, c + 0.011f, c + 0.011f, c + 0.011f, w), Loft.R(0.194f, c, c, c, w) }, 10, rLea, new Vector3(0.012f * s, 0, 0), back); // bileklik
+        LS.Tube(new[] { Loft.R(0.1f, 0.025f, 0.025f, 0.025f, w, 0, 0), Loft.R(0.094f, c, c, c, w, 0, 0.02f), Loft.R(0.2f, c + 0.006f, c + 0.006f, c + 0.006f, w, 0, 0.2f), Loft.R(0.34f, c + 0.018f, c + 0.016f, c + 0.016f, w, 0, 0.4f), Loft.R(0.6f, c + 0.02f, c + 0.02f, c + 0.02f, w, 0, 0.8f), Loft.R(1.3f, c + 0.03f, c + 0.03f, c + 0.03f, w, 0, 1) }, 10, rArm, new Vector3(0.012f * s, 0, 0), back);
+        if (!robe) LS.Tube(new[] { Loft.R(0.098f, c - 0.004f, c - 0.004f, c - 0.004f, w), Loft.R(0.1f, c + 0.005f, c + 0.005f, c + 0.005f, w), Loft.R(0.19f, c + 0.011f, c + 0.011f, c + 0.011f, w), Loft.R(0.194f, c, c, c, w) }, 10, rLea, new Vector3(0.012f * s, 0, 0), back); // bileklik
         var q = Quaternion.Euler(13, 0, 0); Vector3 P(float x, float y, float z) => q * new Vector3(x * s, y, z);
         L.Ell(P(0.022f, 0, -0.008f), new Vector3(0.019f, 0.045f, 0.036f), rH, w, q, 8, 4);
         for (int i = 0; i < 4; i++)
@@ -59,6 +59,8 @@ public static partial class Gfx
         L.Path(new[] { P(0.022f, 0.03f, -0.026f), P(0.002f, 0.044f, -0.026f), P(-0.018f, 0.05f, -0.004f), P(-0.022f, 0.052f, 0.014f) }, f => 0.0125f, 6, rH, f => w);
         var g = new GameObject("ArmMesh"); g.transform.SetParent(parent, false);
         g.AddComponent<MeshFilter>().sharedMesh = L.Build(false); g.AddComponent<MeshRenderer>().sharedMaterial = MatTex(PaintHuman(o), Color.white);
+        // kol ayrı parça: silah dönerken omza doğru uzanmaya devam eder
+        var sl = new GameObject("Sleeve"); sl.transform.SetParent(parent, false); sl.AddComponent<MeshFilter>().sharedMesh = LS.Build(false); sl.AddComponent<MeshRenderer>().sharedMaterial = g.GetComponent<MeshRenderer>().sharedMaterial;
         return g;
     }
 

@@ -12,7 +12,7 @@ public class DNode
 }
 
 // Hikâye yönetmeni: prologue akışı, diyaloglar, kontrol noktaları, demo sonu.
-public class Story : MonoBehaviour
+public partial class Story : MonoBehaviour
 {
     public string stage = "none";
     public bool busy;
@@ -129,6 +129,7 @@ public class Story : MonoBehaviour
     {
         var p = P;
         if (p == null || p.dead) return;
+        C1Tick();
         switch (stage)
         {
             case "surface":
@@ -173,7 +174,7 @@ public class Story : MonoBehaviour
         if ((stage == "surface" || stage == "village_arrive") && W != null && n.transform.IsChildOf(W.DunmereTransform))
         {
             var b = N("bram");
-            if (n != b && b) n.Say("Bram! Buraya gel, bir yabancı var!", 2.5f);
+            if (n != b && b && n.npcId != "mira") n.Say("Bram! Buraya gel, bir yabancı var!", 2.5f);
             BramTalk();
             return;
         }
@@ -181,15 +182,17 @@ public class Story : MonoBehaviour
         {
             case "greta": Greta(n); return;
             case "fenwick": Fenwick(n); return;
+            case "mira": if (stage == "free") { MiraTalk(n); return; } break;
+            case "rahip": RahipTalk(n); return;
         }
         StartCoroutine(SmallTalk(n));
     }
 
     static readonly string[] RUMORS = {
-        "Dunmere'de bir günahkâr aranıyormuş, uçurumdan çıkmış diyorlar. Masal işte.",
+        "Kültepe'de bir günahkâr aranıyormuş, uçurumdan çıkmış diyorlar. Masal işte.",
         "Gece yolda yürüme. Kurtlar bu yıl çok aç.",
         "Batıdaki kuleden geceleri mavi ışıklar görünüyor.",
-        "Varnhold, Reis Halvard'ın sözünü dinlemez. Burada herkes kendi işine bakar.",
+        "Halden Geçidi, Muhtar Halvik'in sözünü dinlemez. Burada herkes kendi işine bakar.",
         "Haydutlar yol ayrımının doğusunda kamp kurmuş. Muhafızlar korkudan gitmiyor.",
         "Kara Çukur yüz yıldır sessiz değildi. Ama son haftalarda... yer sarsılmaz oldu.",
         "Yol ayrımındaki sunakta dua etmeyi unutma. Yaralarını sarar.",
@@ -210,7 +213,7 @@ public class Story : MonoBehaviour
         stage = "bram_talk";
         string nm = Game.pname;
         RunDialog(new() {
-            { "a", Ask("bram", "Dur orada, yabancı! Seni daha önce hiç görmedim. Üstün başın toz toprak, gözlerin... tanrılar aşkına, sen nereden geliyorsun?",
+            { "a", Ask("bram", "Dur orada, yabancı! Seni daha önce hiç görmedim. Üstün başın toz toprak, gözlerin... Alev aşkına, sen nereden geliyorsun?",
                 ("Güneydeki ormandan, taşlık bir mağaradan çıktım.", "cave", null), ("Uçurumdan çıktım. Kara Çukur'dan.", "truth", null), ("Bu seni ilgilendirmez.", "rude", null)) },
             { "rude", Ask("bram", "Bu köyde her yabancı beni ilgilendirir. Elimdeki balta ağaç kesmek için ama başka işlere de yarar. Soruyorum yine: nereden geldin?",
                 ("Güneydeki bir mağaradan.", "cave", null), ("Uçurumdan.", "truth", null)) },
@@ -221,7 +224,8 @@ public class Story : MonoBehaviour
             { "truth2", Ask("bram", "Adın ne senin, yabancı?", ($"Adım {nm}.", "name", null), ("Adımın bir önemi yok.", "noname", null)) },
             { "name", Line("bram", $"{nm}... Uçurumdan çıkan {nm}. Marta! Osric! Tilda! Rahip Edwin! Çabuk buraya gelin!") },
             { "noname", Line("bram", "Adı bile olmayan biri, demek. Marta! Osric! Tilda! Rahip Edwin! Çabuk buraya gelin!") },
-        }, "a", N("bram"), () => StartCoroutine(DebateCo()));
+            { "m", Line("mira", "Baba! Baba, dinle. İçinde... aynı ses var.", "a") },
+        }, N("mira") ? "m" : "a", N("bram"), () => StartCoroutine(DebateCo()));
     }
 
     IEnumerator DebateCo()
@@ -257,8 +261,8 @@ public class Story : MonoBehaviour
             { "7", Line("tilda", "Sarsıntılar kesildi, evet... ama koyunlarım üç gecedir ahırdan çıkmıyor! Hayvanlar bir şey seziyor!", "8") },
             { "8", Line("marta", "Onu buradan kovalım, hemen! Çocuklarımızı uzak tutalım!", "9") },
             { "9", Line("osric", "Ya doğru söylüyorsa? Ya bize yüz yıllık bir laneti bitirdiğini söylemeye geldiyse?", "10") },
-            { "10", Line("bram", "Yeter! Bu karar bizim değil. Onu Reis Halvard'a götürelim. Reis karar versin.", "11") },
-            { "11", Line("edwin", "Evet. Reis karar versin. Yabancı, bizimle geleceksin. Kılıcını kınında tut.") },
+            { "10", Line("bram", "Yeter! Bu karar bizim değil. Onu Muhtar Halvik'e götürelim. Muhtar karar versin.", "11") },
+            { "11", Line("edwin", "Evet. Muhtar karar versin. Yabancı, bizimle geleceksin. Kılıcını kınında tut.") },
         }, "1", null, ToHall);
     }
 
@@ -267,7 +271,7 @@ public class Story : MonoBehaviour
         stage = "to_hall";
         P.cineLook = null;
         HallWalk();
-        Game.SetQuest("prologue", "Uçurumdan Çıkış", "Köylülerle birlikte Reis Halvard'ın konağına git.", D(new Vector3(0, 0, 13)));
+        Game.SetQuest("prologue", "Uçurumdan Çıkış", "Köylülerle birlikte Muhtar Halvik'in konağına git.", D(new Vector3(0, 0, 13)));
     }
 
     void HallWalk()
@@ -284,22 +288,22 @@ public class Story : MonoBehaviour
         var h = N("halvard");
         if (h) { h.WalkTo(W.Ground(D(new Vector3(0, 0, 18.2f))), 1.2f); h.faceNode = p.transform; }
         foreach (var n in W.npcs.Values) if (n && n.transform.IsChildOf(W.DunmereTransform)) n.faceNode = p.transform;
-        int spch = Game.Skill("speech") + Game.attrs["CHA"] / 5;
+        int spch = Game.Skill("speech") + Game.attrs["CHA"] / 5 + (Perks.Has("speech2") ? 15 : 0);
         string nm = Game.pname;
         RunDialog(new() {
             { "1", Ask("halvard", "Demek Bram'ın bahsettiği yabancı sensin. Uçurumdan geldiğini söylüyorlar.",
                 ("Doğru. Uçurumun Kalbi'ni öldürdüm ve yüzeye çıktım.", "2", null), ("Ben yalnızca bir yolcuyum. Yiyecek ve dinlenecek bir yer istiyorum.", "2b", null)) },
             { "2b", Line("halvard", "Yolcular Kara Çukur'un taşlarının arasından çıkmaz, evlat. Bram seni oradan gelirken gördü. Yalan, durumunu daha da kötüleştirir.", "3") },
-            { "2", Line("halvard", "Kalbi öldürdün, öyle mi... Ne kadar cüretkâr bir söz.", "3") },
-            { "3", Line("halvard", "Yüz yıl önce Kral Aldren'in büyücüleri o kuyuyu açtı. O günden beri Dunmere, Uçurumun gölgesinde yaşıyor. Oraya inen yüzlerce kişiden tek biri bile geri dönmedi.", "4") },
+            { "2", Line("halvard", "O şey öldürülemez. Büyükbabam söylerdi, onun büyükbabası da: kapının dibinde bekleyen, öldürülemeyendir. Sen ne söylediğini bilmiyorsun.", "3") },
+            { "3", Line("halvard", "Yüz yıl önce Kral Aldren'in büyücüleri o kuyuyu açtı. O günden beri Kültepe, Uçurumun gölgesinde yaşıyor. Oraya inen yüzlerce kişiden tek biri bile geri dönmedi.", "4") },
             { "4", Ask("halvard", "...Ta ki bugüne kadar.",
                 ("Belki de artık her şey değişecek. Kalp öldü, laneti bitti.", "5", null),
-                ("[Hitabet] Dunmere halkı! Yüz yıllık korkunuz bitti, beni dinleyin!", "5s", () => Game.UseSkill("speech", 2)),
+                ("[Hitabet] Kültepe halkı! Yüz yıllık korkunuz bitti, beni dinleyin!", "5s", () => Game.UseSkill("speech", 2)),
                 ("Ne demek istiyorsun?", "5", null)) },
             { "5s", Line("halvard", spch < 45 ? "..." : "Sözlerin... tatlı, yabancı. Bir an için sana inanmak istedim. Halkın yüzünde bir umut gördüm.", "5s2") },
-            { "5s2", Line("edwin", "Reis! Onun diline kanma! Uçurumun sesi hep tatlı konuşur, Tabletler böyle yazar!", "5") },
-            { "5", Line("halvard", "Tabletler açıktır. Uçurumdan dönen ne insandır ne hayalet. O, Uçurumun kendisidir. Karanlığın elçisi. Dönüşünle birlikte, kapının öbür tarafındaki şey de yolunu bulacak.", "6") },
-            { "6", Line("halvard", $"Dunmere halkı! Tanrıların huzurunda ilan ediyorum: Bu yabancı, {nm}, GÜNAHKÂRDIR! Bedeni yakılmalı, külleri Kara Çukur'a geri saçılmalıdır!", "7") },
+            { "5s2", Line("edwin", "Muhtar! Onun diline kanma! Uçurumun sesi hep tatlı konuşur, Tabletler böyle yazar!", "5") },
+            { "5", Line("halvard", "Soyumun bir yemini var, yabancı. Nedenini kimse hatırlamaz, sözlerini hepimiz biliriz: \"Kapıdan çıkanı ateşe ver. Yüzüne bakma. Adını sorma.\" Bugüne kadar o kapıdan kimse çıkmamıştı.", "6") },
+            { "6", Line("halvard", $"Kültepe halkı! Ebedî Alev'in huzurunda ilan ediyorum: Bu yabancı, {nm}, GÜNAHKÂRDIR! Bedeni yakılmalı, külleri Kara Çukur'a geri saçılmalıdır!", "7") },
             { "7", Line("marta", "Günahkâr! Günahkâr!", "8", CrowdChant) },
             { "8", Ask("halvard", "Muhafızlar! Yakalayın onu!", ("[Kaç!]", "", null), ("[Kılıcını çek]", "", null)) },
         }, "1", h, Escape);
@@ -317,7 +321,7 @@ public class Story : MonoBehaviour
         Game.SetFlag("dunmere_hostile");
         W.MakeDunmereHostile();
         Sfx.Play("draw", 0.8f);
-        Game.SetQuest("prologue", "Uçurumdan Çıkış", "Dunmere'den kaç! Muhafızlardan uzaklaş ve ormana dal.");
+        Game.SetQuest("prologue", "Uçurumdan Çıkış", "Kültepe'den kaç! Muhafızlardan uzaklaş ve ormana dal.");
         U.Hint("Muhafızlar güçlü. Koş! [Shift]");
     }
 
@@ -460,11 +464,12 @@ public class Story : MonoBehaviour
         stage = "title";
         var p = P; p.frozen = true;
         yield return U.FadeCo(1, 2);
-        yield return new WaitForSeconds(1);
+        Sfx.Play("whisper", 0.8f);
+        yield return U.CenterLines(new[] { "Karanlıkta dev bir göz açılıyor.", "Çevresinde, kıpırdamadan duran dokuz gölge.", "\"Senin orada olmaman gerekiyordu.\"" }, 3);
         Game.SetTime(6.4f);
         Game.hp = Game.hpMax; Game.mp = Game.mpMax; Game.sp = Game.spMax;
         cp = ("world", p.transform.position, p.yaw);
-        Game.SetQuest("prologue", "Uçurumdan Çıkış", "Uçurumdan çıktın, Dunmere'den kaçtın ve geceyi atlattın.", null, true);
+        Game.SetQuest("prologue", "Uçurumdan Çıkış", "Uçurumdan çıktın, Kültepe'den kaçtın ve geceyi atlattın.", null, true);
         p.yaw = 90; p.pitch = -7;
         Sfx.Ambient("amb_forest", "amb_wind");
         U.Fade(0, 3);
@@ -474,40 +479,38 @@ public class Story : MonoBehaviour
         p.frozen = false;
         stage = "free"; Save.Auto();
         W.freeRoam = true;
-        Game.SetQuest("main", "Uçurumun Sırrı", "Uçurum nasıl açıldı? Sen oraya nasıl girdin? Ve kapı nasıl kapanır? Dunmere artık sana kapalı. Gece duyduğun muhafız konuşmalarına göre doğudaki Varnhold kasabası, Reis'in sözünün geçmediği bir yer. Oraya git.", World.VARNHOLD);
-        U.Hint("Artık özgürsün. [I] Envanter · [J] Günlük · [M] Harita (keşfettiğin yerlere hızlı yolculuk) · [L] seviye atla");
+        Game.SetQuest("main", "Yabancı", "Uçurum nasıl açıldı? Sen oraya nasıl girdin? Ve kapı nasıl kapanır? Kültepe artık sana kapalı. Gece duyduğun muhafız konuşmalarına göre doğudaki Halden Geçidi, Muhtar'ın sözünün geçmediği bir yer. Oraya git.", World.VARNHOLD);
+        U.Hint("Artık özgürsün. [Tab] Menü · [I] Eşyalar · [J] Günlük · [M] Harita · [L] Beceriler");
     }
 
     // =================================================================== Varnhold
     void Greta(Npc n)
     {
-        bool told = Game.Flag("greta_tower");
+        if (F("c1_tower") && F("c1_rahip") && F("c1_mira") && !F("c1_raid")) { C1Leads(); StartCoroutine(ThreeHandsCo()); return; }
+        Game.SetFlag("c1_gate");
+        bool told = F("c1_leads");
         var opts = new List<(string, string, Action)>();
         opts.Add(told ? ("Münzevi hakkında başka ne biliyorsun?", "abyss2", null) : ("Uçurum hakkında ne biliyorsun?", "abyss", null));
+        if (told) opts.Add(("Kara Rahip ve çocuk hakkında?", "izler", null));
         opts.Add(("Bir oda istiyorum. (10 altın)", "room", null));
         opts.Add(("Yiyecek bir şey. (3 altın)", "food", null));
         opts.Add(("Son zamanlarda neler oluyor?", "rumor", null));
         opts.Add(("Hoşça kal.", "", null));
-        string[] rum = { "Dunmere'nin Reis'i bir 'günahkâr' için ödül koymuş. Uçurumdan çıkmış diyorlar. Sen bir şey duydun mu?",
+        string[] rum = { "Kültepe'nin muhtarı bir 'günahkâr' için ödül koymuş. Uçurumdan çıkmış diyorlar. Sen bir şey duydun mu?",
             "Haydutlar yol ayrımının doğusunda. Kara Rahip denen biri onlara altın dağıtıyormuş.",
             "Gümüş Tepe'nin ötesindeki Taçsız Şehir'e kimse gitmez artık. Kral Aldren'in sarayı oradaydı." };
         RunDialog(new() {
             { "a", new DNode { who = "greta", text = "Yorgun Ejder'e hoş geldin, yolcu. Yüzün yorgun, ellerin titriyor. Ne istersin?", opts = opts } },
             { "abyss", Line("greta", "Kara Çukur'u mu? Hıh. Herkes ondan korkar, kimse hakkında bir şey bilmez. Ama batıdaki eski Gözcü Kulesi'nde bir münzevi yaşardı. Ömrünü Uçurumu çalışmaya adamıştı.", "abyss_b") },
-            { "abyss_b", Line("greta", "Bir aydır kimse onu görmedi. Avcılar kulede ölülerin dolaştığını söylüyor. Gidersen... kılıcını keskin tut.", "", GretaTower) },
-            { "abyss2", Line("greta", "Adı Theron'du sanırım. Gümüş Tepe'nin ötesinden gelmişti. Hep Kral Aldren'den, eski mühürlerden bahsederdi. Bana sorarsan biraz kaçıktı.") },
+            { "abyss_b", Line("greta", "Bir aydır kimse onu görmedi. Avcılar kulede ölülerin dolaştığını söylüyor. Gidersen... kılıcını keskin tut.", "abyss_c") },
+            { "abyss_c", Line("greta", "Bir de yol ayrımındaki haydutlar var. Kara cübbeli biri onlara altın veriyor. Aradığı kişinin tarifini duydum: sana benziyor.", "abyss_d") },
+            { "abyss_d", Line("greta", "Ha, ahırımda da bir çocuk saklanıyor, onu görmedim sanıyor. Uykusunda konuşuyor. Dün gece... senin geleceğini söyledi.", "", C1Leads) },
+            { "izler", Line("greta", "Kara Rahip kampta, yol ayrımının doğusunda. Çocuk ahırda; arabanın yanına bak, samanların arasına. Ürkütme.") },
+            { "abyss2", Line("greta", "Adı Theron'du sanırım. Gümüş Tepe'nin ötesinden gelmişti. Hep Kral Aldren'den, 'o hikâye tutmuyor' der dururdu. Bana sorarsan biraz kaçıktı.") },
             { "room", Line("greta", "Yukarıdaki oda senin. Temiz çarşaf, sıcak su.", "", () => StartCoroutine(InnSleepCo())) },
             { "food", Line("greta", "Taze çavdar ekmeği. Fırından yeni çıktı.", "", BuyFood) },
             { "rumor", Line("greta", rum[UnityEngine.Random.Range(0, rum.Length)]) },
         }, "a", n);
-    }
-
-    void GretaTower()
-    {
-        if (Game.Flag("greta_tower")) return;
-        Game.SetFlag("greta_tower"); Save.Auto();
-        Game.SetQuest("main", "Uçurumun Sırrı", "Hancı Greta'ya göre batıdaki eski Gözcü Kulesi'nde Uçurumu çalışan bir münzevi yaşıyordu. Kuleye git ve onu bul.", World.TOWER);
-        Sfx.Play("quest");
     }
 
     void BuyFood()
@@ -535,27 +538,22 @@ public class Story : MonoBehaviour
 
     void Fenwick(Npc n)
     {
+        bool diary = F("c1_tower") && Game.Count("note_hermit") > 0;
         RunDialog(new() {
             { "a", Ask("fenwick", "Fenwick'in tezgâhı! Kılıç, yay, iksir... ve evet, kemik tozu da alırım, sorma nedenini. Ne lazım?",
-                ("Ticaret yapalım.", "", () => U.OpenTrade(n)), ("Uçurum kristali alır mısın?", "crystal", null), ("Hoşça kal.", "", null)) },
-            { "crystal", Line("fenwick", "Mor taşlar mı? Ah... onlar için iyi para veririm. Nereden bulduğunu sormam. Ama kimseye gösterme; Dunmere'liler görürse seni ateşe atarlar.", "a") },
+                ("Ticaret yapalım.", "", () => U.OpenTrade(n)), ("Uçurum kristali alır mısın?", "crystal", null), diary ? ("Bu günlüğe ne verirsin?", "gunluk", null) : ("Burada ne satılmaz?", "satilmaz", null), ("Hoşça kal.", "", null)) },
+            { "satilmaz", Line("fenwick", "Çan. Üç kez teklif verdim. Saat kaç olursa olsun dokuz kez çalan bir çan, düşünsene! Rahip 'hep böyleydi' diyor, başka bir şey demiyor.", "a") },
+            { "gunluk", Ask("fenwick", "Theron'un el yazısı mı bu? Altmış altın. Şimdi. Soru da sormam.", ("Anlaştık.", "", () => { Game.RemoveItem("note_hermit"); Game.gold += 60; Game.SetFlag("c1_journal_sold"); Sfx.Play("coins"); Game.Changed_(); }), ("Vazgeçtim.", "a", null)) },
+            { "crystal", Line("fenwick", "Mor taşlar mı? Ah... onlar için iyi para veririm. Nereden bulduğunu sormam. Ama kimseye gösterme; Kültepeliler görürse seni ateşe atarlar.", "a") },
         }, "a", n);
     }
 
     // =================================================================== not / düşman / ölüm
     public void OnNoteRead(string id)
     {
-        if (id == "note_hermit" && !Game.Flag("demo_end"))
-        {
-            Game.SetFlag("demo_end"); Save.Auto();
-            Game.SetQuest("main", "Uçurumun Sırrı", "Münzevinin günlüğü: Uçurumu Kral Aldren'in büyücüleri açtı. Kapıyı kapatmanın yolu Aldren'in mührü... Taçsız Şehir'de. (Devamı tam oyunda)", null);
-            Sfx.Play("quest");
-            U.DemoEnd();
-        }
+        if (id == "note_hermit") TowerNote();
         else if (id == "note_bandit") Game.SetFlag("bandit_note");
     }
-
-    public void OnEnemyKilled(Enemy e) { }
 
     public void OnDeath() => StartCoroutine(DeathCo());
     IEnumerator DeathCo() { yield return new WaitForSeconds(2.5f); U.DeathScreen(true); }
@@ -609,6 +607,7 @@ public class Story : MonoBehaviour
                 P.cineLook = n.transform.position + Vector3.up * n.height * 0.92f;
                 n.Gesture = 1; n.HideBubble();
             }
+            else if (NAMES.TryGetValue(nd.who, out var fixedName)) nm = fixedName;
             else if (dlgNpc) nm = dlgNpc.npcName;
         }
         var opts = new List<string>();

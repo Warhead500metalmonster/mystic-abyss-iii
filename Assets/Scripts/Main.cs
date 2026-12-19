@@ -19,25 +19,23 @@ public class Main : MonoBehaviour
     float shotT = -1, quitT = -1;
     public bool loading;
     public string Arg(string k) => args.GetValueOrDefault(k, "");
+    public bool HasArg(string k) => args.ContainsKey(k);
 
     void Awake()
     {
         I = this;
-        Application.targetFrameRate = 144;
-        QualitySettings.vSyncCount = 1;
         foreach (var a in System.Environment.GetCommandLineArgs())
             if (a.StartsWith("--")) { var kv = a.Substring(2).Split(new[] { '=' }, 2); args[kv[0]] = kv.Length > 1 ? kv[1] : ""; }
         if (args.ContainsKey("shot")) shotT = float.Parse(args.GetValueOrDefault("shot-after", "6"), System.Globalization.CultureInfo.InvariantCulture);
         if (args.ContainsKey("quit-after")) quitT = float.Parse(args["quit-after"], System.Globalization.CultureInfo.InvariantCulture);
         if (args.ContainsKey("stage")) Save.dir = Path.Combine(Application.temporaryCachePath, "test_saves_" + System.Diagnostics.Process.GetCurrentProcess().Id);
         if (args.TryGetValue("savedir", out var sd)) Save.dir = sd;
-        Phys.Setup(); Gfx.Init();
+        Cfg.Load(args.ContainsKey("stage"), args.GetValueOrDefault("cfg", ""));
+        Phys.Setup(); Gfx.Init(); Mood.Ensure();
         if (Sfx.I == null) Sfx.Create();
         UI.Create().transform.SetParent(transform);
         story = gameObject.AddComponent<Story>();
-        lowLines = PlayerPrefs.GetInt("lines", 360); retro = PlayerPrefs.GetFloat("retro", 0.7f); sens = PlayerPrefs.GetFloat("sens", 0.12f); Sfx.volume = PlayerPrefs.GetFloat("vol", 0.8f); Sfx.musicVol = PlayerPrefs.GetFloat("mus", 0.55f);
-        if (args.TryGetValue("retro", out var ra)) retro = float.Parse(ra, System.Globalization.CultureInfo.InvariantCulture);
-        PS1Settings();
+        Cfg.Apply();
         Shader.SetGlobalColor("_MA_Ambient", new Color(0.35f, 0.33f, 0.38f));
     }
 
@@ -57,9 +55,18 @@ public class Main : MonoBehaviour
     // PS1 görünümü: iç çözünürlük ~240 satır, noktasal büyütme, köşe titremesi ızgarası
     public static int lowLines = 360;
     public float retro = 0.7f; Material retroMat;
-    public void SetLines(int n) { lowLines = n; PlayerPrefs.SetInt("lines", n); PS1Settings(); }
-    public void SetRetro(float v) { retro = v; PlayerPrefs.SetFloat("retro", v); if (retroMat) retroMat.SetFloat("_Amount", v); }
-    int lastH;
+    // iç çözünürlük: FSR açıkken ekrana orantılı, kapalıyken piksel boyutu ayarı
+    static readonly float[] FSR = { 1, 2f, 1.7f, 1.5f, 1.3f };
+    int fsr;
+    public void ApplyScreen()
+    {
+        fsr = FSR1Ok ? (int)Cfg.Get("fsr") : 0; lowLines = fsr > 0 ? Mathf.RoundToInt(Screen.height / FSR[fsr]) : (int)Cfg.Get("lines"); retro = Cfg.Get("retro");
+        PS1Settings();
+        if (!retroMat) return;
+        retroMat.SetFloat("_Amount", retro); retroMat.SetFloat("_Bloom", Cfg.Get("bloom")); retroMat.SetFloat("_Bright", Cfg.Get("bright")); retroMat.SetFloat("_Contrast", Cfg.Get("contrast"));
+    }
+    static bool FSR1Ok => SystemInfo.graphicsShaderLevel >= 45;
+    int lastH, lastW;
     void PS1Settings()
     {
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
@@ -69,7 +76,8 @@ public class Main : MonoBehaviour
             urp.shadowDistance = 0;
         }
         float lines = Mathf.Min(lowLines, Screen.height);
-        Shader.SetGlobalVector("_MA_SnapRes", new Vector4(lines * Screen.width / (float)Mathf.Max(1, Screen.height), lines, 0, 0));
+        if (!Cfg.On("jitter")) Shader.SetGlobalVector("_MA_SnapRes", new Vector4(8192, 8192, 0, 0));
+        else Shader.SetGlobalVector("_MA_SnapRes", new Vector4(lines * Screen.width / (float)Mathf.Max(1, Screen.height), lines, 0, 0));
         lastH = Screen.height;
         UpdateLowRes();
     }
@@ -95,12 +103,56 @@ public class Main : MonoBehaviour
         int h = Mathf.Min(lowLines, Screen.height), w = Mathf.RoundToInt(h * Screen.width / (float)Mathf.Max(1, Screen.height));
         if (lowRT == null || lowRT.width != w || lowRT.height != h)
         {
-            if (lowRT) { cam.targetTexture = null; lowRT.Release(); }
-            lowRT = new RenderTexture(w, h, 24) { filterMode = FilterMode.Point, antiAliasing = 1 };
+            if (lowRT) { cam.targetTexture = null; lowRT.Release(); Destroy(lowRT); }
+            lowRT = new RenderTexture(w, h, 24) { filterMode = FilterMode.Point, antiAliasing = 1, useMipMap = true, autoGenerateMips = false };
         }
         if (cam.targetTexture != lowRT) cam.targetTexture = lowRT;
-        lowImg.texture = lowRT; retroMat.SetFloat("_Lines", h);
+        foreach (var r in new[] { fsrA, fsrB, fsrC }) if (r) { r.Release(); Destroy(r); }
+        fsrA = fsrB = fsrC = null;
+        if (fsr > 0 && h < Screen.height)
+        {
+            RenderTexture Make(int rw, int rh, RenderTextureReadWrite rwm) { var r = new RenderTexture(rw, rh, 0, RenderTextureFormat.ARGB32, rwm) { filterMode = FilterMode.Bilinear }; r.Create(); return r; }
+            fsrA = Make(w, h, RenderTextureReadWrite.Linear); fsrB = Make(Screen.width, Screen.height, RenderTextureReadWrite.Linear); fsrC = Make(Screen.width, Screen.height, RenderTextureReadWrite.sRGB);
+            if (!fsrMat) fsrMat = new Material(Resources.Load<Shader>("Shaders/FSR1"));
+        }
+        lowImg.texture = fsrC ? fsrC : lowRT; retroMat.SetTexture("_GlowTex", lowRT); retroMat.SetFloat("_Lines", fsrC ? 360 : h);
+        if (!camHook) { camHook = true; RenderPipelineManager.endCameraRendering += AfterCam; }
     }
+
+    // oyuncu kamerası çizildikten sonra: parıltı için küçük kopyalar, FSR açıksa büyütme ve keskinleştirme
+    RenderTexture fsrA, fsrB, fsrC; Material fsrMat; bool camHook; CommandBuffer post;
+    static readonly int FSRIN = Shader.PropertyToID("_FsrIn");
+    void OnDestroy() { if (camHook) RenderPipelineManager.endCameraRendering -= AfterCam; }
+    void AfterCam(ScriptableRenderContext ctx, Camera cam)
+    {
+        if (!lowRT || cam.targetTexture != lowRT) return;
+        post ??= new CommandBuffer { name = "MA Son İşlem" }; post.Clear();
+        post.GenerateMips(lowRT);
+        if (fsrC)
+        {
+            void Pass(RenderTexture from, RenderTexture to, int pass) { post.SetRenderTarget(to); post.SetGlobalTexture(FSRIN, from); post.DrawProcedural(Matrix4x4.identity, fsrMat, pass, MeshTopology.Triangles, 3); }
+            Pass(lowRT, fsrA, 0);
+            var si = new Vector2(lowRT.width, lowRT.height); FSRUtils.SetEasuConstants(post, si, si, new Vector2(fsrB.width, fsrB.height)); Pass(fsrA, fsrB, 1);
+            FSRUtils.SetRcasConstantsLinear(post, Cfg.Get("sharp")); Pass(fsrB, fsrC, 2);
+        }
+        ctx.ExecuteCommandBuffer(post); ctx.Submit();
+    }
+
+    void LateUpdate()
+    {
+        if (!retroMat) return;
+        retroMat.SetFloat("_Thr", Mathf.Lerp(0.74f, 0.2f, Mathf.Clamp01(Mood.dark * 1.25f)));
+        float k = 0; var cam = PlayerController.I ? PlayerController.I.cam : null;
+        if (cam && world && world.sunRays > 0.01f)
+        {
+            var v = cam.WorldToViewportPoint(cam.transform.position + world.sunDir * 500);
+            if (v.z > 0) { float off = Mathf.Max(Mathf.Abs(v.x - 0.5f), Mathf.Abs(v.y - 0.5f)); k = world.sunRays * Cfg.Get("rays") * Mathf.Clamp01((1.1f - off) / 0.6f); retroMat.SetVector("_SunCol", world.sunCol); }
+            retroMat.SetVector("_Sun", new Vector4(v.x, v.y, k, Screen.width / (float)Screen.height));
+        }
+        else retroMat.SetVector("_Sun", Vector4.zero);
+    }
+
+    void OnApplicationFocus(bool on) { AudioListener.volume = on || Cfg.Get("mute") < 0.5f ? Cfg.Get("master") : Cfg.Get("master") * 0.1f; }
 
     void SetupPost()
     {
@@ -218,7 +270,7 @@ public class Main : MonoBehaviour
         Game.Advance(minutes);
         var off = -pos; off.y = 0;
         off = off.magnitude > 1 ? off.normalized * 30 : new Vector3(0, 0, -30);
-        if (nm.StartsWith("Varnhold")) off = new Vector3(-62, 0, 0);
+        if (nm.StartsWith("Halden Geçidi")) off = new Vector3(-62, 0, 0);
         var target = pos + off;
         world.Prebuild(target, 1);
         p.Teleport(world.Ground(target) + Vector3.up * 0.4f);
@@ -235,11 +287,11 @@ public class Main : MonoBehaviour
         {
             string s = story.stage;
             if (s == "surface" || s == "village_arrive" || s == "to_hall" || s == "escape" || s == "night_sticks" || s == "camp" || s == "free")
-                Game.Advance(Time.deltaTime * Game.timeScale);
+                Game.Advance(Time.deltaTime * Game.timeScale * Cfg.dayspd);
         }
         if (state == "play" && !loading && Time.timeScale > 0) Save.Tick(Time.unscaledDeltaTime);
         musT -= Time.unscaledDeltaTime; if (musT <= 0) { musT = 1; PickMusic(); }
-        if (Screen.height != lastH) PS1Settings();
+        if (Screen.height != lastH || Screen.width != lastW) { lastW = Screen.width; ApplyScreen(); }
         if (PlayerController.I && (lowRT == null || PlayerController.I.cam.targetTexture != lowRT)) UpdateLowRes();
         // pencereye tıklayınca imleci yeniden yakala
         var ms = UnityEngine.InputSystem.Mouse.current;
@@ -388,7 +440,7 @@ public class Main : MonoBehaviour
                 }
             case "quest": // Varnhold -> kule -> demo sonu + sistemler
                 {
-                    Game.SetQuest("main", "Uçurumun Sırrı", "Varnhold'a git.", World.VARNHOLD); Game.gold = 300;
+                    Game.SetQuest("main", "Uçurumun Sırrı", "Halden Geçidi'ne git.", World.VARNHOLD); Game.gold = 300;
                     yield return new WaitForSeconds(1);
                     story.OnTalk(world.npcs["greta"]); yield return new WaitForSeconds(0.6f); Shot($"{dir}/q_greta.png"); yield return new WaitForSeconds(0.2f);
                     for (int i = 0; i < 6 && UI.I.DialogOpen; i++) { UI.I.Pick(0); yield return new WaitForSeconds(0.25f); }
@@ -414,26 +466,33 @@ public class Main : MonoBehaviour
                     UI.I.ShowNote("note_hermit"); yield return new WaitForSeconds(0.4f); Shot($"{dir}/q_note.png"); yield return new WaitForSeconds(0.2f); UI.I.CloseMenu(); story.OnNoteRead("note_hermit");
                     yield return new WaitForSeconds(6); Shot($"{dir}/q_end.png"); Debug.Log($"[test] demo sonu menü={UI.I.curMenu}"); yield return new WaitForSeconds(0.4f); Application.Quit(); break;
                 }
+            case "ch1": yield return Ch1Test.Run(dir); break;
+            case "teaser": yield return levelName == "dungeon" ? Teaser.Heart() : Teaser.Run(dir); break;
+            case "anim": yield return AnimTest.Run(dir); break;
+            case "ui": yield return UITest.Run(dir); break;
             case "phys": yield return PhysTest.Run(dir); break;
             case "models": yield return ModelTest.Run(dir); break;
             case "save": yield return SaveTest.Run(args.GetValueOrDefault("stage", "")); break;
             case "run": // performans: 60 sn'lik koşu, kare süresi dağılımı
                 story.enabled = false; p.invuln = true; p.frozen = true;
-                var from = new Vector3(40, 0, 340); var to = new Vector3(560, 0, -140); var ms = new List<float>(); float runT = 0; string peaks = "";
+                var from = new Vector3(40, 0, 340); var to = new Vector3(560, 0, -140); var ms = new List<float>(); float runT = 0; string peaks = ""; var ft = new FrameTiming[1]; var cpu = new List<float>(); var gpu = new List<float>();
                 world.Prebuild(from, 1);
                 while (runT < 40)
                 {
                     runT += Time.unscaledDeltaTime; float f = runT / 40;
                     var q = Vector3.Lerp(from, to, f); p.cc.enabled = false; p.transform.position = world.Ground(q) + Vector3.up * 0.3f; p.yaw = 133;
                     yield return null;
+                    FrameTimingManager.CaptureFrameTimings(); if (runT > 2 && FrameTimingManager.GetLatestTimings(1, ft) > 0) { cpu.Add((float)ft[0].cpuMainThreadFrameTime); gpu.Add((float)ft[0].gpuFrameTime); }
                     float m = Time.unscaledDeltaTime * 1000; if (runT > 2) { ms.Add(m); if (m > 25) peaks += $"{runT:F1}s:{m:F0}ms "; }
                 }
+                cpu.Sort(); gpu.Sort(); if (cpu.Count > 10) Debug.Log($"[test] süre: işlemci p50={cpu[cpu.Count / 2]:F1} p99={cpu[(int)(cpu.Count * 0.99f)]:F1} ms, ekran kartı p50={gpu[gpu.Count / 2]:F1} p99={gpu[(int)(gpu.Count * 0.99f)]:F1} ms");
                 ms.Sort(); Debug.Log($"[test] kare={ms.Count} ort={ms.Count / 38f:F0}fps p50={ms[ms.Count / 2]:F1}ms p99={ms[(int)(ms.Count * 0.99f)]:F1}ms max={ms[^1]:F1}ms tepe: {peaks}");
                 Application.Quit();
                 break;
             case "combat":
                 Enemy target = null;
                 foreach (var e in Enemy.All) if (e.kind == args.GetValueOrDefault("foe", "skeleton")) { target = e; break; }
+                if (!target) { target = Enemy.Spawn(args.GetValueOrDefault("foe", "skeleton"), p.transform.position + p.transform.forward * 4, world ? world.transform : dungeon.transform, 1); yield return null; }
                 p.Teleport(target.transform.position + new Vector3(0, 0.3f, -2.4f));
                 for (int i = 0; i < 40 && target && !target.dead; i++)
                 {
@@ -441,7 +500,7 @@ public class Main : MonoBehaviour
                     var d = target.transform.position - p.transform.position;
                     p.yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; p.pitch = 10;
                     if (p.swingT < 0) p.StartSwing(i % 4 == 3);
-                    if (i == 3) Shot($"{dir}/c_fight.png");
+                    if (i == 3) Shot($"{dir}/c_fight.png"); if (i < 3) { while (p.swingT >= 0 && p.swingT < 0.5f) yield return null; Shot($"{dir}/c_hit{i}.png"); yield return null; }
                     Debug.Log($"[test] foe hp {(int)target.hp} player hp {(int)Game.hp}");
                 }
                 Debug.Log($"[test] foe dead {target.dead} melee {Game.Skill("melee")}");

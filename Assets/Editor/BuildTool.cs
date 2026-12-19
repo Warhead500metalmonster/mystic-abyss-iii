@@ -80,7 +80,7 @@ public static class BuildTool
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
         PlayerSettings.defaultScreenWidth = 1280; PlayerSettings.defaultScreenHeight = 720;
         PlayerSettings.resizableWindow = true;
-        PlayerSettings.runInBackground = true;
+        PlayerSettings.runInBackground = true; PlayerSettings.enableFrameTimingStats = true;
         AssetDatabase.SaveAssets();
         Debug.Log("[setup] tamam");
     }

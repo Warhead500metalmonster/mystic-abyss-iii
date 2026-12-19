@@ -1,0 +1,1 @@
+UI/Icons/*.png <- "496 pixel art icons for medieval/fantasy RPG" by Henrique Lazarini (7Soul1) https://opengameart.org/content/496-pixel-art-icons-for-medievalfantasy-rpg (CC0)

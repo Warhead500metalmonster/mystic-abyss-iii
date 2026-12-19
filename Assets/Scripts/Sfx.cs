@@ -19,8 +19,10 @@ public class Sfx : MonoBehaviour
         { "wolf", new[] { "wolf_0", "w_beast_1", "w_beast_2", "w_beast_3" } }, { "rat", new[] { "rat_0", "rat_1", "w_bite_1", "w_bite_2", "w_bite_3" } }, { "bones", new[] { "bones_0", "bones_1", "bones_2" } }, { "zombie", new[] { "w_ogre_1", "w_ogre_2", "w_ogre_3", "w_ogre_4", "w_ogre_5" } }, { "crawler", new[] { "w_slime_1", "w_slime_2", "w_slime_3", "w_slime_4", "w_slime_5" } },
         { "bowdraw", new[] { "w_draw_0" } }, { "shade", new[] { "w_shade_1", "w_shade_2", "w_shade_3", "w_shade_4", "w_shade_5" } },
         { "grunt", new[] { "grunt_0", "grunt_1", "grunt_2" } }, { "fire", new[] { "fire" } }, { "amb_cave", new[] { "amb_cave" } }, { "amb_wind", new[] { "amb_wind" } }, { "amb_night", new[] { "amb_night" } }, { "amb_forest", new[] { "amb_forest" } },
+        { "thud", new[] { "impactSoft_heavy_000", "impactSoft_heavy_001", "impactSoft_heavy_002", "impactSoft_heavy_003" } },
         { "hit", new[] { "impactPunch_heavy_000", "impactPunch_heavy_001", "impactPunch_heavy_002", "impactPunch_heavy_003" } },
         { "wood", new[] { "impactWood_heavy_000", "impactWood_heavy_001", "impactWood_heavy_002" } }, { "wood_s", new[] { "footstep_wood_000", "footstep_wood_002", "footstep_wood_004" } },
+        { "bell", new[] { "bell" } }, { "whisper", new[] { "whisper" } }, { "ghost", new[] { "ghost" } }, { "rift", new[] { "rift" } }, { "rift_open", new[] { "rift_open" } }, { "rift_close", new[] { "rift_close" } },
         { "hit_wood", new[] { "impactWood_heavy_000", "impactWood_heavy_001", "impactWood_heavy_002" } },
         { "block", new[] { "impactMetal_heavy_000", "impactMetal_heavy_001", "impactMetal_heavy_002" } },
         { "hurt", new[] { "hurt_0", "hurt_1" } },
@@ -80,7 +82,7 @@ public class Sfx : MonoBehaviour
         musA.volume = Mathf.MoveTowards(musA.volume, musicVol * 0.6f, dt * 0.2f);
         musB.volume = Mathf.MoveTowards(musB.volume, 0, dt * 0.3f);
         if (musB.volume <= 0 && musB.isPlaying) musB.Stop();
-        ambA.volume = Mathf.MoveTowards(ambA.volume, ambVolA * volume, dt * 0.4f); ambB.volume = Mathf.MoveTowards(ambB.volume, ambVolB * volume, dt * 0.4f);
+        ambA.volume = Mathf.MoveTowards(ambA.volume, ambVolA * volume * Cfg.amb, dt * 0.4f); ambB.volume = Mathf.MoveTowards(ambB.volume, ambVolB * volume * Cfg.amb, dt * 0.4f);
     }
 
     public static void Play(string id, float pitch = 1f, float vol = 1f, float pan = 0)

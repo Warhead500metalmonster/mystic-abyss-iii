@@ -99,6 +99,7 @@ public class RigModel : MonoBehaviour
         }
     }
     public void Rest() { for (int i = 0; i < b.Length; i++) { q[i] = d.lr[i]; p[i] = d.lp[i]; } }
+    public void RestBlend(string bone, float w) { if (d.idx.TryGetValue(bone, out int i)) q[i] = Quaternion.Slerp(q[i], d.lr[i], w); }
     // modelin kendi eksenlerinde ek dönüş (öne eğ, yana aç...)
     public void Turn(string bone, Vector3 euler) { if (d.idx.TryGetValue(bone, out int i)) q[i] = Quaternion.Inverse(parRest[i]) * Quaternion.Euler(euler) * parRest[i] * q[i]; }
     public void Shift(string bone, Vector3 v) { if (d.idx.TryGetValue(bone, out int i)) p[i] += Quaternion.Inverse(parRest[i]) * v; }
