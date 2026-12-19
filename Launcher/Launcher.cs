@@ -72,7 +72,8 @@ static class Net
 
 static class Install
 {
-    public static bool Running() { return Process.GetProcessesByName(Cfg.GAME).Length > 0; }
+    // kapanmış ama Windows'ta izi kalmış işlemler açık sayılmaz
+    public static bool Running() { foreach (var p in Process.GetProcessesByName(Cfg.GAME)) { try { if (!p.HasExited) return true; } catch { return true; } } return false; }
 
     // zip -> yan klasöre aç -> eskiyle yer değiştir; bir şey ters giderse eski sürüm geri gelir
     public static void Run(string zip, string version, Action<long, long> progress)
