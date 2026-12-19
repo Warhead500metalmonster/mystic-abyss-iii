@@ -44,14 +44,15 @@ public partial class World
     }
 
     static readonly (string k, int w, bool hostile, float r)[] KINDS = { ("hunter", 11, false, 17), ("ambush", 10, true, 16), ("graves", 10, true, 18), ("stones", 8, false, 18), ("farm", 11, false, 34), ("woodcut", 8, false, 18), ("ruin", 12, true, 20),
-        ("den", 8, true, 17), ("nest", 7, true, 17), ("peddler", 6, false, 16), ("empty", 8, true, 18), ("memorial", 5, false, 14), ("hold", 6, true, 20), ("ring", 6, false, 13) };
+        ("den", 8, true, 17), ("nest", 7, true, 17), ("peddler", 6, false, 16), ("empty", 8, true, 18), ("memorial", 5, false, 14), ("hold", 6, true, 20), ("ring", 5, false, 13),
+        ("hamlet", 9, false, 38), ("shrine", 9, false, 12), ("battle", 9, true, 20), ("watch", 7, false, 14), ("well", 7, false, 12), ("gallows", 5, true, 14), ("witch", 5, false, 16), ("pilgrims", 7, false, 14), ("altar", 6, true, 17) };
 
     void PlanWilds()
     {
         var rng = new System.Random(2027); float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
         var count = new Dictionary<string, int>(); var fixedP = new List<Vector3>(); foreach (var p in pois.Values) fixedP.Add(p.pos);
         var put = new List<Vector3>(); int id = 0; var cells = new List<Vector2>();
-        for (float z = -1040; z < 940; z += 168) for (float x = -840; x < 1140; x += 168) cells.Add(new Vector2(x, z));
+        for (float z = -1040; z < 940; z += 106) for (float x = -840; x < 1140; x += 106) cells.Add(new Vector2(x, z));
         for (int i = cells.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (cells[i], cells[j]) = (cells[j], cells[i]); }
         int N0(string k) => count.TryGetValue(k, out int v) ? v : 0;
         // önce yol kenarları: pusular ve gezgin tezgâhları
@@ -60,23 +61,23 @@ public partial class World
             float run = R(90, 170); bool amb = rng.Next(3) > 0; for (int i = 0; i + 1 < roads[ri].Count; i++)
             {
                 var a = roads[ri][i]; var bq = roads[ri][i + 1]; run -= (bq - a).magnitude; if (run > 0) continue; var dv2 = (bq - a).normalized; float sd = rng.Next(2) == 0 ? 13.5f : -13.5f; float x = a.x - dv2.y * sd, z = a.y + dv2.x * sd, h = RawHeight(x, z); if (Mathf.Abs(x - 150) > 980 || Mathf.Abs(z + 50) > 980) break;
-                bool bad = h < WATER_Y - 1.5f; float near = 1e9f; foreach (var f in fixedP) near = Mathf.Min(near, Vector2.Distance(new Vector2(f.x, f.z), new Vector2(x, z))); foreach (var f in put) if (Vector2.Distance(new Vector2(f.x, f.z), new Vector2(x, z)) < 104) bad = true; string kind = amb ? "ambush" : "peddler"; if (bad || near < (amb ? 165 : 130) || RoadDist(x, z, segs) < 8 || N0(kind) >= SITE_NAMES[kind].Length) { run = 40; continue; }
-                run = R(190, 290); int n = N0(kind); count[kind] = n + 1; amb = rng.Next(3) > 0; var pos = new Vector3(x, 0, z); put.Add(pos); string pid = "~" + id++; P(pid, pos, SITE_NAMES[kind][n], "wild_" + kind); sites[pid] = new Site { kind = kind, hostile = kind == "ambush", n = n };
+                bool bad = h < WATER_Y - 1.5f; float near = 1e9f; foreach (var f in fixedP) near = Mathf.Min(near, Vector2.Distance(new Vector2(f.x, f.z), new Vector2(x, z))); foreach (var f in put) if (Vector2.Distance(new Vector2(f.x, f.z), new Vector2(x, z)) < Sep(f, x, z)) bad = true; string kind = amb ? "ambush" : "peddler"; if (bad || near < (amb ? 165 : 130) || RoadDist(x, z, segs) < 8 || N0(kind) >= SITE_NAMES[kind].Length) { run = 40; continue; }
+                run = R(150, 230); int n = N0(kind); count[kind] = n + 1; amb = rng.Next(3) > 0; var pos = new Vector3(x, 0, z); put.Add(pos); string pid = "~w" + id++; P(pid, pos, SiteName(kind, n), "wild_" + kind); sites[pid] = new Site { kind = kind, hostile = kind == "ambush", n = n };
                 flats.Add(new Flat { c = new Vector2(x, z), r = 17, h = Mathf.Max(Fbm(x * 0.0022f, z * 0.0022f, 4) * 34f, WATER_Y + 1.6f) }); yards.Add(new Flat { c = new Vector2(x, z), r = 9 });
             }
         }
-        foreach (var c in cells) for (int tr = 0; tr < 10; tr++)
+        foreach (var c in cells) for (int tr = 0; tr < 12; tr++)
             {
-                float x = c.x + R(10, 158), z = c.y + R(10, 158), h = RawHeight(x, z); if (h > 46) continue; bool bad = false; float dv = 1e9f;
-                foreach (var f in fixedP) { float d = Vector2.Distance(new Vector2(f.x, f.z), new Vector2(x, z)); dv = Mathf.Min(dv, d); if (d < 150) bad = true; }
-                foreach (var f in put) if (Vector2.Distance(new Vector2(f.x, f.z), new Vector2(x, z)) < 104) bad = true;
+                float x = c.x + R(6, 100), z = c.y + R(6, 100), h = RawHeight(x, z); if (h > 46) continue; bool bad = false; float dv = 1e9f;
+                foreach (var f in fixedP) { float d = Vector2.Distance(new Vector2(f.x, f.z), new Vector2(x, z)); dv = Mathf.Min(dv, d); if (d < 128) bad = true; }
+                foreach (var f in put) if (Vector2.Distance(new Vector2(f.x, f.z), new Vector2(x, z)) < Sep(f, x, z)) bad = true;
                 if (bad) continue;
                 float rd = RoadDist(x, z, segs), lo = h, hi = h;
                 for (int k = 0; k < 8; k++) { var o = Quaternion.Euler(0, k * 45, 0) * Vector3.forward * 15; float q = RawHeight(x + o.x, z + o.z); lo = Mathf.Min(lo, q); hi = Mathf.Max(hi, q); }
                 string kind = null; bool host = false; float rr = 0; Vector3 shore = default;
                 if (lo < WATER_Y - 0.4f && h > WATER_Y + 0.9f && hi - lo < 9 && rd > 16)
                 {
-                    for (int k = 0; k < 24 && kind == null; k++) { var o = Quaternion.Euler(0, k * 15, 0) * Vector3.forward; if (RawHeight(x + o.x * 17, z + o.z * 17) < WATER_Y - 0.7f) { kind = "fisher"; shore = o; } }
+                    for (int k = 0; k < 24 && kind == null; k++) { var o = Quaternion.Euler(0, k * 15, 0) * Vector3.forward; if (N0("fisher") < 16 && RawHeight(x + o.x * 17, z + o.z * 17) < WATER_Y - 0.7f) { kind = "fisher"; shore = o; } }
                 }
                 else
                 {
@@ -85,16 +86,16 @@ public partial class World
                     for (int i = 0; i < KINDS.Length; i++)
                     {
                         var t = KINDS[i]; bool onRoad = t.k is "ambush" or "peddler"; if (onRoad || road && t.k != "memorial") continue;
-                        if (rd < t.r - 2) continue; if (t.k == "farm" && (forest || hi - lo > 4)) continue;
-                        if (t.k is "woodcut" or "hunter" or "den" && !forest && rng.Next(3) > 0) continue; if (t.hostile && dv < 210) continue;
-                        int w = N0(t.k) >= SITE_NAMES[t.k].Length ? 0 : Mathf.Max(1, t.w * 6 / (3 + N0(t.k))); if (w > 0) { l.Add((w, i)); tot += w; }
+                        if (rd < t.r - 2) continue; if (t.k is "farm" or "hamlet" && (forest || hi - lo > 4.4f)) continue;
+                        if (t.k is "woodcut" or "hunter" or "den" && !forest && rng.Next(3) > 0) continue; if (t.hostile && dv < 190) continue;
+                        int w = N0(t.k) >= MaxOf(t.k) ? 0 : Mathf.Max(1, t.w * 6 / (3 + N0(t.k))); if (w > 0) { l.Add((w, i)); tot += w; }
                     }
                     if (l.Count == 0) continue; int pick = rng.Next(tot); foreach (var (w, i) in l) if ((pick -= w) < 0) { kind = KINDS[i].k; host = KINDS[i].hostile; rr = KINDS[i].r; break; }
                 }
-                if (kind == null) continue; int n = N0(kind); if (n >= SITE_NAMES[kind].Length) continue; count[kind] = n + 1;
-                var pos = new Vector3(x, 0, z); put.Add(pos); string pid = "~" + id++; P(pid, pos, SITE_NAMES[kind][n], "wild_" + kind); sites[pid] = new Site { kind = kind, hostile = host, n = n, shore = shore };
+                if (kind == null) continue; int n = N0(kind); count[kind] = n + 1;
+                var pos = new Vector3(x, 0, z); put.Add(pos); string pid = "~w" + id++; P(pid, pos, SiteName(kind, n), "wild_" + kind); sites[pid] = new Site { kind = kind, hostile = host, n = n, shore = shore };
                 if (rr > 0) flats.Add(new Flat { c = new Vector2(x, z), r = rr * 1.5f, h = (lo + hi) * 0.25f + h * 0.5f });
-                if (kind is "farm" or "peddler" or "hold" or "hunter" or "ambush" or "woodcut") yards.Add(new Flat { c = new Vector2(x, z), r = kind == "farm" ? 13 : kind == "hold" ? 15 : 9 });
+                if (kind is "farm" or "hamlet" or "peddler" or "hold" or "hunter" or "ambush" or "woodcut") yards.Add(new Flat { c = new Vector2(x, z), r = kind == "farm" ? 13 : kind == "hamlet" ? 24 : kind == "hold" ? 15 : 9 });
                 break;
             }
         if (Main.I.HasArg("auto")) { var sb = new System.Text.StringBuilder(); foreach (var kv in count) sb.Append(kv.Key + "=" + kv.Value + " "); Debug.Log($"[test] yaban yerleri {put.Count}: {sb}"); }
@@ -175,7 +176,7 @@ public partial class World
                 Pt("speaking-stones", 0, 0, 0, 1.9f); var cy = Ext.Make("crystal", root, new Vector3(0, 2.3f, 0), 0, 0.6f, new Color(0.7f, 1.1f, 1.7f), 0.9f); cy.AddComponent<Floaty>(); Gfx.PointLight(root, Vector3.up * 2.6f, new Color(0.5f, 0.8f, 1f), 1.9f, 10);
                 Prop.Make(root, At(0, -1.4f), new Vector3(2.6f, 2.4f, 2), "use", "[E] Taşı dinle", () => StoneGift(po)).once = true; Ravens(2, 4, 7); break;
             case "farm":
-                House(root, At(0, 9), yaw + 180, new[] { 5, 4, 6, 5 }[s.n % 4], rng); var mill = At(-16, 7);
+                House(root, At(0, 10.6f), yaw + 180, new[] { 5, 4, 6, 5 }[s.n % 4], rng); var mill = At(-16, 7);
                 if (s.n % 2 == 0)
                 {
                     Place("windmill", root, mill - Vector3.up * 0.15f, yaw + 160, 11); var mq = Quaternion.Euler(0, yaw + 160, 0); var sail = Ext.Make("windsail", root, Vector3.zero, 0);
@@ -215,7 +216,7 @@ public partial class World
                 Pt(s.n % 2 == 0 ? "town/stall-red" : "town/stall-green", 0, 1.5f, 180, 2.7f); Pt("carriage", -6.5f, 0.5f, 100, 1.9f); Fire(5, -1.5f); Animal.Spawn("horse", At(-4, -4), root, 2.5f); St("props", "crate", 2.6f, 2, 15); St("props", "chest_wood", 3.2f, 3, 200); St("tavern", "barrel", -2.6f, 2.4f, 0); St("props", "bench_wood", 5.2f, 0.4f, 0);
                 Man("peddler", new[] { "Çerçi Halim", "Çerçi Vanya", "Çerçi Dorn", "Çerçi Isa" }[s.n % 4], s.n % 2 == 1 ? WOMEN[3] : MEN[2], 0.3f, -0.6f, 0); Man("patrol", "Kervan Korucusu", "mini/character-soldier", 3.6f, -2.6f, 3, "sword", true); break;
             case "empty":
-                House(root, At(0, 6), yaw + 180, s.n % 2 == 0 ? 5 : 4, rng); foreach (var l in root.GetComponentsInChildren<Light>()) Destroy(l.gameObject); foreach (var p in root.GetComponentsInChildren<ParticleSystem>()) Destroy(p.gameObject); foreach (var g in nightGlows) if (g && g.transform.IsChildOf(root)) Destroy(g);
+                House(root, At(0, 7.4f), yaw + 180, s.n % 2 == 0 ? 5 : 4, rng); foreach (var l in root.GetComponentsInChildren<Light>()) Destroy(l.gameObject); foreach (var p in root.GetComponentsInChildren<ParticleSystem>()) Destroy(p.gameObject); foreach (var g in nightGlows) if (g && g.transform.IsChildOf(root)) Destroy(g);
                 Pt("graveyard/gravestone-cross", 6.5f, 1, 200, 0.9f); Pt("graveyard/gravestone-broken", 7.8f, 0.4f, 170, 0.7f); Pt("graveyard/debris", -3, -1, 30, 0.3f, false); Fire(-1, -3, false); St("props", "cart", -7, 1, 200);
                 for (int i = 0; i < 4; i++) Foe(i == 0 && s.n % 2 == 1 ? "zombie" : "rat", R(-4, 5), R(-4, 1)); Chest(4, 1.4f, 190, 1, "Tozlu Sandık"); Ravens(2, 5, 8); break;
             case "memorial":
@@ -226,11 +227,51 @@ public partial class World
                 for (int i = 0; i < 40; i++) { float a = i * 0.157f; if (Mathf.Sin(a) < -0.94f) continue; Pt("survival/fence-fortified", Mathf.Cos(a) * 13, Mathf.Sin(a) * 13, -a * Mathf.Rad2Deg + 90, 2.6f, true, -0.15f); }
                 Pt("tent_detailedOpen", -6, 5, 130, 2.5f); Pt("survival/tent", 6, 5, 230, 2.3f); Pt("survival/tent", -7.5f, -2, 80, 2.2f); Pt("woodtower", 7.6f, -3.5f, 0, 5.2f); Fire(0, 0); foreach (float x in new[] { -3.4f, 3.4f }) Pt("banner-red", x, -13.6f, 180, 4, false);
                 St("props", "bench_wood", 2.4f, 0.6f, 80); St("tavern", "barrel", 3.6f, 7.5f, 0); St("props", "crate", 2.4f, 8, 10); Pt("cage", 8, 1.4f, 20, 1.9f); for (int i = 0; i < 4; i++) Foe("bandit", R(-5, 5), R(-4, 6)); Foe("bandit", 0, 7, 1.9f, "hold_boss"); Chest(0, 8.8f, 180, 2, "Reisin Sandığı"); break;
+            case "hamlet":
+                {
+                    int hn = 3 + s.n % 2; for (int i = 0; i < hn; i++) { float a = (i + 0.5f) * 6.283f / hn + 0.6f; House(root, At(Mathf.Cos(a) * 17, Mathf.Sin(a) * 17), yaw + Mathf.Atan2(-Mathf.Cos(a), -Mathf.Sin(a)) * Mathf.Rad2Deg, new[] { 5, 4, 6, 5, 4 }[(s.n + i) % 5], rng); }
+                    if (s.n % 2 == 0) Place("town/fountain-round", root, At(0, 0) - Vector3.up * 0.1f, 0, 2.6f); else { Fire(0, 0); St("props", "bench_wood", 2.2f, 0.4f, 80); St("props", "bench_wood", -2.2f, -0.2f, 95); }
+                    Field(root, At(26, 2), Q, rng); Field(root, At(-26, -3), Q, rng); Pt(s.n % 2 == 0 ? "town/stall-green" : "town/stall-red", 6.5f, -4.5f, 220, 2.6f); St("props", "hitching_post", -6, 5.5f, 20); St("props", "trough_wood", -7.6f, 4.4f, 20); St("tavern", "barrel", 7.6f, 4.2f, 0); St("props", "crate", 8.3f, 3.2f, 20); St("props", "hay_bundle", -9, -7, 30, true, 0.3f); Pt("lantern", 3.6f, 4.6f, 0, 2.8f); nightLights.Add(Gfx.PointLight(root, Q * new Vector3(3.6f, 2.3f, 4.6f), new Color(1, 0.62f, 0.3f), 2, 11));
+                    Animal.Spawn("horse", At(-5, 7), root, 2); for (int i = 0; i < 4; i++) Animal.Spawn("chicken", At(R(-5, 5), R(-6, 6)), root, 6); Animal.Spawn("cow", At(-19, -12), root, 5); for (int i = 0; i < 2; i++) Animal.Spawn("sheep", At(17 + i * 2, -13), root, 5);
+                    string[] fn = { "Köylü Anka", "Köylü Dovik", "Yaşlı Berna", "Köylü Toman", "Dokumacı Lis", "Nalbant Orm" }; for (int i = 0; i < 4; i++) { int w = (s.n * 3 + i) % 6; Man(i == 0 ? "farmer" : "farmer" + (i + 1), fn[w], w % 2 == 0 ? WOMEN[w % 4] : MEN[w], R(-6, 6), R(-6, 6), 6); } Man("patrol", "Köy Korucusu", "mini/character-soldier", 9, -8, 5, "sword", true);
+                    Man("peddler", "Bakkal Remi", MEN[1], 6.2f, -5.8f, 0); Prop.Pickup(root, At(7.4f, 1.2f), "bread", 2); break;
+                }
+            case "shrine":
+                Pt(s.n % 3 == 0 ? "statue_sitting" : s.n % 3 == 1 ? "statue_knight" : "pillar-obelisk", 0, 1.6f, 180, s.n % 3 == 2 ? 3.4f : 3); Pt("altar-stone", 0, -0.6f, 0, 0.9f); foreach (float x in new[] { -1.5f, 1.5f }) Pt("graveyard/candle-multiple", x, -0.4f, 0, 0.35f, false); Gfx.PointLight(root, Q * new Vector3(0, 1.3f, -0.8f), new Color(1, 0.7f, 0.4f), 1.8f, 9); foreach (float x in new[] { -3.6f, 3.6f }) Pt("stone-wall-damaged", x, 2.6f, 0, 1.2f);
+                Prop.Make(root, At(0, -0.9f), new Vector3(2.4f, 2, 1.8f), "use", "[E] Dua et", () => Blessing()).once = true; if (rng.Next(2) == 0) Prop.Pickup(root, At(1.1f, -1.8f), "potion_heal"); Ravens(2, 4, 7); break;
+            case "battle":
+                for (int i = 0; i < 9; i++) { float x = R(-11, 11), z = R(-11, 11); Pt(i % 3 == 0 ? "graveyard/debris" : i % 3 == 1 ? "graveyard/bones" : "graveyard/skulls", x, z, R(0, 360), R(0.3f, 0.5f), false); }
+                for (int i = 0; i < 8; i++) { var sw = Gfx.PackWeapon(new[] { "sword", "axe", "mace", "shield" }[rng.Next(4)], false); sw.transform.SetParent(root, true); sw.transform.position = At(R(-10, 10), R(-10, 10)) + Vector3.up * R(0.15f, 0.42f); sw.transform.rotation = Quaternion.Euler(R(150, 205), R(0, 360), R(-18, 18)); sw.transform.localScale = Vector3.one * 0.43f; }
+                Spikes(root, At(-5, 3), yaw + 20); Spikes(root, At(5.5f, -2), yaw - 150); Spikes(root, At(1, 7), yaw + 5); foreach (float x in new[] { -7f, 6.5f }) Pt("banner-red", x, 6, R(0, 360), 3.6f, false); Pt("carriage", 8, 5, 40, 1.8f); for (int i = 0; i < 2 + s.n % 3; i++) Foe(rng.Next(3) == 0 ? "zombie" : "skeleton", R(-6, 6), R(-5, 5)); Chest(8.6f, 1.5f, 60, 1, "Sancaktarın Sandığı"); Ravens(6, 4, 11); break;
+            case "watch":
+                Pt("woodtower", 0, 3, 0, 5.6f); Fire(0, -2.5f); Pt("survival/tent", -5.5f, 1, 70, 2.3f); St("props", "bench_wood", 2, -2.2f, 90); St("tavern", "barrel", 3, 1.5f, 0); St("props", "crate", 3.8f, 2.4f, 15); foreach (float x in new[] { -4f, 4f }) Spikes(root, At(x, -7), yaw + 180); Pt("flag", 1.6f, 4.6f, 0, 2.6f, false);
+                Man("patrol", "Gözcü", "mini/character-soldier", 1, -0.6f, 3, "sword", true); Man("patrol2", "Gözcü", "mini/character-soldier", -2, -3, 3, "sword", true); Prop.Pickup(root, At(3.2f, 0.4f), "arrows"); break;
+            case "well":
+                Pt("town/fountain-square", 0, 0, 0, 1.9f); St("tavern", "bucket_wood", 1.8f, 0.6f, 0, false); St("props", "bench_wood", -2.8f, -0.8f, 75); Pt("signpost", 3.4f, 2.6f, 30, 2.4f); St("tavern", "basket", -2.4f, 1.4f, 0); Pt("tree_stump", 3, -2.4f, 0, 0.7f); Prop.Make(root, At(0, -1.6f), new Vector3(2.6f, 1.8f, 1.6f), "use", "[E] Su iç", () => { Game.sp = Game.spMax; Game.hp = Mathf.Min(Game.hpMax, Game.hp + 25); Sfx.Play("drink"); Game.Msg("Soğuk su içini tazeledi."); Game.Changed_(); }).once = false;
+                if (s.n % 2 == 0) Man("trav", "Yolcu Henrik", MEN[2], -2.4f, 0.4f, 0); Animal.Spawn("rabbit", At(6, 6), root, 8); break;
+            case "gallows":
+                foreach (float x in new[] { -3.2f, 0.4f, 3.8f }) { Pt("post", x, 2, 0, 4.2f); var cg = Pt("cage", x, 1.1f, R(0, 90), 1.9f, false); cg.position += Vector3.up * 1.5f; } Pt("graveyard/skulls", -1.5f, 0.4f, 0, 0.35f, false); Pt("graveyard/bones", 2.2f, 0.2f, 60, 0.4f, false); Pt("sign_post", -5.4f, -1, 20, 1.9f); for (int i = 0; i < 2 + s.n % 2; i++) Foe("zombie", R(-4, 4), R(-3, 1)); Chest(5.2f, 3.4f, 200, 1, "Cellâdın Kutusu"); Ravens(6, 3, 8); break;
+            case "witch":
+                Pt("tent_detailedOpen", 0, 4.6f, 180, 2.9f); St("craft", "cooking_cauldron", 0, 0, 0); Gfx.PointLight(root, Vector3.up * 1.1f, new Color(0.5f, 1, 0.45f), 2.6f, 10); HaloFx.Make(root, Vector3.up * 0.9f, new Color(0.35f, 1, 0.4f), 3, 0.1f); St("craft", "alchemy_table", 3.8f, 2.4f, 200); for (int i = 0; i < 9; i++) { float a = i * 0.698f; Pt(i % 2 == 0 ? "mushroom_redGroup" : "mushroom_tanGroup", Mathf.Cos(a) * 6.4f, Mathf.Sin(a) * 6.4f, R(0, 360), R(0.3f, 0.55f), false); } foreach (float x in new[] { -3.6f, 3.4f }) Pt("graveyard/skulls", x, -2.4f, 0, 0.4f, false); Pt("crystal", -4.4f, 2.4f, 0, 1.3f, false);
+                Man("peddler", s.n % 2 == 0 ? "Kül Cadısı Morvena" : "Otacı Sibel", WOMEN[s.n % 4], 1.6f, -1.4f, 0); Prop.Pickup(root, At(-2, 1.2f), "potion_mana", 2); Ravens(3, 4, 8); break;
+            case "pilgrims":
+                Fire(0, 0); for (int i = 0; i < 3; i++) Pt(i == 0 ? "tent" : "survival/tent", Mathf.Cos(i * 1.5f + 0.6f) * 6, Mathf.Sin(i * 1.5f + 0.6f) * 6, 270 - (i * 1.5f + 0.6f) * 57.3f, 2.3f); St("props", "cart", -6, -2.6f, 40); St("props", "wooden_log", 0.4f, -2.3f, 92); St("props", "wooden_log_2", 2.4f, 0.4f, 10); St("tavern", "sack_2", -1.8f, 1.6f, 0, false); St("tavern", "basket", -2.4f, 0.6f, 0); Animal.Spawn("horse", At(-7, 1), root, 2);
+                string[] pn = { "Hacı Solveig", "Hacı Ruvik", "Hacı Temel", "Hacı Enna" }; for (int i = 0; i < 3; i++) Man("trav" + (i + 1), pn[(s.n + i) % 4], i % 2 == 0 ? WOMEN[(s.n + i) % 4] : MEN[(s.n + i) % 6], Mathf.Cos(i * 2.1f) * 2, Mathf.Sin(i * 2.1f) * 2, 1.5f); Prop.Pickup(root, At(1.2f, 1.9f), "apple", 2); break;
+            case "altar":
+                Pt("altar-blood", 0, 3, 180, 1.3f); for (int i = 0; i < 6; i++) { float a = i * 1.047f; Pt(i % 2 == 0 ? "pillar-obelisk" : "pillar-large", Mathf.Cos(a) * 7.4f, Mathf.Sin(a) * 7.4f, R(0, 360), R(2.4f, 3.8f)); } foreach (float x in new[] { -2.4f, 2.4f }) { var ts = Ext.Make("torch_stand", root, Vector3.zero, 0, 1.72f); ts.transform.position = At(x, 2); FlameFx.Make(root, root.InverseTransformPoint(At(x, 2) + Vector3.up * 1.65f), 0.7f); Gfx.PointLight(root, root.InverseTransformPoint(At(x, 2) + Vector3.up * 2), new Color(0.9f, 0.3f, 0.3f), 2.4f, 10); }
+                for (int i = 0; i < 3 + s.n % 2; i++) Foe(i == 0 ? "draugr" : rng.Next(2) == 0 ? "bandit" : "crawler", R(-4, 4), R(-3, 4), i == 0 ? 0.9f : 1); Chest(0, 6, 180, 2, "Kurban Sandığı"); if (s.n % 2 == 0) Prop.Pickup(root, At(0.6f, 1.4f), s.n % 4 == 0 ? "tome_frost" : "tome_spark"); Ravens(4, 5, 10); break;
             case "ring":
                 for (int i = 0; i < 16; i++) { float a = i * 0.3927f; Pt(i % 2 == 0 ? "mushroom_redGroup" : "mushroom_tanGroup", Mathf.Cos(a) * 4 + R(-0.2f, 0.2f), Mathf.Sin(a) * 4 + R(-0.2f, 0.2f), R(0, 360), R(0.28f, 0.6f), false); }
                 for (int i = 0; i < 3; i++) Animal.Spawn("rabbit", At(R(-3, 3), R(-3, 3)), root, 8); Gfx.PointLight(root, Vector3.up * 1.2f, new Color(0.55f, 1f, 0.75f), 1.5f, 9); HaloFx.Make(root, Vector3.up * 0.8f, new Color(0.4f, 1f, 0.6f), 5, 0.07f);
                 Pt("tree_stump", 0, 0, 0, 0.8f); Prop.Pickup(root, At(0.1f, -1.3f), "potion_mana", 2); break;
         }
+    }
+
+    // ucu öne eğik kazık sırası: savrulan düşman saplanır
+    public static Transform Spikes(Transform root, Vector3 at, float yaw)
+    {
+        var g = new GameObject("Spikes").transform; g.SetParent(root, true); g.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0)); for (int i = 0; i < 2; i++) { var m = Gfx.ModelPivoted("survival/fence-fortified", g, 1.5f, new Vector3(0.5f, 0, 0.5f)); m.localPosition = new Vector3(i * 1.0f - 0.5f, -0.25f, 0.15f * i); m.localRotation = Quaternion.Euler(-48, 0, 0); }
+        Hazard.Add(g.gameObject, 0.95f, false); return g;
     }
 
     Vector3 NearRoad(Vector3 p)
@@ -258,6 +299,7 @@ public partial class World
         Sfx.Play("whisper"); Sfx.Play("heal"); Game.Msg($"Taş eski bir hatıra fısıldadı: {SkillTr[i0]} gelişti."); Game.Changed_();
     }
     static readonly string[] SkillTr = { "yakın dövüş", "okçuluk", "yıkım", "şifa", "savunma", "gizlilik", "çeviklik", "hitabet" };
+    void Blessing() { Game.hp = Game.hpMax; Game.mp = Game.mpMax; Game.sp = Game.spMax; Sfx.Play("heal"); Sfx.Play("bell", 1.2f, 0.4f); if (PlayerController.I) Fx.Heal(PlayerController.I.transform); Game.Msg("Mumların alevi eğildi. Yaraların kapandı."); Game.Changed_(); }
     void Honor() { Game.hp = Game.hpMax; Game.sp = Game.spMax; foreach (var m in Data.SKILLS) Game.UseSkill(m, 1.5f); Sfx.Play("heal"); Game.Msg("Başını eğdin. İçine sessiz bir güç doldu."); Game.Changed_(); }
 
     // ------------------------------------------------------------------ dolaşan hayat
@@ -267,7 +309,7 @@ public partial class World
         if ((lifeT -= Time.deltaTime) > 0 || !Main.I || !freeRoam) return; lifeT = 1.1f; var cam = Camera.main ? Camera.main.transform.forward : Vector3.forward; cam.y = 0;
         // yaban hayvanları: görüşün dışında ya da uzakta belirir
         int wild = 0; foreach (var a in Animal.All) if (a.Wild && !a.Dead) wild++;
-        for (int i = 0; i < 6 && wild < 11; i++)
+        for (int i = 0; i < 8 && wild < 17; i++)
         {
             var d = Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward; var p = pp + d * (Vector3.Angle(cam, d) > 70 ? Random.Range(48f, 100f) : Random.Range(105f, 140f)); float h = Height(p.x, p.z);
             if (h < WATER_Y + 1.2f || h > 48 || !IsReady(p) || RoadDist(p.x, p.z, segs) < 7 || Crowded(p)) continue;
@@ -276,7 +318,7 @@ public partial class World
             break;
         }
         int boars = 0; foreach (var e in Enemy.All.ToArray()) if (e.kind == "boar") { boars++; if ((e.transform.position - pp).sqrMagnitude > 200 * 200) Destroy(e.gameObject); }
-        if (boars < 1 && Random.value < 0.04f)
+        if (boars < 2 && Random.value < 0.05f)
         {
             var d = Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward; var p = pp + d * Random.Range(80f, 120f);
             if (IsReady(p) && Vector3.Angle(cam, d) > 50 && Fbm(p.x * 0.006f, p.z * 0.006f, 2) > 0 && Height(p.x, p.z) > WATER_Y + 1.5f && !Crowded(p)) Enemy.Spawn("boar", Ground(p) + Vector3.up * 0.3f, transform, 1 + Game.level * 0.05f);
@@ -285,7 +327,7 @@ public partial class World
         int fly = 0; foreach (var r in Raven.All) if (r.transform.parent == transform) fly++;
         if (fly < 4 && !Game.IsNight()) { var p = Ground(pp + Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward * Random.Range(60f, 110f)); int n = Random.Range(2, 5); for (int k = 0; k < n; k++) Raven.Spawn(p + new Vector3(k * 3, 18, k * 2), transform, true); }
         // yolcular ve devriyeler
-        int tr = 0; foreach (var n in Npc.All) if (n.GetComponent<RoadWalker>()) tr++; bool night = Game.IsNight(); if (tr >= (night ? 2 : 4) || Random.value < 0.5f) return;
+        int tr = 0; foreach (var n in Npc.All) if (n.GetComponent<RoadWalker>()) tr++; bool night = Game.IsNight(); if (tr >= (night ? 3 : 8) || Random.value < 0.3f) return;
         var rd = roads[Random.Range(1, roads.Count)]; var c = new List<int>();
         for (int i = 1; i < rd.Count - 1; i++) { float d = Vector2.Distance(rd[i], new Vector2(pp.x, pp.z)); if (d > 85 && d < 150 && IsReady(new Vector3(rd[i].x, 0, rd[i].y))) c.Add(i); }
         if (c.Count == 0) return; int ix = c[Random.Range(0, c.Count)]; float DistAt(int i) => Vector2.Distance(rd[Mathf.Clamp(i, 0, rd.Count - 1)], new Vector2(pp.x, pp.z)); int st = DistAt(ix + 2) < DistAt(ix - 2) ? 1 : -1; float q = Random.value; bool guard = q < 0.3f || night; int num = q < 0.5f || night ? 2 : 1;

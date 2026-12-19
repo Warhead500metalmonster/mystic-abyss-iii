@@ -42,7 +42,7 @@ public class SpellDef
 
 public static class Data
 {
-    public const string VERSION = "0.7.0";
+    public const string VERSION = "0.8.0";
 
     public static readonly string[] ATTRS = { "STR", "DEX", "CON", "INT", "WIS", "CHA" };
     public static readonly Dictionary<string, string> ATTR_NAMES = new() {
@@ -92,6 +92,8 @@ public static class Data
     public static readonly Dictionary<string, SpellDef> SPELLS = new() {
         { "firebolt", new SpellDef { id = "firebolt", name = "Ateş Oku", cost = 14, skill = "destruction", dmg = 22, col = new Color(1f, 0.5f, 0.15f), cd = 0.7f } },
         { "smite", new SpellDef { id = "smite", name = "Kutsal Işık", cost = 18, skill = "destruction", dmg = 18, col = new Color(1f, 0.95f, 0.6f), cd = 0.9f } },
+        { "frost", new SpellDef { id = "frost", name = "Buz Mızrağı", cost = 16, skill = "destruction", dmg = 19, col = new Color(0.45f, 0.75f, 1f), cd = 0.8f } },
+        { "spark", new SpellDef { id = "spark", name = "Zincir Şimşek", cost = 26, skill = "destruction", dmg = 24, col = new Color(0.55f, 0.65f, 1f), cd = 1.1f } },
         { "heal", new SpellDef { id = "heal", name = "Şifa", cost = 20, skill = "restoration", heal = 30, col = new Color(0.5f, 1f, 0.6f), cd = 1.2f } },
     };
 
@@ -134,6 +136,8 @@ public static class Data
         I(new ItemDef { id = "abyss_shard", name = "Uçurum Kristali", type = "misc", value = 60, w = 0.3f });
         I(new ItemDef { id = "gem_ruby", name = "Yakut", type = "misc", value = 90, w = 0.1f });
         I(new ItemDef { id = "stick", name = "Kuru Dal", type = "misc", value = 0, w = 0.5f });
+        I(new ItemDef { id = "tome_frost", name = "Büyü Kitabı: Buz Mızrağı", type = "tome", w = 1, value = 170 });
+        I(new ItemDef { id = "tome_spark", name = "Büyü Kitabı: Zincir Şimşek", type = "tome", w = 1, value = 240 });
         I(new ItemDef { id = "note_hermit", name = "Münzevinin Günlüğü", type = "note", w = 0.3f });
         I(new ItemDef { id = "note_bandit", name = "Buruşuk Not", type = "note", w = 0.1f });
         I(new ItemDef { id = "note_dead", name = "Kanlı Mektup", type = "note", w = 0.1f });

@@ -1,1 +1,3 @@
 UI/Icons/*.png <- "496 pixel art icons for medieval/fantasy RPG" by Henrique Lazarini (7Soul1) https://opengameart.org/content/496-pixel-art-icons-for-medievalfantasy-rpg (CC0)
+Resources/UI/paper.png <- "Old Parchment Paper" https://opengameart.org/content/old-parchment-paper (CC0), koyulaştırıldı
+Resources/UI/border.png <- Kenney "Fantasy UI Borders" (CC0)

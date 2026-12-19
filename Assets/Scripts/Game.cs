@@ -114,6 +114,7 @@ public static class Game
         Changed_();
     }
 
+    public const int LEVEL_NEED = 12;   // ana beceri 2, öteki 1 sayılır
     public static int Skill(string s) => skills.TryGetValue(s, out var v) ? (int)v : 5;
 
     // Beceri kullanım ile gelişir (Daggerfall/Oblivion mantığı).
@@ -121,18 +122,19 @@ public static class Game
     {
         int before = Skill(s);
         if (before >= 100) return;
-        float gain = amount / (1f + before * 0.12f);
-        if (majors.Contains(s)) gain *= 1.4f;
+        // düzey arttıkça daha çok kullanım ister: 20. düzeyde yaklaşık 9, 50. düzeyde 19 gerçek kullanım
+        float gain = amount / (2.5f + before * 0.33f);
+        if (majors.Contains(s)) gain *= 1.25f;
         skills[s] += gain;
         int after = Skill(s);
         if (after > before)
         {
             Msg($"{Data.SKILL_NAMES[s]} becerin yükseldi: {after}");
             {
-                levelProgress++;
-                if (levelProgress >= 6)
+                levelProgress += majors.Contains(s) ? 2 : 1;
+                if (levelProgress >= LEVEL_NEED)
                 {
-                    levelProgress = 0; pendingLevels++;
+                    levelProgress -= LEVEL_NEED; pendingLevels++;
                     UI.I?.Banner("SEVİYE ATLADIN", Cfg.Keys("Beceriler menüsünü aç  [L]"));
                     LevelReady?.Invoke();
                 }
@@ -201,6 +203,8 @@ public static class Game
                 hp = Mathf.Min(hpMax, hp + it.heal); mp = Mathf.Min(mpMax, mp + it.mana); sp = Mathf.Min(spMax, sp + it.stam);
                 RemoveItem(id); Msg($"{it.name} kullanıldı.");
                 Sfx.Play("drink"); break;
+            case "tome":
+                { string sid = id.Substring(5); if (spells.Contains(sid)) { Msg("Bu büyüyü zaten biliyorsun."); break; } spells.Add(sid); RemoveItem(id); Msg("Öğrendin: " + Data.SPELLS[sid].name); Sfx.Play("book"); Sfx.Play("level", 1.2f, 0.7f); break; }
             case "note":
                 SetFlag("read_" + id);
                 UI.I?.ShowNote(id); break;

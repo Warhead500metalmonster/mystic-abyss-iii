@@ -16,6 +16,9 @@ public class BeastRig : MonoBehaviour
         m.Pose(0, 0, -1); return g;
     }
 
+    // gerçek gövde ölçüsü (deri sınır kutusu şişirilmiş olduğundan mesh'ten)
+    public Bounds Body() { var b = new Bounds(); bool f = true; foreach (var p in r.d.parts.Values) { if (f) { b = p.mesh.bounds; f = false; } else b.Encapsulate(p.mesh.bounds); } return new Bounds(b.center * scale + r.transform.localPosition, b.size * scale); }
+
     void Eye(int s)
     {
         var h = r.Bone("Head"); var e = Gfx.Sphere(h, 0.034f, Vector3.zero, new Color(1f, 0.78f, 0.2f), 0.6f);

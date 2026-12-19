@@ -20,7 +20,7 @@ public partial class UI
     static string K(string a) => $"<color=#ffb45a>[{Cfg.KeyName(a)}]</color>";
     void BottomBar(string left, Func<string> right)
     {
-        var b = Img(menuLayer, new Color(0, 0, 0, 0.88f), "Bottom"); b.raycastTarget = false; Anchor(b.rectTransform, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, 58)); HLine(b.transform, 0, 0, 1, 0.7f, 1);
+        var b = Img(menuLayer, new Color(0.06f, 0.04f, 0.03f, 0.95f), "Bottom"); b.raycastTarget = false; Anchor(b.rectTransform, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, 58)); HLine(b.transform, 0, 0, 1, 0.7f, 1);
         var l = Txt(b.transform, left, 18, GREY, null, TextAnchor.MiddleLeft); Anchor(l.rectTransform, Vector2.zero, Vector2.one, new Vector2(30, 0), Vector2.zero);
         lmStats = Txt(b.transform, right?.Invoke() ?? "", 19, GREY, null, TextAnchor.MiddleRight); Anchor(lmStats.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-30, 0)); lmRight = right;
     }
@@ -28,7 +28,7 @@ public partial class UI
 
     RectTransform Column(float x, float w, float alpha)
     {
-        var c = Img(menuLayer, new Color(0.012f, 0.005f, 0.02f, alpha), "Column"); Anchor(c.rectTransform, Vector2.zero, new Vector2(0, 1), new Vector2(x, 0), new Vector2(x + w, 0)); c.raycastTarget = true; VLine(c.transform, 0); VLine(c.transform, 4, 0.2f); VLine(c.transform, w - 4, 0.2f); VLine(c.transform, w); return c.rectTransform;
+        var c = PaperBg(Img(menuLayer, Color.white, "Column")); Anchor(c.rectTransform, Vector2.zero, new Vector2(0, 1), new Vector2(x, 0), new Vector2(x + w, 0)); c.raycastTarget = true; return c.rectTransform;
     }
 
     static void Hook(GameObject g, Action enter, Action left, Action right)
@@ -43,16 +43,16 @@ public partial class UI
     {
         bool same = curMenu == "list" && lmKind == kind; float sc = same && lmScroll ? lmScroll.verticalNormalizedPosition : 1; if (!same) { lmCat = 0; lmRow = 0; }
         Open("list", false); Pause(); lmKind = kind; lmBuild = build; lmHints = hints; lmBack = back; lmCats = build(); if (lmCats.Count == 0) lmCats.Add(new Cat { name = "BOŞ" });
-        FullBg(new Color(0.012f, 0.003f, 0.025f, 0.86f)); lmCat = Mathf.Clamp(lmCat, 0, lmCats.Count - 1);
-        var win = Panel(menuLayer, new Color(0, 0, 0, 0.9f)).rectTransform; Anchor(win, Vector2.zero, new Vector2(0, 1), new Vector2(54, 84), new Vector2(634, -40));
-        lmCatBox = Node(win, "Cats"); Anchor(lmCatBox, new Vector2(0, 1), Vector2.one, new Vector2(18, -104), new Vector2(-18, -14)); lmRowBox = Node(win, "Rows"); Anchor(lmRowBox, Vector2.zero, Vector2.one, new Vector2(14, 16), new Vector2(-14, -112)); HLine(win, -108, 0.04f, 0.96f, 0.6f, 1);
-        var view = Node(menuLayer, "View"); Place(view, new Vector2(1, 1), new Vector2(-96, -30), new Vector2(430, 400)); lmView = view.gameObject.AddComponent<RawImage>(); lmView.raycastTarget = false;
-        lmCard = Panel(menuLayer, new Color(0, 0, 0, 0.86f)).rectTransform; Place(lmCard, new Vector2(1, 0), new Vector2(-86, 84), new Vector2(480, 196));
+        FullBg(new Color(0.03f, 0.02f, 0.015f, 0.62f)); if (kind is "items" or "magic" or "favs") Bookmarks(kind); lmCat = Mathf.Clamp(lmCat, 0, lmCats.Count - 1);
+        var win = Panel(menuLayer, new Color(0, 0, 0, 0.9f)).rectTransform; Anchor(win, Vector2.zero, new Vector2(0, 1), new Vector2(74, 80), new Vector2(664, -30));
+        lmCatBox = Node(win, "Cats"); Anchor(lmCatBox, new Vector2(0, 1), Vector2.one, new Vector2(30, -116), new Vector2(-30, -26)); lmRowBox = Node(win, "Rows"); Anchor(lmRowBox, Vector2.zero, Vector2.one, new Vector2(28, 30), new Vector2(-28, -124)); HLine(win, -120, 0.04f, 0.96f, 0.6f, 1);
+        var view = Node(menuLayer, "View"); Place(view, new Vector2(1, 1), new Vector2(-110, -14), new Vector2(430, 390)); lmView = view.gameObject.AddComponent<RawImage>(); lmView.raycastTarget = false;
+        lmCard = Panel(menuLayer, new Color(0, 0, 0, 0.86f)).rectTransform; Place(lmCard, new Vector2(1, 0), new Vector2(-76, 80), new Vector2(510, 226));
         var h = new List<string>(); foreach (var (k, t) in hints) h.Add($"<color=#ffb45a>[{k}]</color> {t}"); h.Add("<color=#ffb45a>[Esc]</color> Kapat"); BottomBar(string.Join("      ", h), Stats);
         DrawCats(); DrawRows(sc);
     }
 
-    static string CatIcon(string n) => n switch { "HEPSİ" => "map", "SİLAHLAR" => "sword_steel", "GİYSİLER" => "armor_chain", "İKSİRLER" => "potion_heal", "KİTAPLAR" => "note_hermit", "ÇEŞİTLİ" => "gem_ruby", "YIKIM" => "firebolt", "ŞİFA" => "heal", "SATIN AL" => "gold", "SAT" => "pelt", "FAVORİLER" => "eye", _ => "gold" };
+    static string CatIcon(string n) => n switch { "HEPSİ" => "map", "SİLAHLAR" => "sword_steel", "GİYSİLER" => "armor_chain", "İKSİRLER" => "potion_heal", "KİTAPLAR" => "note_hermit", "BÜYÜ KİTAPLARI" => "tome_frost", "ÇEŞİTLİ" => "gem_ruby", "YIKIM" => "firebolt", "ŞİFA" => "heal", "SATIN AL" => "gold", "SAT" => "pelt", "FAVORİLER" => "eye", _ => "gold" };
     void DrawCats()
     {
         foreach (Transform t in lmCatBox) Destroy(t.gameObject);
@@ -60,7 +60,7 @@ public partial class UI
         for (int i = 0; i < n; i++)
         {
             int ci = i; bool on = i == lmCat; var r = Node(lmCatBox, "Cat"); Place(r, new Vector2(0.5f, 1), new Vector2(x0 + i * w, 0), new Vector2(w - 6, 58)); var hit = r.gameObject.AddComponent<Image>(); hit.sprite = on ? BtnFrame(4) : null; hit.color = on ? Color.white : new Color(0, 0, 0, 0.004f);
-            var ic = IconImg(r, CatIcon(lmCats[i].name), on ? 46 : 36); Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (on ? 46 : 36)); ic.color = on ? Color.white : new Color(0.62f, 0.58f, 0.68f);
+            var ic = IconImg(r, CatIcon(lmCats[i].name), on ? 46 : 36); Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (on ? 46 : 36)); ic.color = on ? Color.white : new Color(0.75f, 0.7f, 0.66f);
             Hook(r.gameObject, () => { if (!on) ic.color = Color.white; lmCatName.text = lmCats[ci].name; }, () => PickCat(ci), null);
         }
         lmCatName = Txt(lmCatBox, lmCats[lmCat].name, 21, EMBER, Gfx.fontTitle, TextAnchor.LowerCenter); Anchor(lmCatName.rectTransform, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, 30));
@@ -92,10 +92,10 @@ public partial class UI
         lmRow = Mathf.Clamp(i, 0, rows.Count - 1); for (int k = 0; k < lmRowTx.Count; k++) { bool on = k == lmRow; lmRowTx[k].color = on ? Color.white : rows[k].off ? new Color(0.42f, 0.42f, 0.42f) : GREY; lmMarks[k].enabled = on; lmBg[k].color = new Color(1, 1, 1, on ? 1 : 0.004f); }
         if (follow && rows.Count > 12) lmScroll.verticalNormalizedPosition = 1 - lmRow / (float)(rows.Count - 1);
         var r = rows[lmRow]; foreach (Transform t in lmCard) Destroy(t.gameObject); lmCard.gameObject.SetActive(true);
-        var nm = Txt(lmCard, r.name.ToUpper(TR), 25, WHITE, Gfx.fontTitle, TextAnchor.UpperCenter); Anchor(nm.rectTransform, new Vector2(0, 1), Vector2.one, new Vector2(10, -56), new Vector2(-10, -16)); HLine(lmCard, -60, 0.08f, 0.92f, 0.7f, 1);
+        var nm = Txt(lmCard, r.name.ToUpper(TR), 25, WHITE, Gfx.fontTitle, TextAnchor.UpperCenter); Anchor(nm.rectTransform, new Vector2(0, 1), Vector2.one, new Vector2(20, -66), new Vector2(-20, -28)); HLine(lmCard, -70, 0.08f, 0.92f, 0.7f, 1);
         var st = r.stats ?? new (string, string)[0]; var s = new List<string>(); foreach (var (a, b) in st) s.Add($"<size=16><color=#9d9d9b>{a}</color></size>  <size=27><color=#ffb45a>{b}</color></size>");
-        var sl = Txt(lmCard, string.Join("       ", s), 20, WHITE, null, TextAnchor.MiddleCenter); Anchor(sl.rectTransform, new Vector2(0, 1), Vector2.one, new Vector2(10, -102), new Vector2(-10, -64));
-        var ds = Txt(lmCard, r.desc, 18, new Color(0.8f, 0.8f, 0.79f), null, TextAnchor.UpperCenter); Anchor(ds.rectTransform, Vector2.zero, Vector2.one, new Vector2(26, 14), new Vector2(-26, -108));
+        var sl = Txt(lmCard, string.Join("       ", s), 20, WHITE, null, TextAnchor.MiddleCenter); Anchor(sl.rectTransform, new Vector2(0, 1), Vector2.one, new Vector2(20, -114), new Vector2(-20, -76));
+        var ds = Txt(lmCard, r.desc, 18, new Color(0.8f, 0.8f, 0.79f), null, TextAnchor.UpperCenter); Anchor(ds.rectTransform, Vector2.zero, Vector2.one, new Vector2(38, 26), new Vector2(-38, -120));
         ShowModel(r.id);
     }
     void Act(bool alt) { var rows = lmCats[lmCat].rows; if (rows.Count == 0) return; var r = rows[lmRow]; var a = alt ? r.alt : r.act; if (a == null) return; Sfx.Play("ui"); a(); }
@@ -132,10 +132,10 @@ public partial class UI
     static string Desc(ItemDef it)
     {
         var l = new List<string>(); if (it.type == "weapon") l.Add(it.speed >= 1.3f ? "Çok hızlı savrulur." : it.speed >= 1 ? "Dengeli ve hızlıdır." : it.speed >= 0.9f ? "Ağırlığını hissettirir." : "Yavaş ama yıkıcıdır."); if (it.glow) l.Add("Namlusunda Uçurum'un ışığı dolaşır."); if (it.magic > 1) l.Add("Büyülerin gücünü artırır.");
-        if (it.heal > 0) l.Add($"{it.heal:0} can yeniler."); if (it.mana > 0) l.Add(it.type == "armor" ? $"En çok manayı {it.mana:0} artırır." : $"{it.mana:0} mana yeniler."); if (it.stam > 0) l.Add($"{it.stam:0} dayanıklılık yeniler."); if (it.type == "note") l.Add("Okunabilir."); if (it.type == "misc") l.Add("Satılabilir.");
+        if (it.heal > 0) l.Add($"{it.heal:0} can yeniler."); if (it.mana > 0) l.Add(it.type == "armor" ? $"En çok manayı {it.mana:0} artırır." : $"{it.mana:0} mana yeniler."); if (it.stam > 0) l.Add($"{it.stam:0} dayanıklılık yeniler."); if (it.type == "note") l.Add("Okunabilir."); if (it.type == "tome") l.Add("Okuyunca büyüyü öğrenirsin."); if (it.type == "misc") l.Add("Satılabilir.");
         if (Game.Flag("fav_" + it.id)) l.Add("\n★ Favorilerde"); return string.Join(" ", l);
     }
-    static readonly (string, string)[] CATS = { ("SİLAHLAR", "weapon"), ("GİYSİLER", "armor"), ("İKSİRLER", "potion"), ("KİTAPLAR", "note"), ("ÇEŞİTLİ", "misc") };
+    static readonly (string, string)[] CATS = { ("SİLAHLAR", "weapon"), ("GİYSİLER", "armor"), ("İKSİRLER", "potion"), ("KİTAPLAR", "note"), ("BÜYÜ KİTAPLARI", "tome"), ("ÇEŞİTLİ", "misc") };
     List<Cat> InvCats(Func<InvEntry, bool> ok, Func<InvEntry, Action> act, Func<InvEntry, Action> alt, bool all = true)
     {
         var r = new List<Cat>(); var inv = Game.inv.FindAll(e => ok(e)); inv.Sort((a, b) => string.Compare(Data.ITEMS[a.id].name, Data.ITEMS[b.id].name, TR, System.Globalization.CompareOptions.None)); var ac = new Cat { name = "HEPSİ" }; foreach (var e in inv) ac.rows.Add(ItemRow(e, act(e), alt?.Invoke(e))); if (all) r.Add(ac);
@@ -158,7 +158,7 @@ public partial class UI
     Item SpellRow(string id, bool close = false)
     {
         var s = Data.SPELLS[id]; int idx = Game.spells.IndexOf(id); bool r = Game.curSpell == idx, l = Game.LeftSpell == id;
-        return new Item { id = id, name = s.name, on = r || l, sub = r && l ? "Sağ · Sol" : r ? "Hazır" : l ? "Sol el" : "", stats = new[] { ("MANA", $"{Game.SpellCost(id):0}"), (s.heal > 0 ? "ŞİFA" : "HASAR", $"{Game.SpellPower(id):0}") }, desc = s.heal > 0 ? "Yaralarını kapatır." : id == "smite" ? "Karanlıktan gelenleri yakan ak ışık." : "Elinden bir alev oku fırlatır.", act = () => { Game.curSpell = idx; Game.Changed_(); if (close) CloseMenu(); else Relist(); }, alt = () => { Game.LeftSpell = l ? "" : id; PlayerController.I.RebuildViewmodel(); PlayerController.I.RebuildModel(); if (close) CloseMenu(); else Relist(); } };
+        return new Item { id = id, name = s.name, on = r || l, sub = r && l ? "Sağ · Sol" : r ? "Hazır" : l ? "Sol el" : "", stats = new[] { ("MANA", $"{Game.SpellCost(id):0}"), (s.heal > 0 ? "ŞİFA" : "HASAR", $"{Game.SpellPower(id):0}") }, desc = s.heal > 0 ? "Yaralarını kapatır." : id == "frost" ? "Saplanır, çevresindekileri yavaşlatır." : id == "spark" ? "Düşmandan düşmana sıçrar." : id == "smite" ? "Karanlıktan gelenleri yakan ak ışık." : "Elinden bir alev oku fırlatır.", act = () => { Game.curSpell = idx; Game.Changed_(); if (close) CloseMenu(); else Relist(); }, alt = () => { Game.LeftSpell = l ? "" : id; PlayerController.I.RebuildModel(); PlayerController.I.RebuildModel(); if (close) CloseMenu(); else Relist(); } };
     }
     public void OpenMagic() => OpenList("magic", () =>
     {
@@ -181,7 +181,7 @@ public partial class UI
     }
     Action lootAll;
 
-    static readonly string[] STOCK = { "potion_heal", "potion_mana", "potion_stam", "arrows", "bread", "sword_steel", "axe_war", "mace_iron", "bow_long", "armor_leather", "armor_chain" }, RARE = { "dagger_glass", "robe_blue", "staff_oak" };
+    static readonly string[] STOCK = { "potion_heal", "potion_mana", "potion_stam", "arrows", "bread", "tome_frost", "tome_spark", "sword_steel", "axe_war", "mace_iron", "bow_long", "armor_leather", "armor_chain" }, RARE = { "dagger_glass", "robe_blue", "staff_oak" };
     static int Price(string id, bool buy)
     {
         float v = Data.ITEMS[id].value, k = 1f - (Game.Skill("speech") + Game.attrs["CHA"] * 0.2f) / 400f, b = Perks.Has("speech1") ? 0.12f : 0;
@@ -203,28 +203,6 @@ public partial class UI
     }, new[] { ("Sol tık", "Al / sat"), ("A / D", "Sütun değiştir") });
 
     // ================================================================= yön menüsü
-    public void OpenCross()
-    {
-        Open("cross", false); Pause(); FullBg(new Color(0.012f, 0.003f, 0.025f, 0.9f)); var c = Node(menuLayer, "C"); Place(c, new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(10, 10)); ring.Clear(); ringI = -1;
-        var gl = Img(c, new Color(0.45f, 0.2f, 0.8f, 0.35f)); gl.sprite = HaloSprite(); gl.raycastTarget = false; Place(gl.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 460)); Sprt(c, BigEye(), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(640, 320)); pupil = Sprt(c, Pupil(), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70, 170)).rectTransform; pupil.GetComponent<Image>().color = EMBER;
-        ringName = Txt(c, "", 30, WHITE, Gfx.fontTitle, TextAnchor.MiddleCenter); Place(ringName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -236), new Vector2(600, 40));
-        foreach (var (t, ic, p, a) in new (string, string, Vector2, Action)[] { ("EŞYALAR", "sword_steel", new(232, 124), OpenItems), ("BÜYÜLER", "firebolt", new(-232, 124), OpenMagic), ("BECERİLER", "eye", new(0, 190), OpenSkills), ("HARİTA", "map", new(-232, -124), OpenMap), ("GÜNLÜK", "note_hermit", new(232, -124), () => OpenJournal("quests")), ("FAVORİLER", "gem_ruby", new(0, -176), OpenFavs) })
-        {
-            int i = ring.Count; var r = Node(c, "Opt"); Place(r, new Vector2(0.5f, 0.5f), p, new Vector2(84, 84)); var f = Framed(r.gameObject.AddComponent<Image>(), PanelFrame(0.94f)); f.raycastTarget = true; var im = IconImg(r, ic, 50); Place(im.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(50, 50)); ring.Add((r, t, a, p)); Hook(r.gameObject, () => RingSel(i), () => { Sfx.Play("ui"); a(); }, null);
-        }
-        RingSel(0); BottomBar("<color=#ffb45a>[Yön tuşları]</color> Seç      <color=#ffb45a>[Enter]</color> Aç      <color=#ffb45a>[Esc]</color> Kapat", () => $"{Game.pname}     Seviye <color=#ffffff>{Game.level}</color>     {(Main.I.levelName == "world" ? Game.ClockText() : "Uçurum")}     Altın <color=#ffffff>{Game.gold}</color>");
-    }
-    readonly List<(RectTransform r, string n, Action a, Vector2 p)> ring = new(); int ringI; Text ringName; RectTransform pupil; Vector2 pupilAt;
-    void RingSel(int i) { ringI = i; for (int k = 0; k < ring.Count; k++) { ring[k].r.localScale = Vector3.one * (k == i ? 1.18f : 1); ring[k].r.GetComponent<Image>().color = k == i ? new Color(1, 0.8f, 0.55f) : Color.white; } ringName.text = ring[i].n; pupilAt = new Vector2(ring[i].p.x * 0.17f, ring[i].p.y * 0.14f); }
-    // seçime doğru bakan göz: en yakın yöndeki kutuya geç
-    void RingMove(Vector2 d) { int best = -1; float bs = 1e9f; for (int k = 0; k < ring.Count; k++) { if (k == ringI) continue; var v = ring[k].p - ring[ringI].p; float al = Vector2.Dot(v, d); if (al < 20) continue; float sc = v.magnitude * (2 - al / v.magnitude); if (sc < bs) { bs = sc; best = k; } } if (best >= 0) { RingSel(best); Sfx.Play("ui", 1.2f, 0.4f); } }
-    static Sprite BigEye()
-    {
-        var s = new List<(float, float, float, float)>(); const int W = 320, H = 160; Vector2 P(float t, float k) => new(W / 2f + (t - 0.5f) * 300, H / 2f + Mathf.Sin(t * Mathf.PI) * k); foreach (var k in new[] { 68f, -68f, 58f, -58f }) for (int i = 0; i < 22; i++) { var a = P(i / 22f, k); var b = P((i + 1) / 22f, k); s.Add((a.x, a.y, b.x, b.y)); }
-        for (int i = 0; i < 28; i++) { float a = i * Mathf.PI / 14, b = (i + 1) * Mathf.PI / 14; s.Add((W / 2f + Mathf.Cos(a) * 52, H / 2f + Mathf.Sin(a) * 52, W / 2f + Mathf.Cos(b) * 52, H / 2f + Mathf.Sin(b) * 52)); if (i % 2 == 0) s.Add((W / 2f + Mathf.Cos(a) * 40, H / 2f + Mathf.Sin(a) * 40, W / 2f + Mathf.Cos(a) * 49, H / 2f + Mathf.Sin(a) * 49)); } return Lines("bigeye", W, H, 1.5f, s.ToArray());
-    }
-    static Sprite Pupil() => Lines("pupil", 36, 84, 2.2f, new[] { (18f, 2f, 8f, 42f), (8f, 42f, 18f, 82f), (18f, 82f, 28f, 42f), (28f, 42f, 18f, 2f), (18f, 20f, 14f, 42f), (14f, 42f, 18f, 64f), (18f, 64f, 22f, 42f), (22f, 42f, 18f, 20f) });
-
     // ================================================================= Kalbin Damarları: her beceri Kalp'ten çıkan bir damar, her yetenek damarda bir kristal
     int skI; Perks.P skP; RectTransform heartR, selR; Text perkTxt, skName; Bar skBar; readonly Dictionary<string, RectTransform> gems = new();
     static readonly Color FLESH = new(0.56f, 0.12f, 0.23f), BLOOD = new(0.95f, 0.22f, 0.34f), GEM = new(0.78f, 0.5f, 1f);
@@ -233,7 +211,7 @@ public partial class UI
     public void OpenSkills()
     {
         if (Game.pendingLevels > 0) { OpenLevelUp(); return; }
-        var sk = Data.SKILLS; skI = (skI + sk.Length) % sk.Length; Open("skills", false); Pause(); FullBg(new Color(0.022f, 0.004f, 0.014f, 1)); gems.Clear();
+        var sk = Data.SKILLS; skI = (skI + sk.Length) % sk.Length; Open("skills", false); Pause(); FullBg(new Color(0.022f, 0.004f, 0.014f, 1)); gems.Clear(); Bookmarks("skills");
         var c = Node(menuLayer, "Veins"); Place(c, new Vector2(0.5f, 0.5f), new Vector2(-188, 24), new Vector2(10, 10), new Vector2(0.5f, 0.5f));
         var gl = Img(c, new Color(0.5f, 0.06f, 0.16f, 0.4f)); gl.sprite = HaloSprite(); gl.raycastTarget = false; Place(gl.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1150, 860));
         // damar: iki nokta arasında kıvrılan, uca doğru incelen parçalar
@@ -257,7 +235,7 @@ public partial class UI
                 var m = Img(c, has ? GEM : can ? EMBER : new Color(0.42f, 0.36f, 0.46f), "Gem"); m.sprite = Crystal(); var cl = m.color * (has || can ? Mathf.Lerp(1, dim, 0.5f) : dim); cl.a = 1; m.color = cl; Place(m.rectTransform, new Vector2(0.5f, 0.5f), GemAt(p), new Vector2(26, 40) * (has ? 1.12f : 1) * (cur ? 1.1f : 0.85f), new Vector2(0.5f, 0.5f)); m.rectTransform.localRotation = Quaternion.Euler(0, 0, (p.at.x * 37 + p.lvl) % 22 - 11); gems[p.id] = m.rectTransform;
                 Hook(m.gameObject, () => ShowPerk(pp), () => { if (Perks.Learn(pp)) { skP = pp; OpenSkills(); } else { ShowPerk(pp); Sfx.Play("block", 1.5f, 0.3f); } }, null);
             }
-            var lb = Txt(c, $"{Data.SKILL_NAMES[sk[i]]}  <color=#ffb45a>{Game.Skill(sk[i])}</color>", cur ? 21 : 18, cur ? Color.white : GREY, null, TextAnchor.MiddleCenter); Place(lb.rectTransform, new Vector2(0.5f, 0.5f), VeinAt(i, 1.12f, 0), new Vector2(190, 28), new Vector2(0.5f, 0.5f)); lb.raycastTarget = true; Hook(lb.gameObject, () => lb.color = Color.white, () => TurnVein(ii - skI), null);
+            var lb = Txt(c, $"{Data.SKILL_NAMES[sk[i]]}  <color=#ffb45a>{Game.Skill(sk[i])}</color>", cur ? 21 : 18, cur ? Color.white : GREY, null, TextAnchor.MiddleCenter); Place(lb.rectTransform, new Vector2(0.5f, 0.5f), VeinAt(i, 1.12f, 0) + (VeinAt(i, 1.12f, 0).x < -380 ? new Vector2(74, 0) : default), new Vector2(190, 28), new Vector2(0.5f, 0.5f)); lb.raycastTarget = true; Hook(lb.gameObject, () => lb.color = Color.white, () => TurnVein(ii - skI), null);
         }
         var ht = Img(c, Color.white, "Heart"); ht.sprite = HeartSprite(); ht.raycastTarget = false; heartR = ht.rectTransform; Place(heartR, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150, 150), new Vector2(0.5f, 0.5f)); selR = Sprt(c, Cap(), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(92, 64)).rectTransform; selR.GetComponent<Image>().color = EMBER;
         // sağda seçili yeteneğin kartı
@@ -265,7 +243,7 @@ public partial class UI
         skBar = MakeBar(card, new Vector2(0.5f, 1), new Vector2(0, -92), 240, 9, BLOOD, -1); float fr = Game.skills[sk[skI]] - Mathf.Floor(Game.skills[sk[skI]]); skBar.shown = fr; skBar.Set(fr, true, 0); skBar.cg.alpha = 1;
         perkTxt = Txt(card, "", 20, new Color(0.84f, 0.82f, 0.86f), null, TextAnchor.UpperCenter); Anchor(perkTxt.rectTransform, Vector2.zero, Vector2.one, new Vector2(26, 20), new Vector2(-26, -138));
         skName.text = $"{Data.SKILL_NAMES[sk[skI]].ToUpper(TR)}  {Game.Skill(sk[skI])}"; if (skP == null || skP.skill != sk[skI]) skP = Perks.ALL.Find(p => p.skill == sk[skI] && Perks.Can(p)) ?? Perks.ALL.Find(p => p.skill == sk[skI]); ShowPerk(skP);
-        BottomBar("<color=#ffb45a>[A / D]</color> Damar      <color=#ffb45a>[W / S]</color> Kristal      <color=#ffb45a>[Sol tık / Enter]</color> Aç      <color=#ffb45a>[Esc]</color> Kapat", () => $"Can <color=#ffffff>{(int)Game.hpMax}</color>     Mana <color=#ffffff>{(int)Game.mpMax}</color>     Seviye <color=#ffffff>{Game.level}</color> ({Game.levelProgress}/6)     Yetenek puanı <color=#ffb45a>{Perks.Points}</color>");
+        BottomBar("<color=#ffb45a>[A / D]</color> Damar      <color=#ffb45a>[W / S]</color> Kristal      <color=#ffb45a>[Sol tık / Enter]</color> Aç      <color=#ffb45a>[Esc]</color> Kapat", () => $"Can <color=#ffffff>{(int)Game.hpMax}</color>     Mana <color=#ffffff>{(int)Game.mpMax}</color>     Seviye <color=#ffffff>{Game.level}</color> ({Game.levelProgress}/{Game.LEVEL_NEED})     Yetenek puanı <color=#ffb45a>{Perks.Points}</color>");
     }
     void ShowPerk(Perks.P p)
     {
@@ -310,7 +288,7 @@ public partial class UI
     Texture2D mapTex; RectTransform mapR; float mapZoom = 1.5f; Vector2 mapOff;
     public void OpenMap()
     {
-        Open("map", false); Pause(); FullBg(new Color(0.01f, 0.012f, 0.018f, 1)); var w = Main.I.world;
+        Open("map", false); Pause(); FullBg(new Color(0.01f, 0.012f, 0.018f, 1));  var w = Main.I.world;
         if (!w || Main.I.levelName != "world") { var t = Txt(menuLayer, "Uçurumun içinde harita işe yaramaz.", 26, GREY, null, TextAnchor.MiddleCenter); Fill(t.rectTransform); BottomBar("<color=#ffb45a>[Esc]</color> Kapat", null); return; }
         Vector2 center = new(150, -50); const float SIZE = 2000; if (!mapTex) mapTex = MapTexture(w, center, SIZE);
         mapR = Node(menuLayer, "Map"); Place(mapR, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1280, 1280)); var raw = mapR.gameObject.AddComponent<RawImage>(); raw.texture = mapTex; var pl = PlayerController.I; Vector2 U(Vector3 p) => new((p.x - center.x) / SIZE * 1280, (p.z - center.y) / SIZE * 1280); mapOff = -U(pl.transform.position);
@@ -318,14 +296,14 @@ public partial class UI
         string goName = null; var info = Txt(menuLayer, "", 24, WHITE, null, TextAnchor.LowerCenter); Place(info.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 76), new Vector2(900, 60)); bool free = Main.I.story.stage == "free";
         foreach (var po in w.pois.Values)
         {
-            bool disc = Game.flags.ContainsKey("disc_" + po.id), known = disc || po.id == "varnhold" && Game.quests.ContainsKey("main") || po.id == "tower" && Game.Flag("greta_tower") || po.id == "camp" && Game.Flag("c1_leads") || Game.flags.ContainsKey("know_" + po.id); if (!known) continue; bool small = World.Wild(po);
-            var p = po; string nm = po.name; var m = Sprt(mapR, po.kind is "town" or "village" ? House() : po.kind == "tower" ? Tower() : Cave(), new Vector2(0.5f, 0.5f), U(po.pos), small ? new Vector2(17, 17) : new Vector2(26, 26)); m.color = disc ? Color.white : new Color(0.1f, 0.1f, 0.1f, 0.8f); m.raycastTarget = true; m.name = "Pin"; bool can = disc && free && po.id != "abyss" && !(po.id == "dunmere" && Game.Flag("dunmere_hostile"));
+            bool disc = Game.flags.ContainsKey("disc_" + po.id), known = disc || po.id == "varnhold" && Game.quests.ContainsKey("main") || po.id == "tower" && Game.Flag("greta_tower") || po.id == "camp" && Game.Flag("c1_leads") || Game.flags.ContainsKey("know_" + po.id) || Dev.openMap; if (!known) continue; bool small = World.Wild(po);
+            var p = po; string nm = po.name; var m = Sprt(mapR, po.kind is "town" or "village" ? House() : po.kind == "tower" ? Tower() : Cave(), new Vector2(0.5f, 0.5f), U(po.pos), small ? new Vector2(17, 17) : new Vector2(26, 26)); m.color = disc ? new Color(0.24f, 0.13f, 0.08f) : new Color(0.4f, 0.3f, 0.2f, 0.7f); m.raycastTarget = true; m.name = "Pin"; bool can = disc && free && po.id != "abyss" && !(po.id == "dunmere" && Game.Flag("dunmere_hostile"));
             var lb = Txt(m.transform, small ? "" : nm, 17, WHITE, null, TextAnchor.UpperCenter); Place(lb.rectTransform, new Vector2(0.5f, 0), new Vector2(0, -4), new Vector2(240, 24), new Vector2(0.5f, 1));
             Hook(m.gameObject, () => { info.text = nm.ToUpper(TR) + (can ? "\n<size=18><color=#b8b8b6>Hızlı yolculuk için tıkla</color></size>" : ""); m.rectTransform.sizeDelta = small ? new Vector2(25, 25) : new Vector2(34, 34); }, () => { if (!can) return; if (goName == nm) Main.I.FastTravel(p.pos, p.name); else { goName = nm; info.text = $"{nm.ToUpper(TR)}\n<size=18><color=#ffffff>Yola çıkmak için yeniden tıkla</color></size>"; } }, null);
         }
         var tg = Game.QuestTarget(); if (tg.HasValue) { var q = Sprt(mapR, Tri(), new Vector2(0.5f, 0.5f), U(tg.Value) + new Vector2(0, 24), new Vector2(28, 28)); q.name = "Pin"; }
         var me = Sprt(mapR, Tri(), new Vector2(0.5f, 0.5f), U(pl.transform.position), new Vector2(24, 30)); me.name = "Pin"; me.color = new Color(1, 0.85f, 0.45f); me.rectTransform.localRotation = Quaternion.Euler(0, 0, 180 - pl.yaw);
-        BottomBar("<color=#ffb45a>[Sürükle]</color> Gezdir      <color=#ffb45a>[Tekerlek]</color> Yakınlaş      <color=#ffb45a>[Esc]</color> Kapat", () => Game.ClockText()); MapMove();
+        BottomBar("<color=#ffb45a>[Sürükle]</color> Gezdir      <color=#ffb45a>[Tekerlek]</color> Yakınlaş      <color=#ffb45a>[Esc]</color> Kapat", () => Game.ClockText()); Bookmarks("map"); MapMove();
     }
     void MapMove() { float lim = 640 - 300 / mapZoom; mapOff = new Vector2(Mathf.Clamp(mapOff.x, -lim, lim), Mathf.Clamp(mapOff.y, -lim, lim)); mapR.localScale = Vector3.one * mapZoom; mapR.anchoredPosition = mapOff * mapZoom; foreach (Transform t in mapR) if (t.name == "Pin") t.localScale = Vector3.one / mapZoom; }
     // kabartmalı harita: yamaç ışığı, orman, su ve yollar
@@ -335,7 +313,7 @@ public partial class UI
         for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
             {
                 float a = h[x, y], s = Mathf.Clamp((h[x, y] - h[x + 1, y] + h[x, y + 1] - a) / st * 0.9f, -0.6f, 0.6f), wx = c.x + (x / (float)N - 0.5f) * size, wz = c.y + (y / (float)N - 0.5f) * size, f = Mathf.PerlinNoise(wx * 0.006f + 1031.7f, wz * 0.006f + 1017.3f); var k = Color.Lerp(new Color(0.3f, 0.34f, 0.24f), new Color(0.16f, 0.22f, 0.17f), Mathf.Clamp01((f - 0.45f) * 5)); k = Color.Lerp(k, new Color(0.42f, 0.4f, 0.37f), Mathf.Clamp01((a - 22) / 26)); k = Color.Lerp(k, new Color(0.82f, 0.85f, 0.88f), Mathf.Clamp01((a - 50) / 16));
-                if (a < World.WATER_Y) k = new Color(0.1f, 0.17f, 0.23f); else k *= 1 + s; float ed = Mathf.Min(Mathf.Min(x, N - x), Mathf.Min(y, N - y)) / 40f; k = Color.Lerp(new Color(0.01f, 0.012f, 0.018f), k, Mathf.Clamp01(ed)); t.SetPixel(x, y, k);
+                { float lum = 0.62f + s * 0.75f; k = a < World.WATER_Y ? new Color(0.42f, 0.42f, 0.36f) : Color.Lerp(new Color(0.74f, 0.63f, 0.46f), new Color(0.5f, 0.45f, 0.3f), Mathf.Clamp01((f - 0.45f) * 5)) * (lum + 0.3f); if (a >= World.WATER_Y && Mathf.Repeat(a, 9) < 0.55f) k *= 0.82f; if (a >= World.WATER_Y && (h[x + 1, y] < World.WATER_Y || h[x, y + 1] < World.WATER_Y)) k = new Color(0.22f, 0.15f, 0.1f); } float ed = Mathf.Min(Mathf.Min(x, N - x), Mathf.Min(y, N - y)) / 40f; k = Color.Lerp(new Color(0.16f, 0.1f, 0.06f), k, Mathf.Clamp01(ed)); k.a = 1; t.SetPixel(x, y, k);
             }
         foreach (var r in w.roads) for (int i = 0; i < r.Count - 1; i++) for (float q = 0; q <= 1; q += 0.03f) { var p = Vector2.Lerp(r[i], r[i + 1], q); int px = (int)((p.x - c.x) / size * N + N / 2), py = (int)((p.y - c.y) / size * N + N / 2); if (px > 8 && py > 8 && px < N - 8 && py < N - 8) t.SetPixel(px, py, new Color(0.55f, 0.47f, 0.34f)); }
         t.Apply(); return t;
@@ -350,11 +328,12 @@ public partial class UI
         var bar = Img(menuLayer, new Color(0, 0, 0, 0.85f), "Top"); Anchor(bar.rectTransform, new Vector2(0, 1), Vector2.one, new Vector2(0, -74), Vector2.zero); HLine(bar.transform, 0, 0, 1, 0.7f); float x = -260;
         foreach (var (id, n) in new[] { ("quests", "GÖREVLER"), ("stats", "İSTATİSTİK"), ("system", "SİSTEM") }) { var iid = id; var r = Node(bar.transform, "Tab"); Place(r, new Vector2(0.5f, 0.5f), new Vector2(x, 0), new Vector2(240, 60)); x += 260; r.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0.004f); var t = Txt(r, n, tab == id ? 29 : 21, tab == id ? Color.white : GREY, Gfx.fontTitle, TextAnchor.MiddleCenter); Fill(t.rectTransform); Hook(r.gameObject, () => t.color = Color.white, () => { Sfx.Play("ui"); OpenJournal(iid); }, null); }
         BottomBar($"<color=#ffb45a>[A / D]</color> Sekme      <color=#ffb45a>[Esc]</color> Kapat", () => $"{Game.pname}     Seviye <color=#ffffff>{Game.level}</color>     {(Main.I.levelName == "world" ? Game.ClockText() : "Uçurum")}");
+        Bookmarks("journal");
         if (tab == "quests") JrQuests(); else if (tab == "stats") JrStats(); else JrSystem();
     }
     void JrQuests()
     {
-        var left = Column(60, 400, 0.92f); left.offsetMin = new Vector2(60, 58); left.offsetMax = new Vector2(460, -74); var right = Img(menuLayer, new Color(0.01f, 0.004f, 0.018f, 0.9f)).rectTransform; Anchor(right, Vector2.zero, Vector2.one, new Vector2(480, 58), new Vector2(-60, -74));
+        var left = Column(60, 400, 0.92f); left.offsetMin = new Vector2(60, 58); left.offsetMax = new Vector2(460, -74); var right = PaperBg(Img(menuLayer, Color.white)).rectTransform; Anchor(right, Vector2.zero, Vector2.one, new Vector2(480, 58), new Vector2(-60, -74));
         var ids = new List<string>(Game.quests.Keys); ids.Sort((a, b) => Game.quests[a].done.CompareTo(Game.quests[b].done)); if (!ids.Contains(jrSel)) jrSel = Game.activeQuest != "" ? Game.activeQuest : ids.Count > 0 ? ids[0] : "";
         var list = Scroll(left, out _); Anchor((RectTransform)list.parent, Vector2.zero, Vector2.one, new Vector2(8, 10), new Vector2(-8, -20)); bool head = false;
         foreach (var id in ids)
@@ -389,7 +368,6 @@ public partial class UI
         if (kb == null || capture != "") return; bool up = kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame, dn = kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame, lf = kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame, rt = kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame, ok = kb.enterKey.wasPressedThisFrame || Cfg.Down("use");
         switch (curMenu)
         {
-            case "cross": if (pupil) pupil.anchoredPosition = Vector2.Lerp(pupil.anchoredPosition, pupilAt, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 9)); if (up) RingMove(Vector2.up); else if (dn) RingMove(Vector2.down); else if (lf) RingMove(Vector2.left); else if (rt) RingMove(Vector2.right); else if (ok && openFrame != Time.frameCount) ring[ringI].a(); break;
             case "skills": BeatHeart(); if (lf) TurnVein(-1); else if (rt) TurnVein(1); else if (up) StepGem(1); else if (dn) StepGem(-1); else if (ok && skP != null && Perks.Learn(skP)) OpenSkills(); break;
             case "journal": { var t = new[] { "quests", "stats", "system" }; int i = Array.IndexOf(t, jrTab); if (lf) OpenJournal(t[(i + 2) % 3]); else if (rt) OpenJournal(t[(i + 1) % 3]); break; }
             case "list":

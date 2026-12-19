@@ -6,6 +6,7 @@ public interface IHittable
     bool Dead { get; }
     bool IsUnaware();
     void Hurt(float dmg, Vector3 from, bool power);
+    void Volume(out Vector3 a, out Vector3 b, out float r);   // gövde: a-b arasında r yarıçaplı kapsül
     Transform transform { get; }
 }
 

@@ -14,3 +14,7 @@ rift_close <- "Teleport Spell" by Ogrebane https://opengameart.org/content/telep
 rift, rift_open <- "Portal sound" by IgnasD https://opengameart.org/content/portal-sound (CC0)
 bell <- "Basic Sound Effects" https://opengameart.org/content/basic-sound-effects (CC0)
 splash_*, wade_*, bubble_*, water_under <- "40 CC0 water / splash / slime SFX" by rubberduck https://opengameart.org/content/40-cc0-water-splash-slime-sfx (CC0)
+s8_swing*, s8_swingbig* <- "Swishes Sound Pack" https://opengameart.org/content/swishes-sound-pack (CC0) + Python DSP katmanları
+s8_clash*, s8_parry* <- "20 Sword Sound Effects (Attacks and Clashes)" https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes (CC0) + Python DSP katmanları
+s8_impact*, s8_kick*, s8_break* <- "100 CC0 SFX #2" https://opengameart.org/content/100-cc0-sfx-2 (CC0) + Python DSP katmanları
+Diğer s8_* dosyaları bu proje için Python DSP ile 3-4 katmanlı üretildi.

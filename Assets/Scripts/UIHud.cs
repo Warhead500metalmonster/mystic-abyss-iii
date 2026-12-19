@@ -8,7 +8,7 @@ using UnityEngine.UI;
 // Süslerin hepsi kendi çizimimizdir: Uçurum'un gözü ve kırık kristal.
 public partial class UI
 {
-    static readonly Color WHITE = new(0.95f, 0.95f, 0.94f), GREY = new(0.63f, 0.6f, 0.64f), LINE = new(0.74f, 0.68f, 0.8f), EMBER = new(1f, 0.66f, 0.32f), ABYSS = new(0.72f, 0.5f, 1f), GREEN = new(0.5f, 0.85f, 0.5f), BONE = WHITE, PURPLE = new(0.78f, 0.6f, 1f);
+    static readonly Color WHITE = new(0.95f, 0.95f, 0.94f), GREY = new(0.63f, 0.6f, 0.64f), LINE = new(0.78f, 0.68f, 0.52f), EMBER = new(1f, 0.66f, 0.32f), ABYSS = new(0.72f, 0.5f, 1f), GREEN = new(0.5f, 0.85f, 0.5f), BONE = WHITE, PURPLE = new(0.78f, 0.6f, 1f);
 
     // ================================================================= çizgi süsler
     static readonly Dictionary<string, Sprite> orn = new();
@@ -59,15 +59,15 @@ public partial class UI
     }
 
     static Image Framed(Image i, Sprite s, float px = 1) { i.sprite = s; i.type = Image.Type.Sliced; i.pixelsPerUnitMultiplier = 1 / px; i.color = Color.white; return i; }
-    static Image Sprt(Transform p, Sprite s, Vector2 anchor, Vector2 pos, Vector2 size, bool flip = false, float a = 1) { var i = Img(p, new Color(1, 1, 1, a), "Orn"); i.sprite = s; i.raycastTarget = false; Place(i.rectTransform, anchor, pos, size, new Vector2(0.5f, 0.5f)); if (flip) i.rectTransform.localScale = new Vector3(-1, 1, 1); return i; }
-    static Image HLine(Transform p, float y, float x0 = 0, float x1 = 1, float a = 0.55f, float anchorY = 0) { var i = Img(p, new Color(LINE.r, LINE.g, LINE.b, a), "Line"); i.raycastTarget = false; Anchor(i.rectTransform, new Vector2(x0, anchorY), new Vector2(x1, anchorY), new Vector2(0, y - 0.75f), new Vector2(0, y + 0.75f)); return i; }
+    static Image Sprt(Transform p, Sprite s, Vector2 anchor, Vector2 pos, Vector2 size, bool flip = false, float a = 1) { var i = Img(p, OnPaper(p) ? new Color(0.42f, 0.27f, 0.16f, a) : new Color(1, 1, 1, a), "Orn"); i.sprite = s; i.raycastTarget = false; Place(i.rectTransform, anchor, pos, size, new Vector2(0.5f, 0.5f)); if (flip) i.rectTransform.localScale = new Vector3(-1, 1, 1); return i; }
+    static Image HLine(Transform p, float y, float x0 = 0, float x1 = 1, float a = 0.55f, float anchorY = 0) { var i = Img(p, OnPaper(p) ? new Color(SEPIA.r, SEPIA.g, SEPIA.b, a) : new Color(LINE.r, LINE.g, LINE.b, a), "Line"); i.raycastTarget = false; Anchor(i.rectTransform, new Vector2(x0, anchorY), new Vector2(x1, anchorY), new Vector2(0, y - 0.75f), new Vector2(0, y + 0.75f)); return i; }
     static Image VLine(Transform p, float x, float a = 0.5f) { var i = Img(p, new Color(LINE.r, LINE.g, LINE.b, a), "Line"); i.raycastTarget = false; Anchor(i.rectTransform, Vector2.zero, new Vector2(0, 1), new Vector2(x - 0.75f, 0), new Vector2(x + 0.75f, 0)); return i; }
 
     static Sprite hoverBar, litBar, clearBar;
     static Sprite BtnFrame(int k)
     {
         Sprite Flat(ref Sprite s, float a, Color c) { if (s) return s; var t = new Texture2D(64, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; for (int i = 0; i < 64; i++) { float e = 1 - Mathf.Abs((i + 0.5f) / 32 - 1); t.SetPixel(i, 0, new Color(c.r, c.g, c.b, a * Mathf.SmoothStep(0, 1, e * 1.6f))); } t.Apply(); return s = Sprite.Create(t, new Rect(0, 0, 64, 1), new Vector2(0.5f, 0.5f)); }
-        return k is 1 or 2 ? Flat(ref hoverBar, 0.42f, new Color(0.5f, 0.3f, 0.75f)) : k == 4 ? Flat(ref litBar, 0.3f, new Color(0.5f, 0.3f, 0.75f)) : Flat(ref clearBar, 0, Color.black);
+        return k is 1 or 2 ? Flat(ref hoverBar, 0.42f, new Color(0.5f, 0.24f, 0.1f)) : k == 4 ? Flat(ref litBar, 0.3f, new Color(0.5f, 0.24f, 0.1f)) : Flat(ref clearBar, 0, Color.black);
     }
     static void Lit(Button b) { b.GetComponent<Image>().sprite = BtnFrame(4); BtnText(b).color = Color.white; BtnText(b).fontSize += 2; }
 
@@ -92,18 +92,18 @@ public partial class UI
     // ================================================================= çubuklar
     class Bar
     {
-        public RectTransform root, fill; public CanvasGroup cg; public int align; public float shown, last = 1, hold;
+        public RectTransform root, fill; public CanvasGroup cg; public int align; public float shown, last = 1, hold, fl; public Image fimg; Color fc; public void Flash() { fl = 0.5f; }
         public void Set(float v, bool force, float dt)
         {
             v = Mathf.Clamp01(v); if (Mathf.Abs(v - last) > 0.0005f || v < 0.995f || force) hold = 2.2f; last = v; hold -= dt; shown = Mathf.Lerp(shown, v, 1 - Mathf.Exp(-dt * 14));
             cg.alpha = Mathf.MoveTowards(cg.alpha, hold > 0 ? 1 : 0, dt * 1.6f); float g = 1 - shown;
-            fill.anchorMin = new Vector2(align == 0 ? g / 2 : align > 0 ? g : 0, 0); fill.anchorMax = new Vector2(align == 0 ? 1 - g / 2 : align > 0 ? 1 : shown, 1); fill.offsetMin = new Vector2(0, 3); fill.offsetMax = new Vector2(0, -3);
+            fill.anchorMin = new Vector2(align == 0 ? g / 2 : align > 0 ? g : 0, 0); fill.anchorMax = new Vector2(align == 0 ? 1 - g / 2 : align > 0 ? 1 : shown, 1); if (fimg) { if (fc.a == 0) fc = fimg.color; fl -= dt; fimg.color = fl > 0 && Mathf.Repeat(fl, 0.16f) > 0.08f ? Color.white : fc; } fill.offsetMin = new Vector2(0, 3); fill.offsetMax = new Vector2(0, -3);
         }
     }
     Bar MakeBar(Transform p, Vector2 anchor, Vector2 pos, float w, float h, Color c, int align, bool caps = true)
     {
         var b = new Bar { root = Node(p, "Bar"), align = align, shown = 1 }; Place(b.root, anchor, pos, new Vector2(w, h)); b.cg = b.root.gameObject.AddComponent<CanvasGroup>(); b.cg.alpha = 0;
-        var bg = Img(b.root, new Color(0.01f, 0.01f, 0.012f, 0.82f)); Fill(bg.rectTransform); var f = Img(b.root, c, "Fill"); b.fill = f.rectTransform; Fill(b.fill);
+        var bg = Img(b.root, new Color(0.01f, 0.01f, 0.012f, 0.82f)); Fill(bg.rectTransform); var f = Img(b.root, c, "Fill"); b.fill = f.rectTransform; b.fimg = f; Fill(b.fill);
         var hi = Img(f.transform, new Color(1, 1, 1, 0.22f)); Anchor(hi.rectTransform, new Vector2(0, 0.55f), new Vector2(1, 0.9f), Vector2.zero, Vector2.zero);
         HLine(b.root, 0, 0, 1, 0.75f); HLine(b.root, 0, 0, 1, 0.75f, 1);
         if (caps) { Sprt(b.root, SmallCap(), new Vector2(0, 0.5f), new Vector2(-13, 0), new Vector2(28, 19), true); Sprt(b.root, SmallCap(), new Vector2(1, 0.5f), new Vector2(13, 0), new Vector2(28, 19)); }
@@ -122,35 +122,35 @@ public partial class UI
         foreach (var (p, s) in new[] { (new Vector2(0, -7), new Vector2(1.6f, 5)), (new Vector2(7, 2), new Vector2(5, 1.6f)), (new Vector2(-7, 2), new Vector2(5, 1.6f)) }) Place(Img(crossBox, new Color(0.95f, 0.95f, 0.95f, 0.7f)).rectTransform, new Vector2(0.5f, 0.5f), p, s);
         eye = Sprt(hud, Eye(0), new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(62, 31)); eye.enabled = false;
         sneak = Txt(hud, "", 16, WHITE, null, TextAnchor.MiddleCenter); Place(sneak.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(300, 24));
-        prompt = promptAct = Txt(hud, "", 20, EMBER, null, TextAnchor.MiddleCenter); Place(promptAct.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -64), new Vector2(600, 26));
-        promptName = Txt(hud, "", 27, WHITE, Gfx.fontTitle, TextAnchor.MiddleCenter); Place(promptName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -92), new Vector2(700, 36));
+        prompt = promptAct = Txt(hud, "", 20, EMBER, null, TextAnchor.MiddleCenter); Place(promptAct.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -118), new Vector2(600, 26));
+        promptName = Txt(hud, "", 27, WHITE, Gfx.fontTitle, TextAnchor.MiddleCenter); Place(promptName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -146), new Vector2(700, 36));
 
-        compass = Node(hud, "Compass"); Place(compass, new Vector2(0.5f, 1), new Vector2(0, -18), new Vector2(460, 26));
-        var cb = Img(compass, new Color(0.015f, 0.008f, 0.025f, 0.9f)); cb.sprite = Grad(false); cb.raycastTarget = false; Anchor(cb.rectTransform, Vector2.zero, Vector2.one, new Vector2(-70, 0), new Vector2(70, 0));
-        var cl = Img(compass, new Color(ABYSS.r, ABYSS.g, ABYSS.b, 0.9f)); cl.sprite = Grad(false); cl.raycastTarget = false; Anchor(cl.rectTransform, Vector2.zero, new Vector2(1, 0), new Vector2(-40, -1), new Vector2(40, 1));
+        compass = Node(hud, "Compass"); Place(compass, new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(420, 26));
+        var cb = Img(compass, new Color(0.05f, 0.035f, 0.02f, 0.9f)); cb.sprite = Grad(false); cb.raycastTarget = false; Anchor(cb.rectTransform, Vector2.zero, Vector2.one, new Vector2(-70, 0), new Vector2(70, 0));
+        var cl = Img(compass, new Color(0.7f, 0.56f, 0.36f, 0.9f)); cl.sprite = Grad(false); cl.raycastTarget = false; Anchor(cl.rectTransform, Vector2.zero, new Vector2(1, 0), new Vector2(-40, -1), new Vector2(40, 1));
         Sprt(compass, Cap(), new Vector2(0.5f, 0), new Vector2(0, -8), new Vector2(34, 19)).color = EMBER;
 
-        foeRoot = Node(hud, "Foe"); Place(foeRoot, new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(260, 40)); foeB = MakeBar(foeRoot, new Vector2(0.5f, 1), Vector2.zero, 250, 8, new Color(0.72f, 0.1f, 0.08f), 0, false);
+        foeRoot = Node(hud, "Foe"); Place(foeRoot, new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(340, 40)); foeB = MakeBar(foeRoot, new Vector2(0.5f, 1), Vector2.zero, 330, 10, new Color(0.66f, 0.1f, 0.08f), 0, false);
         foeName = Txt(foeRoot, "", 19, WHITE, Gfx.fontTitle, TextAnchor.MiddleCenter); Place(foeName.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(400, 26)); foeRoot.gameObject.SetActive(false);
 
-        hpB = MakeBar(hud, new Vector2(0.5f, 0), new Vector2(0, 34), 264, 13, new Color(0.7f, 0.08f, 0.1f), 0); mpB = MakeBar(hud, new Vector2(0.5f, 0), new Vector2(-262, 36), 196, 9, new Color(0.42f, 0.3f, 0.92f), 1, false); spB = MakeBar(hud, new Vector2(0.5f, 0), new Vector2(262, 36), 196, 9, new Color(0.86f, 0.5f, 0.16f), -1, false);
-        brB = MakeBar(hud, new Vector2(0.5f, 0), new Vector2(0, 58), 180, 8, new Color(0.35f, 0.75f, 0.85f), 0, false);
-        ammoTxt = Txt(hud, "", 19, WHITE, null, TextAnchor.LowerRight); Place(ammoTxt.rectTransform, new Vector2(0.5f, 0), new Vector2(262, 50), new Vector2(196, 26));
-        spellTxt = Txt(hud, "", 19, WHITE, null, TextAnchor.LowerLeft); Place(spellTxt.rectTransform, new Vector2(0.5f, 0), new Vector2(-262, 50), new Vector2(196, 26)); weap = spellTxt;
+        hpB = MakeBar(hud, new Vector2(0, 0), new Vector2(40, 66), 250, 17, new Color(0.62f, 0.09f, 0.07f), -1); mpB = MakeBar(hud, new Vector2(0, 0), new Vector2(40, 44), 205, 13, new Color(0.2f, 0.28f, 0.66f), -1); spB = MakeBar(hud, new Vector2(0, 0), new Vector2(40, 24), 205, 13, new Color(0.3f, 0.48f, 0.2f), -1); BuildBelt();
+        brB = MakeBar(hud, new Vector2(0.5f, 0), new Vector2(0, 62), 180, 8, new Color(0.35f, 0.75f, 0.85f), 0, false);
+        ammoTxt = Txt(hud, "", 19, WHITE, null, TextAnchor.LowerRight); Place(ammoTxt.rectTransform, new Vector2(1, 0), new Vector2(-24, 76), new Vector2(260, 26));
+        spellTxt = Txt(hud, "", 18, WHITE, null, TextAnchor.LowerRight); Place(spellTxt.rectTransform, new Vector2(1, 0), new Vector2(-24, 76), new Vector2(260, 26)); weap = spellTxt;
 
         msgBox = Node(hud, "Messages"); Place(msgBox, new Vector2(0, 1), new Vector2(30, -26), new Vector2(460, 240)); VList(msgBox, 1).childAlignment = TextAnchor.UpperLeft;
         fpsLbl = Txt(hud, "", 16, GREEN, null, TextAnchor.UpperRight); Place(fpsLbl.rectTransform, new Vector2(1, 1), new Vector2(-14, -10), new Vector2(120, 22));
         objective = objTxt = Txt(hud, "", 20, WHITE, null, TextAnchor.UpperCenter); Place(objTxt.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -222), new Vector2(640, 80));
 
         // duyuru: açılan göz, altında ad; yanlara doğru sönen koyu zemin
-        banner = Node(hud, "Banner"); Place(banner, new Vector2(0.5f, 1), new Vector2(0, -96), new Vector2(820, 112)); bannerG = banner.gameObject.AddComponent<CanvasGroup>(); bannerG.alpha = 0;
-        var bb = Img(banner, new Color(0.012f, 0.003f, 0.025f, 0.95f)); bb.sprite = Grad(false); bb.raycastTarget = false; Anchor(bb.rectTransform, Vector2.zero, Vector2.one, new Vector2(-60, 0), new Vector2(60, 0));
-        foreach (int y in new[] { 0, 1 }) { var bl = Img(banner, new Color(ABYSS.r, ABYSS.g, ABYSS.b, 0.85f)); bl.sprite = Grad(false); bl.raycastTarget = false; Anchor(bl.rectTransform, new Vector2(0, y), new Vector2(1, y), new Vector2(0, -0.8f), new Vector2(0, 0.8f)); }
-        bannerEye = Sprt(banner, Cap(), new Vector2(0.5f, 1), Vector2.zero, new Vector2(62, 35)).rectTransform; bannerEye.GetComponent<Image>().color = EMBER;
+        banner = Node(hud, "Banner"); Place(banner, new Vector2(0.5f, 1), new Vector2(0, -84), new Vector2(700, 96)); bannerG = banner.gameObject.AddComponent<CanvasGroup>(); bannerG.alpha = 0;
+        var bb = Img(banner, new Color(0.04f, 0.025f, 0.015f, 0.8f)); bb.sprite = Grad(false); bb.raycastTarget = false; Anchor(bb.rectTransform, Vector2.zero, Vector2.one, new Vector2(-60, 0), new Vector2(60, 0));
+        foreach (int y in new[] { 0, 1 }) { var bl = Img(banner, new Color(0.7f, 0.56f, 0.36f, 0.5f)); bl.sprite = Grad(false); bl.raycastTarget = false; Anchor(bl.rectTransform, new Vector2(0, y), new Vector2(1, y), new Vector2(0, -0.8f), new Vector2(0, 0.8f)); }
+        bannerEye = Sprt(banner, Cap(), new Vector2(0.5f, 1), Vector2.zero, new Vector2(62, 35)).rectTransform; bannerEye.GetComponent<Image>().enabled = false;
         bannerHead = Txt(banner, "", 18, EMBER, Gfx.fontTitle, TextAnchor.MiddleCenter); Anchor(bannerHead.rectTransform, new Vector2(0, 1), Vector2.one, new Vector2(0, -50), new Vector2(0, -22)); bannerSub = Txt(banner, "", 36, WHITE, Gfx.fontTitle, TextAnchor.MiddleCenter); bannerSub.resizeTextForBestFit = true; bannerSub.resizeTextMinSize = 20; bannerSub.resizeTextMaxSize = 37; Anchor(bannerSub.rectTransform, Vector2.zero, Vector2.one, new Vector2(60, 8), new Vector2(-60, -48));
-        lvB = MakeBar(hud, new Vector2(0.5f, 1), new Vector2(0, -216), 300, 8, new Color(0.75f, 0.76f, 0.75f), -1, false);
+        lvB = MakeBar(hud, new Vector2(0.5f, 1), new Vector2(0, -216), 300, 8, new Color(0.8f, 0.66f, 0.4f), -1, false);
 
-        subPanel = Node(hud, "Sub").gameObject; Place((RectTransform)subPanel.transform, new Vector2(0.5f, 0), new Vector2(0, 66), new Vector2(900, 70));
+        subPanel = Node(hud, "Sub").gameObject; Place((RectTransform)subPanel.transform, new Vector2(0.5f, 0), new Vector2(0, 82), new Vector2(860, 70));
         subText = Txt(subPanel.transform, "", 23, WHITE, null, TextAnchor.LowerCenter); subText.supportRichText = true; Fill(subText.rectTransform); subPanel.SetActive(false);
         hintPanel = Panel(hud, new Color(0, 0, 0, 0.82f)).gameObject; Place((RectTransform)hintPanel.transform, new Vector2(0, 0.5f), new Vector2(26, 60), new Vector2(360, 96));
         hintText = Txt(hintPanel.transform, "", 18, WHITE, null, TextAnchor.MiddleCenter); Anchor(hintText.rectTransform, Vector2.zero, Vector2.one, new Vector2(20, 12), new Vector2(-20, -12)); hintPanel.SetActive(false);
@@ -183,7 +183,7 @@ public partial class UI
     void OnMessage(string t)
     {
         foreach (var (pre, head) in new[] { ("Yeni görev: ", "YENİ GÖREV"), ("Görev tamamlandı: ", "GÖREV TAMAMLANDI"), ("Keşfedildi: ", "KEŞFEDİLDİ") }) if (t.StartsWith(pre)) { Banner(head, t.Substring(pre.Length).ToUpper(TR)); return; }
-        if (t.Contains("becerin yükseldi")) { Banner(t.Substring(0, t.IndexOf(" becerin")).ToUpper(TR), t.Substring(t.LastIndexOf(' ') + 1)); lvT = 3.6f; return; }
+        if (t.Contains("becerin yükseldi")) t = $"<color=#ffb45a>{t}</color>";
         var l = Txt(msgBox, Cfg.Keys(t), 19, WHITE); l.gameObject.AddComponent<LayoutElement>().minHeight = 25; msgs.Add((l, 4.5f));
         while (msgs.Count > 6) { if (msgs[0].t) Destroy(msgs[0].t.gameObject); msgs.RemoveAt(0); }
     }
@@ -198,7 +198,7 @@ public partial class UI
     {
         float dt = Time.unscaledDeltaTime; bool menu = curMenu != "" || dlgPanel.activeSelf; hudGroup.alpha = Mathf.MoveTowards(hudGroup.alpha, menu || !Cfg.On("hud") ? 0 : 1, menu ? 1 : dt * 4);
         bool fight = false; foreach (var e in Enemy.All) if (e.aggro && !e.dead && (e.transform.position - p.transform.position).sqrMagnitude < 900) { fight = true; break; }
-        hpB.Set(Game.hp / Game.hpMax, false, dt); mpB.Set(Game.mp / Game.mpMax, false, dt); spB.Set(Game.sp / Game.spMax, false, dt); lvT -= dt; lvB.Set((Game.levelProgress + 0.02f) / 6f, false, dt); lvB.cg.alpha = lvT > 0 ? bannerG.alpha : 0; bool arms = curMenu == "" && !p.tp && !p.swimming; brB.Set(WaterFx.breath, false, dt); if (WaterFx.Under) brB.hold = 1; if (p.vm.gameObject.activeSelf != arms) p.vm.gameObject.SetActive(arms);
+        hpB.Set(Game.hp / Game.hpMax, true, dt); mpB.Set(Game.mp / Game.mpMax, true, dt); spB.Set(Game.sp / Game.spMax, true, dt); TickBelt(dt); lvT -= dt; lvB.Set((Game.levelProgress + 0.02f) / Game.LEVEL_NEED, false, dt); lvB.cg.alpha = lvT > 0 ? bannerG.alpha : 0; bool arms = curMenu == "" && !p.tp && !p.swimming; brB.Set(WaterFx.breath, false, dt); if (WaterFx.Under) brB.hold = 1; if (p.vm.gameObject.activeSelf != arms) p.vm.gameObject.SetActive(arms);
         fpsN++; fpsT += dt; if (fpsT > 0.5f) { if (fpsLbl.gameObject.activeSelf) fpsLbl.text = $"{fpsN / fpsT:F0} FPS"; fpsN = 0; fpsT = 0; }
         if (compass.gameObject.activeSelf) DrawCompass(p);
         // düşman adı ve canı: son vurulan ya da nişangâhtaki saldırgan
@@ -210,8 +210,8 @@ public partial class UI
         var it = p.interactTarget; string pr = it != null && !(it is UnityEngine.Object o && o == null) && !p.frozen ? Cfg.Keys(it.Prompt()) : ""; int c = pr.IndexOf(": ");
         if (pr.StartsWith("[")) { int k = pr.IndexOf(']'); if (k > 0) { pr = pr.Substring(1, k - 1) + ")  " + pr.Substring(k + 1).Trim(); c = pr.IndexOf(": "); } }
         promptAct.text = c > 0 ? pr.Substring(0, c) : pr; promptName.text = c > 0 ? pr.Substring(c + 2) : "";
-        var w = Game.Weapon(); ammoTxt.text = w.kind == "bow" ? $"Ok ({Game.arrows})" : ""; spellTxt.text = Game.spells.Count > 0 && (Game.mp < Game.mpMax - 0.5f || fight) ? Data.SPELLS[Game.spells[Game.curSpell % Game.spells.Count]].name : "";
-        if (eye.enabled != p.crouch) { eye.enabled = p.crouch; crossBox.gameObject.SetActive(!p.crouch && Cfg.On("cross")); }
+        var w = Game.Weapon(); ammoTxt.text = ""; spellTxt.text = Game.spells.Count > 0 && (Game.mp < Game.mpMax - 0.5f || fight) ? Data.SPELLS[Game.spells[Game.curSpell % Game.spells.Count]].name : "";
+        if (eye.enabled != p.crouch) eye.enabled = p.crouch; { bool cx = Cfg.On("cross") && (p.Aiming || p.act == PlayerController.Act.Cast || p.held) && !p.lockOn; if (crossBox.gameObject.activeSelf != cx) crossBox.gameObject.SetActive(cx); }
         if (p.crouch)
         {
             // göz, en yakın düşmanın seni duyma payına göre açılır
@@ -224,7 +224,7 @@ public partial class UI
 
     void DrawCompass(PlayerController p)
     {
-        const float W = 420, SPAN = 75; float head = p.yaw; int ti = 0, mi = 0; var pp = p.transform.position;
+        const float W = 380, SPAN = 75; float head = p.yaw; int ti = 0, mi = 0; var pp = p.transform.position;
         float X(float b) => Mathf.DeltaAngle(head, b) / SPAN * W * 0.5f;
         foreach (var (n, b) in new[] { ("K", 0f), ("D", 90f), ("G", 180f), ("B", 270f) })
         {

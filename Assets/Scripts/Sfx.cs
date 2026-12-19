@@ -14,7 +14,30 @@ public class Sfx : MonoBehaviour
 
     // oyun içi kimlik -> Resources/Audio altındaki dosya önekleri
     static readonly Dictionary<string, string[]> MAP = new() {
-        { "swing", new[] { "w_swing_0", "w_swing_1", "w_swing_2" } }, { "bow", new[] { "w_bow_0", "w_bow_1" } }, { "cast", new[] { "w_fire_1", "w_fire_5", "w_fire_9", "w_fire_13" } }, { "heal", new[] { "heal" } },
+        // 0.8.0: indirilen CC0 kayıt + DSP katmanları (_audio/sfx080.py)
+        { "swing_big", new[] { "s8_swingbig_0", "s8_swingbig_1", "s8_swingbig_2" } },
+        { "impact", new[] { "s8_impact_0", "s8_impact_1", "s8_impact_2" } },
+        { "kick", new[] { "s8_kick_0", "s8_kick_1" } },
+        { "roll", new[] { "s8_roll_0", "s8_roll_1" } },
+        { "clash", new[] { "s8_clash_0", "s8_clash_1", "s8_clash_2", "s8_clash_3" } },
+        { "parry", new[] { "s8_parry_0", "s8_parry_1" } },
+        { "guard_break", new[] { "s8_break_0" } },
+        { "warn", new[] { "s8_warn_0" } },
+        { "tired", new[] { "s8_tired_0" } },
+        { "cast_firebolt", new[] { "s8_cast_fire_0", "s8_cast_fire_1" } },
+        { "fire_hit", new[] { "s8_hit_fire_0", "s8_hit_fire_1" } },
+        { "burn", new[] { "s8_burn_0" } },
+        { "cast_frost", new[] { "s8_cast_frost_0", "s8_cast_frost_1" } },
+        { "ice_hit", new[] { "s8_hit_frost_0", "s8_hit_frost_1" } },
+        { "cast_spark", new[] { "s8_cast_spark_0", "s8_cast_spark_1" } },
+        { "cast_smite", new[] { "s8_cast_holy_0", "s8_cast_holy_1" } },
+        { "holy_hit", new[] { "s8_hit_holy_0", "s8_hit_holy_1" } },
+        { "charge_firebolt", new[] { "s8_charge_fire" } },
+        { "charge_frost", new[] { "s8_charge_frost" } },
+        { "charge_spark", new[] { "s8_charge_spark" } },
+        { "charge_smite", new[] { "s8_charge_holy" } },
+        { "charge_heal", new[] { "s8_charge_heal" } },
+        { "swing", new[] { "s8_swing_0", "s8_swing_1", "s8_swing_2", "s8_swing_3" } }, { "bow", new[] { "w_bow_0", "w_bow_1" } }, { "cast", new[] { "w_fire_1", "w_fire_5", "w_fire_9", "w_fire_13" } }, { "heal", new[] { "heal" } },
         { "quest", new[] { "quest" } }, { "level", new[] { "level" } }, { "sting", new[] { "sting" } }, { "howl", new[] { "howl" } }, { "stone_door", new[] { "stone_door" } }, { "heart", new[] { "heart" } },
         { "wolf", new[] { "wolf_0", "w_beast_1", "w_beast_2", "w_beast_3" } }, { "rat", new[] { "rat_0", "rat_1", "w_bite_1", "w_bite_2", "w_bite_3" } }, { "bones", new[] { "bones_0", "bones_1", "bones_2" } }, { "zombie", new[] { "w_ogre_1", "w_ogre_2", "w_ogre_3", "w_ogre_4", "w_ogre_5" } }, { "crawler", new[] { "w_slime_1", "w_slime_2", "w_slime_3", "w_slime_4", "w_slime_5" } },
         { "bowdraw", new[] { "w_draw_0" } }, { "shade", new[] { "w_shade_1", "w_shade_2", "w_shade_3", "w_shade_4", "w_shade_5" } },
@@ -27,7 +50,7 @@ public class Sfx : MonoBehaviour
         { "wood", new[] { "impactWood_heavy_000", "impactWood_heavy_001", "impactWood_heavy_002" } }, { "wood_s", new[] { "footstep_wood_000", "footstep_wood_002", "footstep_wood_004" } },
         { "bell", new[] { "bell" } }, { "whisper", new[] { "whisper" } }, { "ghost", new[] { "ghost" } }, { "rift", new[] { "rift" } }, { "rift_open", new[] { "rift_open" } }, { "rift_close", new[] { "rift_close" } },
         { "hit_wood", new[] { "impactWood_heavy_000", "impactWood_heavy_001", "impactWood_heavy_002" } },
-        { "block", new[] { "impactMetal_heavy_000", "impactMetal_heavy_001", "impactMetal_heavy_002" } },
+        { "block", new[] { "s8_clash_0", "s8_clash_1", "impactMetal_heavy_001", "impactMetal_heavy_002" } },
         { "hurt", new[] { "hurt_0", "hurt_1" } },
         { "step", new[] { "footstep_grass_000", "footstep_grass_001", "footstep_grass_002", "footstep_grass_003", "footstep_grass_004" } },
         { "step_stone", new[] { "footstep_concrete_000", "footstep_concrete_001", "footstep_concrete_002", "footstep_concrete_003" } },
@@ -54,7 +77,7 @@ public class Sfx : MonoBehaviour
 
     void Awake()
     {
-        pool = new AudioSource[12];
+        pool = new AudioSource[20];
         for (int i = 0; i < pool.Length; i++) { pool[i] = gameObject.AddComponent<AudioSource>(); pool[i].playOnAwake = false; }
         ambA = gameObject.AddComponent<AudioSource>(); ambA.loop = true;
         ambB = gameObject.AddComponent<AudioSource>(); ambB.loop = true;

@@ -70,18 +70,18 @@ public partial class UI : MonoBehaviour
     public static Text Txt(Transform parent, string text, int size, Color c, Font font = null, TextAnchor align = TextAnchor.UpperLeft)
     {
         var r = Node(parent, "Text");
-        var t = r.gameObject.AddComponent<Text>();
+        bool paper = OnPaper(parent); var t = paper ? r.gameObject.AddComponent<InkText>() : r.gameObject.AddComponent<Text>(); t.supportRichText = true;
         t.text = text; t.fontSize = size + 1; t.color = c; t.font = font ? font : Gfx.fontUI; t.alignment = align;
         t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
         t.raycastTarget = false;
-        var sh = r.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.95f); sh.effectDistance = new Vector2(1.4f, -1.4f);
+        var sh = r.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.95f); sh.effectDistance = new Vector2(1.4f, -1.4f); if (paper) sh.enabled = false;
         return t;
     }
 
     static Image Panel(Transform parent, Color? bg = null, bool border = true)
     {
         var i = Img(parent, bg ?? new Color(0.06f, 0.05f, 0.07f, 0.92f), "Panel");
-        if (border) Framed(i, PanelFrame(bg?.a ?? 0.94f));
+        if (border) PaperBg(i);
         i.raycastTarget = false;
         return i;
     }
@@ -188,6 +188,8 @@ public partial class UI : MonoBehaviour
         return white;
     }
 
+    public void OpenDev() { Open("dev", false); if (MenuPaused) Time.timeScale = 0; }
+    float tiredT; public void Tired() { if (Time.unscaledTime < tiredT) return; tiredT = Time.unscaledTime + 0.6f; spB?.Flash(); Sfx.Play("tired", 1, 0.5f); }
     public void ShowHud(bool on) => hud.gameObject.SetActive(on);
 
     // ================================================================= her kare
@@ -224,7 +226,7 @@ public partial class UI : MonoBehaviour
         if (kb.escapeKey.wasPressedThisFrame) { if (curMenu is "settings" or "saves") OpenPause(); else if (curMenu != "") CloseMenu(); else OpenPause(); return; }
         var p = PlayerController.I;
         if (p == null || p.dead || Main.I.story.busy) return;
-        if (kb.tabKey.wasPressedThisFrame) { if (curMenu == "") OpenCross(); else if (curMenu is not "settings" and not "saves" and not "note" and not "level" and not "demo") CloseMenu(); return; }
+        if (kb.tabKey.wasPressedThisFrame) { if (curMenu == "") OpenCross(); else if (curMenu is not "dev" and not "settings" and not "saves" and not "note" and not "level" and not "demo") CloseMenu(); return; }
         if (Cfg.Down("inv")) Toggle("list", OpenItems);
         else if (Cfg.Down("journal")) Toggle("journal", () => OpenJournal("quests"));
         else if (Cfg.Down("map")) Toggle("map", OpenMap);
@@ -262,6 +264,7 @@ public partial class UI : MonoBehaviour
     }
 
     public void Hint(string t) { hintText.text = Cfg.Keys(t); hintPanel.SetActive(Cfg.On("hints")); hintT = 9; }
+    public void Tint(Color c) { c.a = black.color.a; black.color = c; }
     public void SetBlack(float a) { var c = black.color; c.a = a; black.color = c; }
     public void Fade(float a, float dur) => StartCoroutine(FadeCo(a, dur));
 
@@ -360,9 +363,9 @@ public partial class UI : MonoBehaviour
     RectTransform CenterPanel(Vector2 size)
     {
         var p = Panel(menuLayer);
-        Place(p.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, size);
+        Place(p.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, size + new Vector2(44, 40));
         var inner = Node(p.transform, "Inner");
-        Anchor(inner, Vector2.zero, Vector2.one, new Vector2(16, 16), new Vector2(-16, -16));
+        Anchor(inner, Vector2.zero, Vector2.one, new Vector2(34, 28), new Vector2(-34, -28));
         VList(inner, 8);
         return inner;
     }
@@ -531,10 +534,9 @@ public partial class UI : MonoBehaviour
     {
         Open("note");
         Sfx.Play("book");
-        var p = Img(menuLayer, new Color(0.86f, 0.79f, 0.62f), "Parchment");
+        var p = PaperBg(Img(menuLayer, Color.white, "Parchment"));
         Place(p.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(640, 480));
-        p.gameObject.AddComponent<Outline>().effectColor = new Color(0.45f, 0.32f, 0.15f);
-        var v = Node(p.transform, "Inner"); Anchor(v, Vector2.zero, Vector2.one, new Vector2(30, 24), new Vector2(-30, -24)); VList(v, 10);
+        var v = Node(p.transform, "Inner"); Anchor(v, Vector2.zero, Vector2.one, new Vector2(46, 36), new Vector2(-46, -34)); VList(v, 10);
         var t = Label(v, Data.ITEMS[id].name, 26, new Color(0.3f, 0.15f, 0.05f), Gfx.fontSC); t.GetComponent<Shadow>().enabled = false;
         Data.NOTES.TryGetValue(id, out var body);
         var bt = Label(v, body ?? "...", 20, new Color(0.18f, 0.1f, 0.04f), Gfx.fontBody); bt.GetComponent<Shadow>().enabled = false;

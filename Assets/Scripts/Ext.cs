@@ -17,12 +17,13 @@ public static class Ext
     public static GameObject Item(string id)
     {
         Data.ITEMS.TryGetValue(id, out var it); GameObject M(string n, float h = 0, Color? c = null, float e = 0, string rig = "ext") => Make(n, null, Vector3.zero, 0, h, c, e, rig);
+        if (id.StartsWith("tome")) return M("book", 0.1f, id == "tome_frost" ? new Color(0.5f, 0.85f, 1.5f) : new Color(1.1f, 0.6f, 1.5f), 0.15f);
         if (id.StartsWith("note")) return id == "note_hermit" ? M("book", 0.08f, null, 0.1f) : M("note", 0, null, 0.1f);
         switch (id)
         {
             case "bread": case "apple": case "stick": case "bone": case "lockpick": case "pelt": case "meat": return M(id);
             case "gem_ruby": return M("gem", 0, null, 0.35f); case "abyss_shard": return M("crystal_pink", 0.34f, new Color(1.5f, 1f, 1.9f), 1.6f); case "arrows": return M("quiver_arrow_1", 0, null, 0, "weapons");
-            case "firebolt": return M("crystal", 0.4f, new Color(2.2f, 0.7f, 0.15f), 0.25f); case "smite": return M("crystal", 0.4f, new Color(2f, 1.7f, 0.6f), 0.25f); case "heal": return M("crystal", 0.4f, new Color(0.5f, 1.8f, 0.7f), 0.25f);
+            case "firebolt": return M("crystal", 0.4f, new Color(2.2f, 0.7f, 0.15f), 0.25f); case "frost": return M("crystal", 0.4f, new Color(0.5f, 1.1f, 2f), 0.25f); case "spark": return M("crystal", 0.4f, new Color(0.9f, 0.8f, 2.2f), 0.4f); case "smite": return M("crystal", 0.4f, new Color(2f, 1.7f, 0.6f), 0.25f); case "heal": return M("crystal", 0.4f, new Color(0.5f, 1.8f, 0.7f), 0.25f);
             case "gold": return M("coin"); case "map": return M("scroll", 0.1f); case "fist": return M("glove"); case "eye": return M("crystal_pink", 0.4f, null, 1);
         }
         if (it != null && it.type == "potion") return M(it.heal > 0 && it.stam == 0 ? "potion_red" : it.mana > 0 ? "potion_blue" : it.stam > 0 ? "potion_green" : "potion_violet", 0.27f, null, 0.18f);

@@ -22,9 +22,9 @@ public static class Cfg
     };
 
     public static readonly (string id, string name, Key def)[] ACTIONS = {
-        ("fwd", "İleri", Key.W), ("back", "Geri", Key.S), ("left", "Sola", Key.A), ("right", "Sağa", Key.D), ("run", "Koş", Key.LeftShift), ("auto", "Otomatik yürü", Key.X), ("jump", "Zıpla", Key.Space), ("crouch", "Eğil / gizlen", Key.LeftCtrl),
+        ("fwd", "İleri", Key.W), ("back", "Geri", Key.S), ("left", "Sola", Key.A), ("right", "Sağa", Key.D), ("run", "Koş", Key.LeftShift), ("auto", "Otomatik yürü", Key.X), ("dodge", "Takla / kaçın", Key.Space), ("jump", "Zıpla", Key.LeftAlt), ("kick", "Tekme", Key.F), ("lock", "Hedefe kilitlen", Key.Q), ("crouch", "Eğil / gizlen", Key.LeftCtrl),
         ("use", "Konuş / al / kullan", Key.E), ("cast", "Büyü yap", Key.R), ("spell", "Büyü değiştir", Key.T), ("pot1", "Şifa iksiri", Key.Digit1), ("pot2", "Mana iksiri", Key.Digit2), ("pot3", "Dayanıklılık", Key.Digit3),
-        ("view", "Bakış açısı", Key.V), ("inv", "Envanter", Key.I), ("journal", "Günlük", Key.J), ("map", "Harita", Key.M), ("level", "Beceriler", Key.K), ("fav", "Favoriler", Key.Q), ("qsave", "Hızlı kayıt", Key.F5), ("qload", "Hızlı yükle", Key.F9) };
+        ("view", "Omuz değiştir", Key.V), ("inv", "Envanter", Key.I), ("journal", "Günlük", Key.J), ("map", "Harita", Key.M), ("level", "Beceriler", Key.K), ("fav", "Favoriler", Key.G), ("qsave", "Hızlı kayıt", Key.F5), ("qload", "Hızlı yükle", Key.F9) };
 
     static readonly Dictionary<string, float> val = new();
     static readonly Dictionary<string, Key> keys = new();

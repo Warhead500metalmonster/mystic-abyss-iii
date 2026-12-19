@@ -288,37 +288,37 @@ public partial class World : MonoBehaviour
         float day = Mathf.Clamp01(Mathf.Sin(a) * 2.5f + 0.25f);
         float dusk = Mathf.Clamp01(1 - Mathf.Abs(Mathf.Sin(a)) * 4) * (h > 4.5f && h < 20.5f ? 1 : 0);
         sun.transform.rotation = Quaternion.LookRotation(-dir);
-        sun.intensity = Mathf.Clamp01(Mathf.Sin(a) * 7) * 1.75f / Mathf.Max(0.5f, Mathf.Pow(Mathf.Max(0.01f, Mathf.Sin(a)), 0.8f));
+        sun.intensity = Mathf.Clamp01(Mathf.Sin(a) * 7) * 1.02f / Mathf.Max(0.5f, Mathf.Pow(Mathf.Max(0.01f, Mathf.Sin(a)), 0.8f));
         sun.enabled = sun.intensity > 0.01f;
-        sun.color = Color.Lerp(new Color(1, 0.9f, 0.72f), new Color(1, 0.5f, 0.24f), dusk);
+        sun.color = Color.Lerp(new Color(0.9f, 0.88f, 0.86f), new Color(1, 0.5f, 0.28f), dusk);
         var md = -dir; if (md.y < 0.15f) md.y = 0.15f;
         moon.transform.rotation = Quaternion.LookRotation(-md.normalized);
         moon.intensity = (1 - day) * 0.22f; moon.color = new Color(0.5f, 0.45f, 1f);
-        var amb = Color.Lerp(new Color(0.042f, 0.034f, 0.1f), new Color(0.185f, 0.215f, 0.3f), day); amb = Color.Lerp(amb, new Color(0.34f, 0.17f, 0.2f), dusk * 0.5f);
+        var amb = Color.Lerp(new Color(0.042f, 0.034f, 0.1f), new Color(0.135f, 0.148f, 0.185f), day); amb = Color.Lerp(amb, new Color(0.25f, 0.12f, 0.16f), dusk * 0.5f);
         RayLight.inside = false; RayLight.wet = 0.2f; RayLight.puddle = 0.62f; Mood.dark = Mathf.Clamp01(1 - day * 2.4f) * 0.8f; Mood.motes = 0.3f; Mood.mote = new Color(0.75f, 0.9f, 0.35f);
-        Shader.SetGlobalColor("_MA_Ambient", amb); Shader.SetGlobalColor("_MA_Ground", Color.Lerp(new Color(0.01f, 0.008f, 0.016f), new Color(0.06f, 0.055f, 0.035f), day)); Shader.SetGlobalVector("_MA_Water", new Vector4(WATER_Y, underwater ? 1 : 0, day * 0.9f, 1));
+        Shader.SetGlobalColor("_MA_Ambient", amb); Shader.SetGlobalColor("_MA_Ground", Color.Lerp(new Color(0.01f, 0.008f, 0.016f), new Color(0.06f, 0.055f, 0.035f), day)); Shader.SetGlobalVector("_MA_Water", new Vector4(WATER_Y, underwater ? 1 : 0, day * 0.5f, 1));
         RenderSettings.ambientLight = amb;
-        var fog = Color.Lerp(new Color(0.024f, 0.014f, 0.06f), new Color(0.5f, 0.57f, 0.7f), day);
-        fog = Color.Lerp(fog, new Color(0.62f, 0.3f, 0.24f), dusk * 0.5f);
+        var fog = Color.Lerp(new Color(0.024f, 0.014f, 0.06f), new Color(0.3f, 0.325f, 0.375f), day);
+        fog = Color.Lerp(fog, new Color(0.46f, 0.2f, 0.19f), dusk * 0.5f);
         if (vistaFog >= 0) fog = Color.Lerp(Color.Lerp(fog, new Color(0.6f, 0.69f, 0.82f), 0.7f), new Color(0.93f, 0.94f, 0.95f), vistaWhite);
         if (underwater) { fog = Color.Lerp(new Color(0.018f, 0.055f, 0.08f), new Color(0.06f, 0.25f, 0.3f), day); }
         RenderSettings.fogColor = fog;
-        RenderSettings.fogDensity = vistaFog >= 0 ? vistaFog : underwater ? 0.085f : Mathf.Lerp(0.0135f, 0.0056f, day);
+        RenderSettings.fogDensity = vistaFog >= 0 ? vistaFog : underwater ? 0.085f : Mathf.Lerp(0.0135f, 0.0078f, day);
         if (Camera.main) Camera.main.backgroundColor = fog;
-        var top = Color.Lerp(new Color(0.03f, 0.01f, 0.08f), new Color(0.17f, 0.33f, 0.66f), day);
-        top = Color.Lerp(top, new Color(0.35f, 0.3f, 0.5f), dusk * 0.4f);
+        var top = Color.Lerp(new Color(0.03f, 0.01f, 0.08f), new Color(0.13f, 0.155f, 0.21f), day);
+        top = Color.Lerp(top, new Color(0.24f, 0.17f, 0.28f), dusk * 0.5f);
         if (vistaFog >= 0) top = Color.Lerp(top, fog, vistaWhite);
-        if (underwater) top = fog; Shader.SetGlobalColor("_MA_SkyTop", Color.Lerp(top, Color.white, 0.12f * day).linear);
+        if (underwater) top = fog; Shader.SetGlobalColor("_MA_SkyTop", Color.Lerp(top, Color.white, 0.05f * day).linear);
         for (int i = 0; i < domeCols.Length; i++) domeCols[i] = Color.Lerp(fog, top, Mathf.Pow(domeT[i], 0.6f));
         domeMesh.colors = domeCols;
-        for (int i = 0; i < 2; i++) { var rc = Color.Lerp(fog, Color.Lerp(new Color(0.03f, 0.04f, 0.1f), i == 0 ? new Color(0.42f, 0.54f, 0.76f) : new Color(0.3f, 0.43f, 0.6f), day), i == 0 ? 0.72f : 0.85f); rc = Color.Lerp(rc, new Color(0.6f, 0.36f, 0.42f), dusk * 0.4f); rc.a = vistaFog >= 0 ? 0 : 0.97f; ridgeMats[i].SetColor("_BaseColor", rc); }
+        for (int i = 0; i < 2; i++) { var rc = Color.Lerp(fog, Color.Lerp(new Color(0.03f, 0.04f, 0.1f), i == 0 ? new Color(0.24f, 0.28f, 0.36f) : new Color(0.17f, 0.2f, 0.27f), day), i == 0 ? 0.72f : 0.85f); rc = Color.Lerp(rc, new Color(0.6f, 0.36f, 0.42f), dusk * 0.4f); rc.a = vistaFog >= 0 ? 0 : 0.97f; ridgeMats[i].SetColor("_BaseColor", rc); }
         Shader.SetGlobalVector("_MA_Player", PlayerController.I ? PlayerController.I.transform.position : Vector3.down * 999);
-        var cb = Color.Lerp(new Color(0.07f, 0.08f, 0.14f), new Color(1f, 1f, 1f), day) + new Color(0.25f, 0.02f, -0.08f, 0) * dusk; cb.a = Mathf.Lerp(0.6f, 0.95f, day); cloudMat.SetColor("_BaseColor", cb);
+        var cb = Color.Lerp(new Color(0.07f, 0.08f, 0.14f), new Color(0.43f, 0.45f, 0.5f), day) + new Color(0.25f, 0.02f, -0.08f, 0) * dusk; cb.a = Mathf.Lerp(0.6f, 0.95f, day); cloudMat.SetColor("_BaseColor", cb);
         // güneşin havaya saçılan ışığı: sis parlaması, ekran ışınları, gökteki hale
-        float up = Mathf.Clamp01(dir.y * 8 + 0.4f); sunDir = dir; sunCol = Color.Lerp(new Color(1, 0.86f, 0.62f), new Color(1, 0.46f, 0.2f), dusk); sunRays = up * (0.55f * day + 0.85f * dusk);
-        Shader.SetGlobalVector("_MA_SunDir", dir); Shader.SetGlobalVector("_MA_SunGlow", sunCol.linear * (up * (0.16f * day + 0.34f * dusk)));
-        sunHalo.localPosition = dir * 560; sunHalo.rotation = Quaternion.LookRotation(sunHalo.position - skyDome.position); var hc = sunCol * (up * (0.3f + 0.35f * dusk)); haloPb.SetVector("_BaseColor", new Vector4(hc.r, hc.g, hc.b, 1)); sunHaloR.SetPropertyBlock(haloPb);
-        float morning = Mathf.Clamp01(1 - Mathf.Abs(h - 6.6f) / 2.2f); Mood.mist = Mathf.Max(Mathf.Lerp(0.42f, 0.1f, day), morning * 0.6f, dusk * 0.4f); Mood.mistCol = Color.Lerp(fog * 1.15f, sunCol, dusk * 0.18f) + new Color(0.02f, 0.018f, 0.035f);
+        float up = Mathf.Clamp01(dir.y * 8 + 0.4f); sunDir = dir; sunCol = Color.Lerp(new Color(1, 0.86f, 0.62f), new Color(1, 0.46f, 0.2f), dusk); sunRays = up * (0.3f * day + 0.8f * dusk);
+        Shader.SetGlobalVector("_MA_SunDir", dir); Shader.SetGlobalVector("_MA_SunGlow", sunCol.linear * (up * (0.07f * day + 0.3f * dusk)));
+        sunHalo.localPosition = dir * 560; sunHalo.rotation = Quaternion.LookRotation(sunHalo.position - skyDome.position); var hc = sunCol * (up * (0.14f + 0.45f * dusk)); haloPb.SetVector("_BaseColor", new Vector4(hc.r, hc.g, hc.b, 1)); sunHaloR.SetPropertyBlock(haloPb);
+        float morning = Mathf.Clamp01(1 - Mathf.Abs(h - 6.6f) / 2.2f); Mood.mist = Mathf.Max(Mathf.Lerp(0.42f, 0.3f, day), morning * 0.6f, dusk * 0.4f); Mood.mistCol = Color.Lerp(fog * 1.15f, sunCol, dusk * 0.18f) + new Color(0.02f, 0.018f, 0.035f);
         sunDisc.localPosition = dir * 600; sunDisc.localRotation = Quaternion.FromToRotation(Vector3.up, -dir); moonDisc.localRotation = Quaternion.FromToRotation(Vector3.up, -md.normalized); sunDisc.gameObject.SetActive(dir.y > -0.05f);
         moonDisc.localPosition = md.normalized * 600; moonDisc.gameObject.SetActive(day < 0.6f);
         starMat.SetColor("_BaseColor", new Color(1, 1, 1, Mathf.Clamp01(1 - day * 1.6f) * 0.9f));
@@ -373,14 +373,14 @@ public partial class World : MonoBehaviour
         UpdateCarpet(pp); UpdateDrift(pp); if (bedDirty && Time.frameCount % 12 == 0) { bedDirty = false; bed.Apply(false); }
         water.position = new Vector3(Mathf.Round(pp.x / 50) * 50, WATER_Y, Mathf.Round(pp.z / 50) * 50);
         skyDome.position = Camera.main ? Camera.main.transform.position : pp;
-        UpdateLife(pp); bool one = false;
+        UpdateLife(pp); UpdateBits(pp); bool one = false;
         foreach (var po in pois.Values)
         {
             float dist = Vector2.Distance(new Vector2(pp.x, pp.z), new Vector2(po.pos.x, po.pos.z));
             if (Wild(po))
             {
                 if (po.built && dist > 400) { DropSite(po); continue; }
-                if (freeRoam && !po.built && !one && dist < 290 && IsReady(po.pos)) { po.built = one = true; BuildPoi(po); }
+                if (freeRoam && !po.built && !one && dist < (Wild(po) ? 225 : 290) && IsReady(po.pos)) { po.built = one = true; BuildPoi(po); }
                 if (dist < 34 && freeRoam && !Game.flags.ContainsKey("disc_" + po.id)) { Game.SetFlag("disc_" + po.id); Game.Msg("Keşfedildi: " + po.name); }
                 continue;
             }
@@ -615,15 +615,15 @@ public partial class World : MonoBehaviour
             if (w.x + w.y < 0.72f) continue;
             float patch = Fbm(wx * 0.017f + 300, wz * 0.017f, 2), lush = Fbm(wx * 0.011f - 70, wz * 0.011f + 40, 2); bool forest = w.y > w.x;
             int kind; float H;
-            if (!forest && patch > 0.1f && a < Mathf.Min(0.92f, 0.25f + (patch - 0.1f) * 5))
+            if (!forest && patch > 0.1f && a < Mathf.Min(0.5f, 0.12f + (patch - 0.1f) * 2.6f))
             {
                 float sp = Fbm(wx * 0.009f + 11, wz * 0.009f - 33, 2); int main = sp > 0.12f ? 3 : sp > 0 ? 7 : sp > -0.14f ? 4 : 6, sub = main switch { 3 => 4, 4 => 3, 6 => 3, _ => 3 };
-                kind = c < 0.68f ? main : sub; H = kind == 5 ? 0.42f + b * 0.2f : kind == 7 ? 0.45f + b * 0.22f : 0.55f + b * 0.35f; tint += 0.12f;
+                kind = c < 0.68f ? main : sub; H = kind == 5 ? 0.34f + b * 0.16f : kind == 7 ? 0.36f + b * 0.18f : 0.38f + b * 0.24f; tint += 0.12f;
             }
             else if (forest) { if (a > 0.6f) continue; kind = c < 0.14f ? 2 : c < 0.3f ? 1 : 0; H = kind == 2 ? 0.45f + b * 0.35f : kind == 1 ? 0.5f + b * 0.3f : 0.25f + b * 0.3f; }
             else { if (a > 0.62f + lush * 1.6f) continue; kind = lush > 0.06f && c < 0.45f ? 1 : c > 0.95f ? 8 : 0; H = kind == 1 ? 0.6f + b * 0.4f : 0.26f + b * 0.34f; }
             int pk = kind switch { 1 => Trees.TALL, 2 => b < 0.5f ? Trees.FERN : Trees.FERN2, 3 => Trees.PINK, 4 => Trees.RED, 5 => Trees.WHITE, 6 => Trees.PURPLE, 7 => Trees.YELLOW, _ => c > 0.9f && kind == 0 ? Trees.SORREL : Trees.TUFT }; if (pk == Trees.SORREL) H *= 0.7f; if (pk >= Trees.PINK) H *= 1.12f;
-            var at = new Vector3(wx, HAt(wx, wz) - 0.03f, wz); var col = kind == 8 ? new Color(tint * 1.45f, tint * 1.2f, tint * 0.8f) : new Color(tint, tint, tint); veg.Sprite(at, H * Trees.all[pk].radius * 2, H, Trees.all[pk].sprite, col, 0.8f);
+            var at = new Vector3(wx, HAt(wx, wz) - 0.03f, wz); var col = kind == 8 ? new Color(tint * 1.45f, tint * 1.2f, tint * 0.8f)  : pk >= Trees.PINK ? new Color(tint * 0.62f, tint * 0.56f, tint * 0.54f) : new Color(tint * 0.92f, tint * 0.86f, tint * 0.82f); veg.Sprite(at, H * Trees.all[pk].radius * 2, H, Trees.all[pk].sprite, col, 0.8f);
             cells[Mathf.Clamp((int)((wz - oz) / CC), 0, PER - 1) * PER + Mathf.Clamp((int)((wx - ox) / CC), 0, PER - 1)].Add((pk, at, (a * 37 + b * 11) % 6.28f, H, col));
         }
         d.plants = cells;
@@ -692,7 +692,7 @@ public partial class World : MonoBehaviour
 
     // ================================================================= yapı yardımcıları
     // Kenney modelini zemine (alt-orta) oturtur
-    static readonly string[] ROCKS = { "rock_largeA", "rock_largeB", "rock_tallB", "rock_tallC" };
+    public static readonly string[] ROCKS = { "rock_largeA", "rock_largeB", "rock_tallB", "rock_tallC" };
     Transform Place(string path, Transform parent, Vector3 worldPos, float rotY, float height, bool collide = true)
     {
         var p = Gfx.ModelPivoted(path, parent, height, new Vector3(0.5f, 0, 0.5f));
@@ -735,13 +735,13 @@ public partial class World : MonoBehaviour
     // İndirilen hazır evler (hreikin, creature, spiral, System G6; hepsi CC0). Kapı +Z'de.
     class Model { public string rig = "ext", part; public float w, d, h, s = 1, dx, dz, rot; public Vector3 ch; }
     static readonly Model[] HOUSES = {
-        new() { part = "house_a", w = 16.5f, d = 8.5f, h = 11.8f, dx = 2.6f, dz = 2.7f, ch = new(0.6f, 11.4f, -0.3f) },
-        new() { part = "house_c", w = 13.2f, d = 8.5f, h = 14.4f, dx = -5f, dz = 1.2f, ch = new(-2f, 9, 0) },
-        new() { part = "house_b", w = 13.5f, d = 9.5f, h = 8.3f, dx = -0.2f, dz = 4.4f, s = 0.82f, ch = new(1.5f, 8.2f, -1) },
-        new() { part = "house_d", w = 15.1f, d = 10.1f, h = 8.7f, dx = 0, dz = 3.5f, s = 0.78f, ch = new(1, 8.6f, 0) },
-        new() { part = "house_e", w = 4.2f, d = 7f, h = 7.5f, dx = 0, dz = 2.6f, s = 1.08f, ch = new(0.6f, 7.2f, 0) },
-        new() { part = "house_f", w = 6.9f, d = 4.9f, h = 4.5f, dx = -1.2f, dz = 2.2f, s = 1.12f, ch = new(1.5f, 4.2f, 0) },
-        new() { rig = "build", part = "house_wood", w = 14.7f, d = 10.6f, h = 10.7f, dx = 0, dz = 5f, s = 0.5f, ch = new(3, 9.5f, 0) },
+        new() { part = "house_a", w = 16.5f, d = 8.5f, h = 11.8f, dx = 2.6f, dz = 2.7f, s = 1.36f, ch = new(0.6f, 11.4f, -0.3f) },
+        new() { part = "house_c", w = 13.2f, d = 8.5f, h = 14.4f, dx = -5f, dz = 1.2f, s = 1.4f, ch = new(-2f, 9, 0) },
+        new() { part = "house_b", w = 13.5f, d = 9.5f, h = 8.3f, dx = -0.2f, dz = 4.4f, s = 1.14f, ch = new(1.5f, 8.2f, -1) },
+        new() { part = "house_d", w = 15.1f, d = 10.1f, h = 8.7f, dx = 0, dz = 3.5f, s = 1.14f, ch = new(1, 8.6f, 0) },
+        new() { part = "house_e", w = 4.2f, d = 7f, h = 7.5f, dx = 0, dz = 2.6f, s = 1.42f, ch = new(0.6f, 7.2f, 0) },
+        new() { part = "house_f", w = 6.9f, d = 4.9f, h = 4.5f, dx = -1.2f, dz = 2.2f, s = 1.42f, ch = new(1.5f, 4.2f, 0) },
+        new() { rig = "build", part = "house_wood", w = 14.7f, d = 10.6f, h = 10.7f, dx = 0, dz = 5f, s = 0.7f, ch = new(3, 9.5f, 0) },
     };
     Transform House(Transform root, Vector3 pos, float rotY, int kind, System.Random rng, bool big = false)
     {
@@ -756,7 +756,7 @@ public partial class World : MonoBehaviour
             Place(pn, hgo, Ground(hgo.TransformPoint(lp2)), rotY + (float)rng.NextDouble() * 30, 0.85f + (float)rng.NextDouble() * 0.2f);
         }
         // kapı feneri
-        var lp = new Vector3((m.dx + 1.05f) * s, 2.35f, (m.dz + 0.25f) * s); statics.Add(Ext.Make("walllamp", hgo, lp, 0, 0.55f)); if (big || rng.NextDouble() < 0.6) nightLights.Add(Gfx.PointLight(hgo, lp + new Vector3(0, -0.1f, 0.55f), new Color(1, 0.52f, 0.2f), 2.2f, 10));
+        var lp = new Vector3((m.dx + 1.05f) * s, 2.7f, (m.dz + 0.25f) * s); statics.Add(Ext.Make("walllamp", hgo, lp, 0, 0.55f)); if (big || rng.NextDouble() < 0.6) nightLights.Add(Gfx.PointLight(hgo, lp + new Vector3(0, -0.1f, 0.55f), new Color(1, 0.52f, 0.2f), 2.2f, 10));
         return hgo;
     }
 
@@ -793,7 +793,7 @@ public partial class World : MonoBehaviour
         Place("nature/campfire_logs", f, parent.position, 40, 0.45f, false);
         FlameFx.Make(f, new Vector3(0, 0.12f, 0), 1.15f); FlameFx.Make(f, new Vector3(0.18f, 0.1f, 0.1f), 0.75f); FlameFx.Make(f, new Vector3(-0.16f, 0.1f, -0.08f), 0.8f);
         var l = Gfx.PointLight(f, Vector3.up * 1.1f, new Color(1, 0.5f, 0.2f), 3.1f, 13, true);
-        fires.Add(l);
+        fires.Add(l); Hazard.Add(f.gameObject, 0.75f, true);
         Smoke(f, parent.position + Vector3.up * 1.1f, 0.6f);
         Sfx.Loop3D(f.gameObject, "fire", 12);
         return l;
@@ -925,13 +925,13 @@ public partial class World : MonoBehaviour
         var rng = new System.Random(404);
         var b = root.position;
         // konak (kuzey, kapısı güneye)
-        House(root, Ground(b + new Vector3(0, 0, 25)), 180, 1, rng, true); int hk = 0; int[] HK = { 5, 4, 6, 5, 3, 4, 5, 6, 2 };
+        House(root, Ground(b + new Vector3(0, 0, 27.4f)), 180, 1, rng, true); int hk = 0; int[] HK = { 5, 4, 6, 5, 3, 4, 5, 6, 2 };
         Place("town/banner-red", root, Ground(b + new Vector3(-4.2f, 0, 19.3f)), 180, 3.2f, false);
         Place("town/banner-red", root, Ground(b + new Vector3(4.2f, 0, 19.3f)), 180, 3.2f, false);
         float[][] spots = { new float[] { -22, 8 }, new float[] { 22, 8 }, new float[] { -26, -12 }, new float[] { 26, -12 }, new float[] { -12, -28 }, new float[] { 12, -28 }, new float[] { -40, 20 }, new float[] { 40, 22 }, new float[] { 0, -46 } };
         foreach (var s in spots)
         {
-            var lp = new Vector3(s[0], 0, s[1]);
+            var lp = new Vector3(s[0], 0, s[1]) * 1.24f;
             float face = Mathf.Atan2(-lp.x, -lp.z) * Mathf.Rad2Deg;
             House(root, Ground(b + lp), face, HK[hk++ % HK.Length], rng);
         }
@@ -940,7 +940,7 @@ public partial class World : MonoBehaviour
         Place("town/stall-green", root, Ground(b + new Vector3(-8, 0, 3)), 90, 2.6f);
         Place("town/cart", root, Ground(b + new Vector3(12, 0, -8)), 30, 1.6f);
         // tarlalar ve çitler
-        foreach (var f in new[] { new Vector2(-55, -30), new Vector2(55, -25), new Vector2(-50, 50) })
+        foreach (var f in new[] { new Vector2(-60, -38), new Vector2(60, -34), new Vector2(-58, 54) })
         {
             var fp = Ground(b + new Vector3(f.x, 0, f.y));
             Crops(root, fp, rng);
@@ -1008,13 +1008,13 @@ public partial class World : MonoBehaviour
         }
         Place("gatehouse", root, Ground(b + new Vector3(-50, 0, 0)) - Vector3.up * 0.1f, 90, 15.7f);
         // han ve evler
-        House(root, Ground(b + new Vector3(0, 0, 16)), 180, 0, rng, true); int hk = 0; int[] HK = { 3, 4, 2, 6, 4, 5, 2, 4 };
-        NameBoard(root, Ground(b + new Vector3(0, 0, 10.5f)) + Vector3.up * 3.5f, "Yorgun Ejder", 4.6f);
+        House(root, Ground(b + new Vector3(0, 0, 17.6f)), 180, 0, rng, true); int hk = 0; int[] HK = { 3, 4, 2, 6, 4, 5, 2, 4 };
+        NameBoard(root, Ground(b + new Vector3(0, 0, 10.4f)) + Vector3.up * 4.6f, "Yorgun Ejder", 5.4f);
         HangSign(root, b + new Vector3(4.6f, 0, 8.6f), 90, "sign_inn"); HangSign(root, b + new Vector3(15.8f, 0, -7.6f), 0, "sign_trade");
         float[][] spots = { new float[] { -22, -14 }, new float[] { 22, -14 }, new float[] { -24, 12 }, new float[] { 24, 18 }, new float[] { 10, -32 }, new float[] { -10, -32 }, new float[] { 34, -2 }, new float[] { -36, 22 } };
         foreach (var s in spots)
         {
-            var lp = new Vector3(s[0], 0, s[1]);
+            var lp = new Vector3(s[0], 0, s[1]); lp = lp.normalized * Mathf.Min(41, lp.magnitude * 1.2f);
             House(root, Ground(b + lp), Mathf.Atan2(-lp.x, -lp.z) * Mathf.Rad2Deg, HK[hk++ % HK.Length], rng);
         }
         Set("tavern", "bar_counter", root, new Vector3(0, 0, 6.4f), 0); foreach (float x in new[] { -1.5f, -0.3f, 1.2f }) Set("tavern", "tankard_wood", root, new Vector3(x, 0, 6.4f), x * 90, false, 0.95f);

@@ -45,9 +45,7 @@ public partial class Story : MonoBehaviour
         stage = "dungeon_wake";
         M.LoadLevel("dungeon");
         var p = P;
-        p.frozen = true; p.pitch = -70;
-        p.head.localPosition = new Vector3(0, 0.35f, 0);
-        p.cam.transform.localRotation = Quaternion.Euler(0, 0, 30);
+        p.frozen = true; p.pitch = 34; p.yaw += 150; p.model.Do("u_rise", 9999, 0.1f, 0.11f);
         cp = ("dungeon", p.transform.position, p.yaw);
         U.SetBlack(1);
         Sfx.Ambient("amb_cave");
@@ -57,12 +55,12 @@ public partial class Story : MonoBehaviour
         yield return new WaitForSeconds(2.2f);
         U.Subtitle("", "Ne kadar baygın kaldığını bilmiyorsun. Her kemiğin sızlıyor.", 4);
         float t = 0;
-        while (t < 1) { t += Time.deltaTime / 2.5f; float k = Mathf.SmoothStep(0, 1, t); p.cam.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(30, 0, k)); p.pitch = Mathf.Lerp(-70, 3, k); yield return null; }
+        float y0 = p.yaw; p.model.Do("u_rise", 2.6f, 0.1f, 1); while (t < 1) { t += Time.deltaTime / 3f; float k = Mathf.SmoothStep(0, 1, t); p.yaw = Mathf.Lerp(y0, y0 - 150, k); p.pitch = Mathf.Lerp(34, 10, k); yield return null; }
         yield return new WaitForSeconds(0.5f);
         p.frozen = false;
         stage = "dungeon";
         Game.SetQuest("prologue", "Uçurumdan Çıkış", "Etrafa saçılmış eşyalarını topla ve yüzeye giden yolu bul.");
-        U.Hint("[WASD] yürü · [Fare] bak · [E] etkileşim · [Sol Tık] saldır (basılı tut: güçlü saldırı) · [Sağ Tık] blok");
+        U.Hint("[Sol Tık] saldır (basılı tut: ağır) · [Sağ Tık] blok, tam zamanında savuşturur · [Boşluk] takla · [F] tekme · [Q] kilitlen");
     }
 
     public void ExamineHeart()
@@ -100,28 +98,28 @@ public partial class Story : MonoBehaviour
     {
         stage = "surface_load";
         P.frozen = true;
-        yield return U.FadeCo(1, 1.5f);
+        U.Tint(new Color(1, 0.97f, 0.9f)); yield return U.FadeCo(1, 1.6f);
         if (!gearTaken) { Game.GiveClassKit(); OnGearTaken(); }
         Game.SetTime(7.25f);
         M.LoadLevel("world");
         var sp = W.Ground(new Vector3(0, 0, 8)) + Vector3.up * 0.3f;
         var p = P;
-        p.Teleport(sp, 0); p.pitch = -20; p.frozen = true;
+        p.Teleport(sp, 0); p.pitch = -8; p.frozen = true;
         yield return W.WaitReady(sp);
         p.Teleport(W.Ground(sp) + Vector3.up * 0.3f);
         cp = ("world", p.transform.position, 0);
         Sfx.Ambient("amb_forest", "amb_wind");
         yield return new WaitForSeconds(0.8f);
         U.Fade(0, 4);
-        yield return U.CenterLines(new[] { "Yüzey." }, 2f);
+        yield return U.CenterLines(new[] { "Yüzey." }, 2f); U.Tint(Color.black);
         U.Subtitle("", "Güneş. Yıllardır ilk kez güneşi görüyorsun. Gözlerin yanıyor.", 4.5f);
         float t = 0;
-        while (t < 1) { t += Time.deltaTime / 3f; p.pitch = Mathf.Lerp(-20, 0, Mathf.SmoothStep(0, 1, t)); yield return null; }
+        while (t < 1) { t += Time.deltaTime / 3f; p.pitch = Mathf.Lerp(-8, 8, Mathf.SmoothStep(0, 1, t)); yield return null; }
         yield return new WaitForSeconds(0.5f);
         p.frozen = false;
         stage = "surface"; Save.Auto();
         Game.SetQuest("prologue", "Uçurumdan Çıkış", "Uçurumdan çıktın. Kuzeyde, ağaçların ardından bir duman yükseliyor. Dumanı takip et.", World.DUNMERE);
-        U.Hint("[Shift] koş · [Boşluk] zıpla · [V] birinci / üçüncü şahıs · Pusuladaki işaret hedefini gösterir");
+        U.Hint("[Shift] koş · [Alt] zıpla · [F10] geliştirici menüsü · Pusuladaki işaret hedefini gösterir");
     }
 
     // =================================================================== köy
@@ -423,6 +421,7 @@ public partial class Story : MonoBehaviour
         if (d.levelName == "dungeon") Sfx.Ambient("amb_cave"); else Sfx.Ambient(Game.IsNight() ? "amb_night" : "amb_forest", "amb_wind");
     }
 
+    public void TestBed(Vector3 at) { MakeFire(at); FireBurning(); }
     void MakeFire(Vector3 fp)
     {
         fireProp = Prop.Make(W.transform, fp, new Vector3(1.6f, 1, 1.6f), "use", "[E] Ateşi yak", LightFire);
@@ -434,10 +433,9 @@ public partial class Story : MonoBehaviour
     {
         W.Campfire(fireProp.transform, true);
         var fp = fireProp.transform.position;
-        var bed = Prop.Make(W.transform, W.Ground(fp + new Vector3(1.8f, 0, 0.8f)), new Vector3(1, 0.6f, 2), "use", "[E] Uyu (sabaha kadar)", () => StartCoroutine(SleepCampCo()));
+        var bed = Prop.Make(W.transform, W.Ground(fp + new Vector3(2.1f, 0, 0.8f)), new Vector3(1.2f, 0.7f, 2.3f), "use", "[E] Uyu (sabaha kadar)", () => StartCoroutine(SleepCampCo()));
         bed.once = false;
-        var roll = Gfx.ModelPivoted("survival/bedroll", bed.transform, 0.25f, new Vector3(0.5f, 0, 0.5f));
-        roll.localRotation = Quaternion.Euler(0, 17, 0);
+        foreach (var (n, x, y, z, yw, w, c) in new[] { ("pelt", 0f, 0.02f, 0f, 12f, 1.75f, new Color(0.62f, 0.5f, 0.4f)), ("pelt", 0.03f, 0.09f, -0.35f, 188f, 1.35f, new Color(0.45f, 0.38f, 0.36f)) }) { var pe = Ext.Make(n, bed.transform, new Vector3(x, y, z), yw, 0, c); var bs = Ext.Size(n).size; pe.transform.localScale = new Vector3(w * 0.72f / bs.x, 1.6f, w * 1.25f / bs.z); } var pil = Ext.Make("sack_2", bed.transform, new Vector3(0, 0.02f, 0.92f), 84, 0.26f, new Color(0.7f, 0.62f, 0.52f), 0, "tavern");
         return bed;
     }
 

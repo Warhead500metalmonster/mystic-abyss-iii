@@ -106,7 +106,7 @@ public partial class Dungeon : MonoBehaviour
                 // duvarlar: komşu hücre kayaysa içe bakan yüz
                 for (int k = 0; k < 4; k++)
                 {
-                    if (Open(r + dd[k][0], c + dd[k][1])) continue;
+                    if (Open(r + dd[k][0], c + dd[k][1]) || r == 0 && k == 0) continue;
                     var dir = dirs[k];
                     var right = Vector3.Cross(Vector3.up, dir) * H2;
                     var b0 = p + dir * H2 + Vector3.up * (baseY - 0.3f);
@@ -197,10 +197,23 @@ for (float uy = WALL_H; uy < top; uy += WALL_H) WallTop(walls, p + Vector3.up * 
         var top = CellPos(0, 9) + new Vector3(CELL * 0.5f, StairH(0), CELL * 0.5f);
         Gfx.PointLight(transform, top + new Vector3(0, 3, -1), new Color(1, 0.9f, 0.7f), 8, 20, false, 0);
         for (int i = 0; i < 3; i++) HaloFx.Shaft(transform, top + new Vector3(-2.4f + i * 2.4f, 6.5f, 0), CellPos(3, 8 + i) + new Vector3(0, 0.1f, 1 - i), 1.1f, 1.9f, new Color(0.3f, 0.235f, 0.14f));
-        var glow = new GameObject("Glow"); glow.transform.SetParent(transform, false); glow.transform.localPosition = top + new Vector3(0, (WALL_H + 3) * 0.5f, 0.4f); glow.transform.localScale = new Vector3(CELL * 2, WALL_H + 3, 1); glow.AddComponent<MeshFilter>().sharedMesh = HaloFx.Quad();   // gün ışığı (yalnız ışıma)
-        var gr = glow.AddComponent<MeshRenderer>(); gr.sharedMaterial = Gfx.MatTex(null, new Color(1, 0.95f, 0.8f), 0, false, 0, true); gr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        Prop.Make(transform, top + new Vector3(0, 0, -1.5f), new Vector3(CELL * 2, 4, 1.5f), "trigger", "", () => OnExit?.Invoke());
+        Outside(top);
+        Prop.Make(transform, top + new Vector3(0, 1, 7.5f), new Vector3(16, 6, 2.5f), "trigger", "", () => OnExit?.Invoke());
         Prop.Make(transform, CellPos(3, 10), new Vector3(CELL * 3, 4, 1), "trigger", "", () => Main.I.story.NearExit());
+    }
+
+    // merdivenin sonu: duvar yerine güneşli bir kaya sahanlığı, ağaçlar ve uzak dağlar
+    void Outside(Vector3 top)
+    {
+        var o = new GameObject("Outside").transform; o.SetParent(transform, false); o.position = top; var r = new System.Random(5); float Q(float a, float b) => a + (float)r.NextDouble() * (b - a);
+        GameObject E(string n, float x, float y, float z, float yaw, float h, Color? c = null, float e = 0.35f) { var g = Ext.Make(n, o, new Vector3(x, y, z), yaw, h, c, e); Gfx.NoShadows(g); return g; }
+        var sky = new GameObject("Sky"); sky.transform.SetParent(o, false); sky.transform.localPosition = new Vector3(0, 40, 190); sky.transform.localScale = new Vector3(620, 190, 1); var st = new Texture2D(1, 32, TextureFormat.RGB24, false) { wrapMode = TextureWrapMode.Clamp }; for (int i = 0; i < 32; i++) st.SetPixel(0, i, Color.Lerp(new Color(0.8f, 0.74f, 0.66f), new Color(0.34f, 0.38f, 0.45f), Mathf.SmoothStep(0, 1, (i - 8) / 12f))); st.Apply();
+        sky.AddComponent<MeshFilter>().sharedMesh = HaloFx.Quad(); var sm = new Material(Gfx.MatTex(st, Color.white, 0, false, 0, true)); sm.SetFloat("_NoFog", 1); var sr = sky.AddComponent<MeshRenderer>(); sr.sharedMaterial = sm; sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var gm = new Material(Gfx.MatTex(Gfx.Tex("P/grass"), new Color(0.95f, 0.92f, 0.78f), 0, false, 0, true)); gm.SetFloat("_NoFog", 1); var mb = new MB(gm) { texel = 2 }; for (int z = 0; z < 12; z++) for (int x = -8; x < 8; x++) { float H(int a, int b) => b == 0 ? 0 : -0.04f * b * b * 0.35f + Mathf.PerlinNoise(a * 0.7f + 9, b * 0.6f) * 0.5f * Mathf.Clamp01(Mathf.Abs(a) * 0.4f - 0.6f); float s = 3; mb.Quad(new Vector3(x * s, H(x, z), z * s), new Vector3((x + 1) * s, H(x + 1, z), z * s), new Vector3((x + 1) * s, H(x + 1, z + 1), (z + 1) * s), new Vector3(x * s, H(x, z + 1), (z + 1) * s), Color.white, gm); } Gfx.MeshObj(o, mb, "Ledge", true).transform.localPosition = Vector3.zero;
+        foreach (int sd in new[] { -1, 1 }) for (int i = 0; i < 9; i++) { var w = Gfx.ModelPivoted("nature/" + World.ROCKS[i % 4], o, Q(1.1f, 2.3f), new Vector3(0.5f, 0, 0.5f)); w.localPosition = new Vector3(sd * (5.6f + i * 0.5f + Q(0, 1.4f)), -0.3f, 1.2f + i * 1.7f); w.localRotation = Quaternion.Euler(0, Q(0, 360), 0); }
+        for (int i = 0; i < 6; i++) E("mtn" + i, -170 + i * 68, -14, 120 + Q(0, 30), Q(0, 360), Q(26, 40), new Color(0.55f, 0.62f, 0.75f), 0.5f);
+        Trees.Ensure(); var tm = new MB(); int ti = 0; foreach (var (x, z, h) in new[] { (-10f, 14f, 11f), (10.5f, 16f, 12f), (-16f, 21f, 13f), (16f, 24f, 11f), (6f, 33f, 12f), (-5f, 36f, 13f), (-24f, 30f, 14f), (24f, 34f, 13f) }) tm.Tree(Trees.all[ti++ % 3 == 2 ? 3 : 0], new Vector3(x, -2.4f, z), x, h, new Color(1.25f, 1.25f, 1.1f)); Gfx.NoShadows(Gfx.MeshObj(o, tm, "Trees"));
+        var sun = new GameObject("DaySun"); sun.transform.SetParent(o, false); for (int i = 0; i < 3; i++) Gfx.PointLight(o, new Vector3(-7 + i * 7, 9, 6 + i), new Color(1, 0.93f, 0.8f), 12, 26, false, 0); HaloFx.Make(o, new Vector3(9, 19, 46), new Color(1, 0.9f, 0.7f), 34, 0.55f);
     }
 
     void Populate()
@@ -250,7 +263,7 @@ for (float uy = WALL_H; uy < top; uy += WALL_H) WallTop(walls, p + Vector3.up * 
         {
             float row = -PlayerController.I.transform.position.z / CELL; zone = Mathf.Lerp(zone, row > 17.4f ? 2 : row < 7 ? 0 : 1, Time.deltaTime * 0.9f); int zi = Mathf.Clamp((int)zone, 0, 1); float zf = zone - zi;
             var am = Color.Lerp(ZONE[zi].amb, ZONE[zi + 1].amb, zf); var fg = Color.Lerp(ZONE[zi].fog, ZONE[zi + 1].fog, zf); Mood.mote = Color.Lerp(ZONE[zi].mote, ZONE[zi + 1].mote, zf);
-            Shader.SetGlobalColor("_MA_Ambient", am * 1.1f); Shader.SetGlobalColor("_MA_Ground", am * 0.1f); Shader.SetGlobalVector("_MA_Water", Vector4.zero); RenderSettings.ambientLight = am; RenderSettings.fogColor = fg; Mood.mistCol = am * 0.75f; RenderSettings.fogDensity = 0.045f; if (Camera.main) Camera.main.backgroundColor = fg;
+            Shader.SetGlobalColor("_MA_Ambient", am * 1.1f); Shader.SetGlobalColor("_MA_Ground", am * 0.1f); Shader.SetGlobalVector("_MA_Water", Vector4.zero); float up = Mathf.Clamp01((2.6f - row) / 2.6f); am = Color.Lerp(am, new Color(0.42f, 0.42f, 0.42f), up); fg = Color.Lerp(fg, new Color(0.75f, 0.68f, 0.56f), up * 0.8f); Shader.SetGlobalColor("_MA_Ambient", am * 1.1f); RenderSettings.ambientLight = am; RenderSettings.fogColor = fg; Mood.mistCol = am * 0.75f; RenderSettings.fogDensity = Mathf.Lerp(0.045f, 0.012f, up); if (Camera.main) Camera.main.backgroundColor = fg;
         }
         foreach (var (l, e, off) in lights) if (l) l.intensity = e * (0.85f + 0.15f * Mathf.Sin(t * 9 + off) * Mathf.Sin(t * 3.7f + off * 2));
         if (!heartCore) return;

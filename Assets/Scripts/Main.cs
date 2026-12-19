@@ -31,7 +31,7 @@ public class Main : MonoBehaviour
         if (args.ContainsKey("stage")) Save.dir = Path.Combine(Application.temporaryCachePath, "test_saves_" + System.Diagnostics.Process.GetCurrentProcess().Id);
         if (args.TryGetValue("savedir", out var sd)) Save.dir = sd;
         Cfg.Load(args.ContainsKey("stage"), args.GetValueOrDefault("cfg", ""));
-        Phys.Setup(); Gfx.Init(); Mood.Ensure();
+        Phys.Setup(); Gfx.Init(); Mood.Ensure(); Dev.Ensure();
         if (Sfx.I == null) Sfx.Create();
         UI.Create().transform.SetParent(transform);
         story = gameObject.AddComponent<Story>();
@@ -326,6 +326,7 @@ public class Main : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ test başlangıçları
+    public void DevStage(string st) { StopAllCoroutines(); story.StopAllCoroutines(); story.busy = false; story.enabled = true; if (PlayerController.I) PlayerController.I.frozen = false; UI.I.SetBlack(0); StartCoroutine(DebugStart(st)); }
     IEnumerator DebugStart(string st)
     {
         Game.cls = args.GetValueOrDefault("cls", "warrior");
@@ -436,7 +437,7 @@ public class Main : MonoBehaviour
                         }
                         if (++n % 9 == 0) Shot($"{dir}/x_{n:00}.png");
                     }
-                    for (int i = 0; i < 60 && story.stage == "dungeon"; i++) { p.cc.Move(Vector3.forward * 5 * Time.deltaTime); yield return null; }
+                    for (int i = 0; i < 400 && story.stage == "dungeon"; i++) { p.cc.Move(Vector3.forward * 5 * Time.deltaTime); yield return null; }
                     yield return new WaitForSeconds(9); Shot($"{dir}/x_surface.png"); Debug.Log($"[test] çıkış stage={story.stage} level={levelName} takılma={stuck}");
                     yield return new WaitForSeconds(0.5f); Application.Quit(); break;
                 }
@@ -451,7 +452,7 @@ public class Main : MonoBehaviour
                     UI.I.OpenTrade(world.npcs["fenwick"]); yield return new WaitForSeconds(0.4f); Shot($"{dir}/q_trade.png"); yield return new WaitForSeconds(0.2f); UI.I.CloseMenu();
                     UI.I.OpenTabs("map"); yield return new WaitForSeconds(0.6f); Shot($"{dir}/q_map.png"); yield return new WaitForSeconds(0.2f); UI.I.CloseMenu();
                     // yay ve büyü
-                    Game.AddItem("bow_long"); Game.arrows = 10; Game.Equip("bow_long"); yield return new WaitForSeconds(0.4f); p.holdT = 0.9f; yield return new WaitForSeconds(0.02f); Shot($"{dir}/q_bow.png");
+                    Game.AddItem("bow_long"); Game.arrows = 10; Game.Equip("bow_long"); yield return new WaitForSeconds(0.4f); p.Demo(0.9f); yield return new WaitForSeconds(0.02f); Shot($"{dir}/q_bow.png");
                     p.Teleport(world.Ground(World.VARNHOLD + new Vector3(-90, 0, 0)) + Vector3.up * 0.4f, -90); yield return null;
                     var tw = Enemy.Spawn("wolf", p.transform.position + new Vector3(-9, 0.3f, 0), world.transform, 1); yield return new WaitForSeconds(0.1f);
                     for (int i = 0; i < 12 && tw && !tw.dead; i++) { var d = tw.transform.position + Vector3.up * 0.6f - p.head.position; p.yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; p.pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg; yield return null; p.ShootArrow(1); if (i == 1) { yield return new WaitForSeconds(0.1f); Shot($"{dir}/q_arrow.png"); } yield return new WaitForSeconds(0.4f); }
@@ -472,6 +473,7 @@ public class Main : MonoBehaviour
             case "teaser": yield return levelName == "dungeon" ? Teaser.Heart() : Teaser.Run(dir); break;
             case "wild": yield return WildTest.Run(dir); break;
             case "beasts": yield return WildTest.Beasts(dir); break;
+            case "souls": yield return SoulsTest.Run(int.Parse(args.GetValueOrDefault("part", "0")), dir); break;
             case "wildkeep": yield return WildTest.Keep(); break;
             case "wildrun": yield return WildTest.Cross(dir); break;
             case "feet": yield return FeetTest.Run(dir); break;
@@ -508,8 +510,8 @@ public class Main : MonoBehaviour
                     yield return new WaitForSeconds(0.35f);
                     var d = target.transform.position - p.transform.position;
                     p.yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; p.pitch = 10;
-                    if (p.swingT < 0) p.StartSwing(i % 4 == 3);
-                    if (i == 3) Shot($"{dir}/c_fight.png"); if (i < 3) { while (p.swingT >= 0 && p.swingT < 0.5f) yield return null; Shot($"{dir}/c_hit{i}.png"); yield return null; }
+                    if (p.act == PlayerController.Act.None) { if (i % 6 == 5) p.Press(PlayerController.Act.Kick); else p.StartSwing(i % 4 == 3); }
+                    if (i == 3) Shot($"{dir}/c_fight.png"); if (i < 3) { yield return new WaitForSeconds(0.24f); Shot($"{dir}/c_hit{i}.png"); yield return null; }
                     Debug.Log($"[test] foe hp {(int)target.hp} player hp {(int)Game.hp}");
                 }
                 Debug.Log($"[test] foe dead {target.dead} melee {Game.Skill("melee")}");

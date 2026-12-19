@@ -87,6 +87,7 @@ public class Animal : MonoBehaviour, IHittable, IInteractable, ILootable
         if (dead) return; hp -= dmg * Cfg.dmgOut; var kb = transform.position - from; kb.y = 0; HitFx.Spawn(transform.position + Vector3.up * k.h * 0.6f, new Color(0.45f, 0.04f, 0.03f), kb, 10); DmgNumber.Show(transform.position + Vector3.up * (k.h + 0.2f), dmg); Scare(from, 8);
         if (hp > 0) return; dead = true; spd = 0; t = 0; phase = 0; foreach (var (id, n) in k.loot) loot.Add(new InvEntry { id = id, n = n }); box.isTrigger = true; box.size = new Vector3(Mathf.Max(0.8f, box.size.x * 1.6f), 0.8f, Mathf.Max(0.8f, box.size.z)); box.center = Vector3.up * 0.4f; var bl = transform.Find("Blob"); if (bl) Destroy(bl.gameObject);
     }
+    public void Volume(out Vector3 a, out Vector3 b, out float r) { var s = box.size; r = Mathf.Max(0.12f, Mathf.Min(s.x, s.y) * 0.5f); float h = Mathf.Max(0, s.z * 0.5f - r); a = transform.TransformPoint(box.center + Vector3.forward * h); b = transform.TransformPoint(box.center - Vector3.forward * h); }
     public string Prompt() => !dead ? "" : loot.Count == 0 ? $"{k.name} (boş)" : $"[E] Ara: {k.name}";
     public void Interact(PlayerController p) { if (dead) UI.I.OpenLoot(this); }
 }

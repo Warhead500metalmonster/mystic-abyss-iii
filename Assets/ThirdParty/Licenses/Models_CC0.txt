@@ -63,3 +63,5 @@ Knight statue  -  https://opengameart.org/content/knight-statue
 horse drawn carriage  -  https://opengameart.org/content/horse-drawn-carriage
 Jetty  -  https://opengameart.org/content/jetty
 Kenney Nature Kit (ekin, tarla toprağı, mantar, kütük yığını; CC0)  -  https://kenney.nl/assets/nature-kit
+
+0.8.0: insan animasyonları <- Quaternius "Universal Animation Library" 1 ve 2 (CC0; bkz. Quaternius_UAL1/UAL2.txt). Büyü parçacıkları <- Kenney "Particle Pack" (CC0).
