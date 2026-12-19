@@ -17,6 +17,9 @@ Shader "MA/PS1"
         _Far ("Seyrelme uzaklığı", Float) = 0
         _Lod ("3B/resim geçişi (+3B, -resim)", Float) = 0
         _Scroll ("Kayma", Vector) = (0,0,0,0)
+        _Bump ("Kabartma", Float) = 0
+        _Wrap ("Yumuşak ışık", Range(0,1)) = 0.16
+        _Rim ("Kenar ışığı", Range(0,2)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst", Float) = 0
@@ -26,18 +29,14 @@ Shader "MA/PS1"
     {
         Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" }
         HLSLINCLUDE
-        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "MA.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST;
+            float4 _BaseMap_ST, _BaseMap_TexelSize;
             half4 _BaseColor;
             half4 _Emission;
             float4 _Scroll;
-            float _UseVC, _Affine, _Cutoff, _Unlit, _NoFog, _Billboard, _Sway, _Far, _Lod;
+            float _UseVC, _Affine, _Cutoff, _Unlit, _NoFog, _Billboard, _Sway, _Far, _Lod, _Bump, _Wrap, _Rim;
         CBUFFER_END
-        float4 _MA_Ambient;   // C# tarafından ayarlanır
-        float4 _MA_Player;
-        float4 _MA_SnapRes;   // xy: titreme ızgarası (piksel)
-
         // kameraya dönen sprite; _Sway: rüzgâr + oyuncunun bastığı otlar yana yatar; _Far: uzakta tek tek kaybolur
         float3 Sprite(float3 ws, float ox, float top, out float hide)
         {
@@ -50,12 +49,6 @@ Shader "MA/PS1"
             }
             ws.xz += float2(d.y, -d.x) * ox; return ws;
         }
-
-        float _MA_Clouds, _MA_LightQ; float4 _MA_SunDir, _MA_SunGlow;
-        float CloudShade(float2 p) { float t = _Time.y; float c = sin(p.x * 0.021 + t * 0.06 + sin(p.y * 0.013) * 2.1) + sin(p.y * 0.027 - t * 0.045 + sin(p.x * 0.017 + 1.7) * 1.8); return lerp(1, lerp(0.5, 1.06, smoothstep(-0.9, 0.5, c)), _MA_Clouds); }
-        half3 SunFog(float3 ws) { float k = saturate(dot(normalize(ws - _WorldSpaceCameraPos), _MA_SunDir.xyz)); return unity_FogColor.rgb + _MA_SunGlow.rgb * (pow(k, 24) + 0.3 * pow(k, 5)); }
-        half3 Tone(half3 c) { half m = max(c.r, max(c.g, c.b)); if (m > 0.6) c *= (0.6 + 0.4 * (1 - exp(-(m - 0.6) / 0.4))) / m; return c; }   // parlak yer beyaza patlamaz, rengini korur
-        float FogK(float w) { return saturate(exp2(-unity_FogParams.y * w)); }
 
         // 3B ağaç: kök uzaklığı TEXCOORD1'de; uzaktaysa gizlenir, resmi onun yerini alır
         float LodHide(float2 root) { float L = distance(root, _WorldSpaceCameraPos.xz); return _Lod > 0 ? step(_Lod, L) : _Lod < 0 ? step(L, -_Lod) : 0; }
@@ -81,8 +74,11 @@ Shader "MA/PS1"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
 
@@ -92,7 +88,8 @@ Shader "MA/PS1"
                 float4 cs : SV_POSITION;
                 float2 uvP : TEXCOORD0;
                 noperspective float2 uvA : TEXCOORD1;
-                half4 light : TEXCOORD2;
+                float3 ws : TEXCOORD2;
+                float3 n : TEXCOORD5;
                 half4 col : TEXCOORD3;
                 half4 fog : TEXCOORD4;
             };
@@ -108,33 +105,51 @@ Shader "MA/PS1"
                 float2 uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 uv += frac(_Scroll.xy * _Time.y);
                 o.uvP = uv; o.uvA = uv;
-                // köşe başına (Gouraud) ışık
-                half3 lit = _MA_Ambient.rgb;
-                Light ml = GetMainLight();
-                lit += ml.color * CloudShade(ws.xz) * saturate(dot(n, ml.direction) * 0.8 + 0.2);
-                uint cnt = GetAdditionalLightsCount(); if (_MA_LightQ < 0.5) cnt = min(cnt, 4u);
-                for (uint li = 0; li < cnt; li++)
-                {
-                    Light l = GetAdditionalLight(li, ws);
-                    lit += l.color * min(l.distanceAttenuation, 0.42) * saturate(dot(n, l.direction) * 0.6 + 0.4);
-                }
-                o.light = half4(lerp(lit, 1, _Unlit), 1);
+                o.ws = ws; o.n = n;
                 o.col = lerp(half4(1,1,1,1), i.col, _UseVC);
                 o.fog = half4(SunFog(ws), FogK(o.cs.w));
                 return o;
             }
 
-            half4 frag(V i) : SV_Target
+            half4 frag(V i, bool front : SV_IsFrontFace) : SV_Target
             {
                 float2 uv = lerp(i.uvP, i.uvA, _Affine);
                 half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor * i.col;
                 clip(t.a - _Cutoff);
-                half3 c = t.rgb * i.light.rgb + _Emission.rgb;
+                half3 c = t.rgb;
+                if (_Unlit < 0.99)
+                {
+                    half3 n = normalize(i.n) * (front ? 1 : -1);
+                    if (_Bump > 0)
+                    {
+                        half fade = saturate(1.4 - distance(i.ws, _WorldSpaceCameraPos) * 0.05);
+                        if (fade > 0) { half h = Lum(t.rgb); float2 tx = _BaseMap_TexelSize.xy; half2 dh = half2(Lum(SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, uv + float2(tx.x, 0), 0).rgb) - h, Lum(SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, uv + float2(0, tx.y), 0).rgb) - h); n = Bump(n, i.ws, uv, dh * _Bump * fade); }
+                    }
+                    half3 lit = MALight(i.ws, n, i.cs, _Wrap); if (_Rim > 0) { half fr = 1 - saturate(dot(n, normalize(_WorldSpaceCameraPos - i.ws))); lit += (lit * 0.8 + _MA_Ambient.rgb) * fr * fr * fr * _Rim; }
+                    c *= lerp(lit, 1, _Unlit);
+                }
+                c += _Emission.rgb;
                 c = Tone(c); if (_NoFog < 0.5) c = lerp(i.fog.rgb, c, i.fog.a);
-                // hafif renk derinliği azaltma, algısal (gama) uzayda: koyu tonlar ezilmez
-                c = sqrt(saturate(c)); c = floor(c * 63.0 + 0.5) / 63.0; c *= c;
-                return half4(c, t.a);
+                return half4(Quant(c), t.a);
             }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex v3
+            #pragma fragment f3
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+            struct A { float4 pos : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; float2 off : TEXCOORD1; };
+            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; };
+            V v3(A i) { V o; float3 ws = TransformObjectToWorld(i.pos.xyz); float hide = _Unlit > 0.5 ? 1 : 0; if (_Lod != 0) hide = max(hide, LodHide(_Lod > 0 ? i.off : ws.xz)); if (_Lod > 0) ws = TreeSway(ws, i.off); if (_Billboard > 0.5) { float h2; ws = Sprite(ws, i.off.x, i.uv.y, h2); hide = max(hide, h2); } o.cs = hide > 0.5 ? float4(2, 2, 2, 1) : ShadowClip(ws, normalize(TransformObjectToWorldNormal(i.n))); o.uv = TRANSFORM_TEX(i.uv, _BaseMap); return o; }
+            half f3(V i) : SV_Target { if (_Cutoff > 0) clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a - _Cutoff); return 0; }
             ENDHLSL
         }
 

@@ -25,7 +25,7 @@ public class PlayerController : MonoBehaviour
     Vector3 vel;
     public IInteractable interactTarget;
     public Vector3? cineLook;
-    bool runOn; Vector2 mouseV;
+    bool runOn; [System.NonSerialized] public bool autoWalk; Vector2 mouseV;
     public System.Action OnDied;
     public System.Action<float> OnHurt;
     float tpDist;
@@ -55,6 +55,7 @@ public class PlayerController : MonoBehaviour
         cam = cg.AddComponent<Camera>();
         cam.nearClipPlane = 0.03f; cam.farClipPlane = 1200; cam.fieldOfView = Cfg.fov;
         cg.AddComponent<AudioListener>();
+        WaterFx.Attach(this);
         vm = new GameObject("Viewmodel").transform;
         vm.SetParent(cam.transform, false);
         RebuildViewmodel();
@@ -172,7 +173,7 @@ public class PlayerController : MonoBehaviour
         if (Cfg.Down("view")) SetTp(!tp);
         if (Cfg.holdCrouch) crouch = Cfg.Held("crouch"); else if (Cfg.Down("crouch")) crouch = !crouch;
         if (Cfg.toggleRun && Cfg.Down("run")) runOn = !runOn;
-        if (Cfg.Down("jump") && cc.isGrounded && Game.sp > 8)
+        if (!swimming && Cfg.Down("jump") && cc.isGrounded && Game.sp > 8)
         {
             vel.y = 7f; Game.sp -= 8; Game.UseSkill("athletics", 0.3f);
         }
@@ -188,12 +189,23 @@ public class PlayerController : MonoBehaviour
             interactTarget.Interact(this);
     }
 
+    [System.NonSerialized] public bool swimming; [System.NonSerialized] public Vector3? autoSwim; public float VelY => vel.y; public float HorizSpeed => new Vector2(vel.x, vel.z).magnitude;
+    void Swim(Vector2 inp, float depth, float dt)
+    {
+        crouch = false; blocking = false; float sp = (running ? 4.1f : 2.7f) * (1 + Game.Skill("athletics") / 250f) * (Game.CarryWeight() > Game.CarryMax() ? 0.5f : 1); bool up = !frozen && Cfg.Held("jump"), down = !frozen && Cfg.Held("crouch"), surf = depth < 1.5f;
+        var d = head.rotation * new Vector3(inp.x, 0, inp.y); if (surf && d.y > -0.35f) d = Vector3.ProjectOnPlane(d, Vector3.up).normalized * inp.magnitude; if (autoSwim.HasValue) { d = transform.rotation * autoSwim.Value; up = down = false; }
+        var want = d * sp; want.y += (up ? 2.3f : 0) - (down ? 2.3f : 0); if (!up && !down && Mathf.Abs(d.y) < 0.2f) want.y += surf ? Mathf.Clamp((depth - 1.32f + Mathf.Sin(Time.time * 1.6f) * 0.04f) * 5, -1.5f, 1.5f) : depth < 3.2f && d.y > -0.2f ? 1.3f : 0.6f;
+        if (depth < 1.24f && want.y > 0) want.y = 0;
+        if (vel.y < -4.5f) vel.y = Mathf.MoveTowards(vel.y, -4.5f, dt * 60);   // suya çarpınca hız kesilir
+        vel = Vector3.Lerp(vel, want, 1 - Mathf.Exp(-dt * 3.2f)); if (surf && up && Cfg.Down("jump")) vel.y = 4.6f; landV = 0; if (running) { Game.sp = Mathf.Max(0, Game.sp - 6 * dt); regenPause = 0.6f; } cc.Move(vel * dt);
+    }
+
     void Update()
     {
         float dt = Time.deltaTime;
         if (dead)
         {
-            vel.y -= 22 * dt; vel.x = vel.z = 0;
+            autoWalk = false; vel.y -= 22 * dt; vel.x = vel.z = 0;
             cc.Move(vel * dt);
             if (cc.isGrounded) vel.y = 0;
             head.localPosition = Vector3.Lerp(head.localPosition, new Vector3(0, 0.3f, 0), dt * 3);
@@ -215,6 +227,7 @@ public class PlayerController : MonoBehaviour
         if (!frozen && kb != null)
         {
             if (Cfg.Held("fwd")) inp.y += 1; if (Cfg.Held("back")) inp.y -= 1;
+            if (Cfg.Down("auto")) { autoWalk = !autoWalk; Game.Msg(autoWalk ? "Otomatik yürüme açık" : "Otomatik yürüme kapalı"); } if (autoWalk && (Cfg.Down("fwd") || Cfg.Down("back"))) autoWalk = false; if (autoWalk) inp.y = 1;
             if (Cfg.Held("right")) inp.x += 1; if (Cfg.Held("left")) inp.x -= 1;
             inp = Vector2.ClampMagnitude(inp, 1);
         }
@@ -226,26 +239,30 @@ public class PlayerController : MonoBehaviour
         if (holdT >= 0 && vmKind == "bow") spd *= 0.55f;
         if (Game.CarryWeight() > Game.CarryMax()) spd *= 0.45f;
         spd *= 1f + Game.Skill("athletics") / 250f;
+        // su: dize kadar yavaşlatır, göğüsten derinde yüzdürür
+        float wd = WaterFx.I ? WaterFx.I.Depth : -99; swimming = swimming ? wd > (cc.isGrounded ? 1.28f : 1.0f) : wd > 1.38f;
+        if (wd > 0.25f && !swimming) spd *= Mathf.Lerp(0.85f, 0.5f, wd / 1.4f);
+        if (swimming) { Swim(inp, wd, dt); goto moved; }
         Vector3 dir = transform.TransformDirection(new Vector3(inp.x, 0, inp.y));
         float acc = cc.isGrounded ? 12 : 3;
         vel.x = Mathf.Lerp(vel.x, dir.x * spd, Mathf.Min(1, acc * dt));
         vel.z = Mathf.Lerp(vel.z, dir.z * spd, Mathf.Min(1, acc * dt));
         if (cc.isGrounded)
         {
-            if (landV > 14) TakeDamage((landV - 14) * 4, null, true);
+            if (wd > 0.8f) landV = 0; if (landV > 14) TakeDamage((landV - 14) * 4, null, true);
             landV = 0;
             if (vel.y < 0) vel.y = -2f;
         }
         else { vel.y -= 22 * dt; landV = Mathf.Max(landV, -vel.y); }
         cc.Move(vel * dt);
-
+        moved:
         float hv = new Vector2(vel.x, vel.z).magnitude;
         if (cc.isGrounded && hv > 0.5f)
         {
             float before = phase;
             phase += dt * hv * 1.9f;
             if (Mathf.Floor(phase / Mathf.PI) != Mathf.Floor(before / Mathf.PI))
-                Sfx.Play(Main.I.levelName == "dungeon" ? "step_stone" : "step", Random.Range(0.85f, 1.15f), crouch ? 0.25f : 0.6f);
+                Sfx.Play(Main.I.levelName == "dungeon" ? "step_stone" : wd > 0.12f ? "wade" : "step", Random.Range(0.85f, 1.15f), crouch ? 0.25f : 0.6f);
         }
         float bh = Data.RACES[Game.race].h * 1.62f;
         float ht = bh * (crouch ? 0.62f : 1f) + (!tp ? Mathf.Sin(phase * 2) * 0.045f * Cfg.bob * Mathf.Min(1, hv / 4) : 0);
@@ -293,6 +310,7 @@ public class PlayerController : MonoBehaviour
 
     void Combat(float dt)
     {
+        if (swimming) { swingT = -1; holdT = -1; blocking = false; return; }
         var ms = Mouse.current;
         bool lmb = UiFree && ms != null && ms.leftButton.isPressed;
         bool rmb = UiFree && ms != null && ms.rightButton.isPressed;
@@ -551,15 +569,19 @@ public class PlayerController : MonoBehaviour
         sl.rotation = vm.rotation * Quaternion.LookRotation(d, Vector3.up);
     }
 
+    Vector2 swayV; float dipV, dipY, runPose, lastYaw, lastPitch, fallV;
     void AnimateVm(float dt, float hv)
     {
-        if (tp) return;
+        if (dt <= 0) return; var dl = new Vector2(Mathf.DeltaAngle(lastYaw, yaw), pitch - lastPitch) / Mathf.Max(dt, 0.004f) * 0.016f; lastYaw = yaw; lastPitch = pitch; swayV = Vector2.Lerp(swayV, Vector2.ClampMagnitude(dl, 7), 1 - Mathf.Exp(-dt * 11));
+        if (cc.isGrounded) { if (fallV < -3.5f) dipV -= Mathf.Min(1.5f, -fallV * 0.11f); fallV = 0; } else fallV = vel.y; dipV += (-dipY * 130 - dipV * 15) * dt; dipY = Mathf.Clamp(dipY + dipV * dt, -0.14f, 0.08f);
+        runPose = Mathf.MoveTowards(runPose, running && cc.isGrounded && hv > 5 && swingT < 0 && holdT < 0 && !blocking ? 1 : 0, dt * 4.5f); if (tp) return;
         float t = Time.time;
         float m = Mathf.Min(1, hv / 4) * Cfg.bob;
         float bx = Mathf.Sin(phase) * 0.012f * m;
         float by = Mathf.Abs(Mathf.Cos(phase)) * 0.014f * m + Mathf.Sin(t * 1.6f) * 0.004f;
-        Vector3 p = new(0.3f + bx, -0.33f + by, 0.52f);
-        Vector3 r = Vector3.zero;
+        float rs = Mathf.SmoothStep(0, 1, runPose); bx *= 1 + rs * 1.1f; by *= 1 + rs * 0.9f; bx -= swayV.x * 0.0065f; by += swayV.y * 0.005f + dipY + Mathf.Clamp(-vel.y, -6, 8) * (cc.isGrounded ? 0 : 0.006f);
+        Vector3 p = new(0.3f + bx, -0.33f + by - 0.03f * rs, 0.52f);
+        Vector3 r = vmKind is "sword" or "axe" or "mace" ? new Vector3(rs * 9, -rs * 5, rs * 5) : Vector3.zero; r += new Vector3(swayV.y * 1.3f + Mathf.Abs(Mathf.Cos(phase)) * 2.2f * m, swayV.x * 1.5f, -swayV.x * 1.9f + Mathf.Sin(phase) * 2.4f * m);
         if (vmKind == "bow")
         {
             float dr = holdT >= 0 ? Mathf.Clamp01(holdT) : 0;
@@ -595,7 +617,7 @@ public class PlayerController : MonoBehaviour
             {
                 float c = Mathf.Clamp01(holdT / 0.45f);
                 p += new Vector3(0.12f, 0.18f, -0.12f) * c;
-                r = new Vector3(-40 * c, 0, 34 * c);
+                r = Vector3.Lerp(r, new Vector3(-40, 0, 34), c);
             }
             if (blocking && !HasShield()) { p = new Vector3(0.05f, -0.25f, 0.45f); r = new Vector3(0, 0, -75); }
             if (castT >= 0)

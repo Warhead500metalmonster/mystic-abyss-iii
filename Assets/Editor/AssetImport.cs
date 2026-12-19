@@ -20,8 +20,8 @@ public class AssetImport : AssetPostprocessor
         if (p.Contains("/Resources/Tex/"))
         {
             bool veg = p.Contains("/Tex/Veg/");
-            ti.maxTextureSize = p.Contains("/Tex/K/") || p.Contains("/Tex/C/") || veg ? 256 : 64;
-            ti.alphaIsTransparency = true;
+            ti.maxTextureSize = p.Contains("/Tex/K/") || p.Contains("/Tex/P/") || p.Contains("/Tex/C/") || veg ? 256 : 64;
+            ti.alphaIsTransparency = true; if (p.Contains("banner_")) ti.npotScale = TextureImporterNPOTScale.None;
             if (veg) { ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.5f; ti.wrapMode = TextureWrapMode.Clamp; }
             ti.filterMode = FilterMode.Point;
             ti.mipmapEnabled = true;

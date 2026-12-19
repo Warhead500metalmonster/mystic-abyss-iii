@@ -29,7 +29,7 @@ public static partial class Gfx
         string key = $"{(tex ? tex.name : "-")}|{c.ToString("F3")}|{emit:F2}|{vc}|{cutoff}|{unlit}|{twoSided}";
         if (mats.TryGetValue(key, out var m)) return m;
         m = new Material(basePS1);
-        if (tex) m.SetTexture("_BaseMap", tex);
+        if (tex) m.SetTexture("_BaseMap", tex); if (tex && photo.Contains(tex)) m.SetFloat("_Bump", 2.6f);
         m.SetColor("_BaseColor", c);
         if (emit > 0) m.SetColor("_Emission", new Color(c.r, c.g, c.b) * emit * 0.6f);
         m.SetFloat("_UseVC", vc ? 1 : 0);
@@ -83,7 +83,7 @@ public static partial class Gfx
             var mesh = new Mesh(); mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetColors(col); mesh.SetUVs(0, uv); mesh.SetTriangles(tr, 0); mesh.RecalculateBounds();
             var g = new GameObject("Merged"); g.transform.SetParent(node, false);
             g.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = Cast(mat);
         }
         return root;
     }
@@ -104,14 +104,17 @@ public static partial class Gfx
 
     // Poly Haven dokuları (içe aktarımda 128 piksel, noktasal süzgeç) veya koddan çizilenler
     static readonly Dictionary<string, string> ALIAS = new() {
-        { "grass", "floor_ground_grass" }, { "dirt", "floor_ground_dirt" }, { "sand", "floor_ground_sand" }, { "water", "floor_ground_water" },
-        { "stone_wall", "wall_stone" }, { "cobble", "floor_stone_sand_random" }, { "planks", "floor_wood_planks_wide" }, { "wood", "floor_wood_planks" },
-        { "plaster", "wall_timber" }, { "roof_tiles", "roof_clay_red_center" }, { "thatch", "roof_thatch_center" },
+        { "grass", "P/grass" }, { "forest", "P/forest" }, { "dirt", "P/dirt" }, { "sand", "P/sand" }, { "snow", "P/snow" }, { "water", "floor_ground_water" }, { "wall_rock", "P/rock" },
+        { "stone_wall", "P/stonewall" }, { "wall_stone", "P/stonewall" }, { "cobble", "P/cobble" }, { "planks", "P/planks" }, { "wood", "P/beam" }, { "plaster", "P/plaster" }, { "wall_timber", "P/plaster" },
+        { "wall_brick_stone_center", "P/blocks" }, { "wall_stone_depth", "P/oldstone" }, { "wall_brick_small_stone", "P/brick" }, { "floor_stone_pattern", "P/dungeonfloor" }, { "floor_stone_sand_random", "P/cobble" },
+        { "floor_wood_planks", "P/planks" }, { "floor_wood_planks_wide", "P/planks" }, { "roof_tiles", "P/rooftile" }, { "roof_clay_red_center", "P/rooftile" }, { "roof_clay_grey_center", "P/roofslate" }, { "thatch", "P/thatch" }, { "roof_thatch_center", "P/thatch" },
     };
+    static readonly HashSet<Texture> photo = new();   // kabartma alan dokular
     public static Texture2D Tex(string name)
     {
         if (texs.TryGetValue(name, out var t)) return t;
         string real = ALIAS.TryGetValue(name, out var al) ? al : name;
+        if (real.StartsWith("P/")) { t = Resources.Load<Texture2D>("Tex/" + real); if (t) { photo.Add(t); texs[name] = t; return t; } }
         t = real.StartsWith("C/") ? Resources.Load<Texture2D>("Tex/" + real) : Resources.Load<Texture2D>("Tex/K/" + real);
         if (t == null) t = Resources.Load<Texture2D>("Tex/Veg/" + real);
         if (t == null) t = Resources.Load<Texture2D>($"Tex/{name}/{name}_Diffuse_1k");
@@ -136,6 +139,9 @@ public static partial class Gfx
         var mb = new MB(); mb.Cyl(new Vector3(0, -0.5f, 0), 0.5f, 0.5f, 1f, Color.white, null, 8); cylM = mb.CommitSingle(); return cylM;
     }
 
+    // saydam, ışıksız ve uzakta seyrelen otlar gölge düşürmez
+    public static UnityEngine.Rendering.ShadowCastingMode Cast(Material m) => m && m.renderQueue < 3000 && m.HasProperty("_Unlit") && m.GetFloat("_Unlit") < 0.5f && !(m.GetFloat("_Billboard") > 0.5f && m.GetFloat("_Far") > 0) ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+
     static GameObject Prim(Mesh mesh, Transform parent, Vector3 pos, Vector3 scale, Material m, Vector3 rot)
     {
         var g = new GameObject("Part");
@@ -143,7 +149,7 @@ public static partial class Gfx
         g.transform.localPosition = pos; g.transform.localEulerAngles = rot; g.transform.localScale = scale;
         g.AddComponent<MeshFilter>().sharedMesh = mesh;
         var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m;
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.shadowCastingMode = Cast(m);
         return g;
     }
 
@@ -159,7 +165,7 @@ public static partial class Gfx
         var mesh = mb.Commit(out var ms);
         g.AddComponent<MeshFilter>().sharedMesh = mesh;
         var r = g.AddComponent<MeshRenderer>(); r.sharedMaterials = ms;
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.shadowCastingMode = ms.Length > 0 ? Cast(ms[0]) : UnityEngine.Rendering.ShadowCastingMode.Off;
         if (collide) g.AddComponent<MeshCollider>().sharedMesh = mesh;
         return g;
     }
@@ -170,7 +176,7 @@ public static partial class Gfx
         g.transform.SetParent(p, false);
         g.transform.localPosition = pos;
         var l = g.AddComponent<Light>();
-        l.type = LightType.Point; l.color = c; l.intensity = intensity; l.range = range; l.shadows = LightShadows.None;
+        l.type = LightType.Point; l.color = c; l.intensity = intensity; l.range = range; l.shadows = LightShadows.None; if (range >= 7) LightShade.all.Add(l);
         if (halo > 0) HaloFx.Make(g.transform, Vector3.zero, c, Mathf.Clamp(range * 0.21f, 0.7f, 2.8f) * halo, 0.42f, l);
         return l;
     }
@@ -429,6 +435,24 @@ public class MB
         }
     }
 
+    // iki nokta arasında koni parçası (damar, kök, boru)
+    public void Tube(Vector3 a, Vector3 b, float ra, float rb, Color col, Material m, int sides = 6)
+    {
+        var ax = (b - a).normalized; var u = Vector3.Cross(ax, Mathf.Abs(ax.y) < 0.9f ? Vector3.up : Vector3.right).normalized; var w = Vector3.Cross(u, ax);
+        for (int i = 0; i < sides; i++) { float a0 = Mathf.PI * 2 * i / sides, a1 = Mathf.PI * 2 * (i + 1) / sides; Vector3 d0 = u * Mathf.Cos(a0) + w * Mathf.Sin(a0), d1 = u * Mathf.Cos(a1) + w * Mathf.Sin(a1); Quad(a + d0 * ra, a + d1 * ra, b + d1 * rb, b + d0 * rb, col, m); }
+    }
+
+    // düzgün yüzlü kaya: gürültüyle yontulmuş yumru, altı koyu
+    public void Boulder(Vector3 p, Vector3 r, Color col, Material m, System.Random rng, int U = 12, int V = 8)
+    {
+        float s = (float)rng.NextDouble() * 50; Vector3 P(int i, int j)
+        {
+            float a = Mathf.PI * 2 * (i % U) / U, b = Mathf.PI * j / V; var d = new Vector3(Mathf.Sin(b) * Mathf.Cos(a), Mathf.Cos(b), Mathf.Sin(b) * Mathf.Sin(a));
+            float k = 0.62f + (Mathf.PerlinNoise(d.x * 1.3f + s, d.y * 1.3f + d.z * 1.1f + s) * 0.75f + Mathf.PerlinNoise(d.z * 2.9f + s + 7, d.x * 2.7f - d.y * 2.2f + s) * 0.35f) * 0.72f; d.y = Mathf.Clamp(d.y * 1.15f, -0.82f, 0.86f); return p + Vector3.Scale(d, r) * k;
+        }
+        for (int j = 0; j < V; j++) for (int i = 0; i < U; i++) { Vector3 a = P(i, j + 1), b = P(i + 1, j + 1), c = P(i + 1, j), d = P(i, j); var k = col * Mathf.Lerp(1, 0.66f, j / (float)V); if (j == 0) Tri(a, b, c, k, m); else if (j == V - 1) Tri(b, c, d, k, m); else Quad(a, b, c, d, k, m); }
+    }
+
     // yuvarlak kaya: 3 halka + tepe, düzensiz yarıçap; altı koyu
     public void Rock(Vector3 p, float r, Color col, Material m, System.Random rng)
     {
@@ -453,19 +477,19 @@ public class MB
     }
 
     readonly List<Vector2> off = new();
-    public void Tree(Trees.Kind k, Vector3 p, float rot, float H, Color tint)
+    public void Tree(Trees.Kind k, Vector3 p, float rot, float H, Color tint, bool near = false)
     {
         float cs = Mathf.Cos(rot) * H, sn = Mathf.Sin(rot) * H; var root = new Vector2(p.x, p.z);
-        while (off.Count < v.Count) off.Add(Vector2.zero);
+        bool uo = !near || off.Count > 0; if (uo) while (off.Count < v.Count) off.Add(Vector2.zero);
         foreach (var s in k.subs)
         {
-            int b = v.Count; var t = Tris(s.mat);
+            int b = v.Count; var t = Tris(near ? s.near : s.mat);
             for (int i = 0; i < s.v.Length; i++)
             {
                 var q = s.v[i]; var m = s.n[i];
                 v.Add(new Vector3(p.x + q.x * cs + q.z * sn, p.y + q.y * H, p.z - q.x * sn + q.z * cs));
                 n.Add(new Vector3(m.x * cs + m.z * sn, m.y * H, -m.x * sn + m.z * cs) / H);
-                c.Add(A1(s.c[i] * tint)); uv.Add(s.uv[i]); off.Add(root);
+                c.Add(A1(s.c[i] * tint)); uv.Add(s.uv[i]); if (uo) off.Add(root);
             }
             foreach (var i in s.idx) t.Add(b + i);
         }

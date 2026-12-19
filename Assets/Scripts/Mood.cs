@@ -60,7 +60,7 @@ public class Mood : MonoBehaviour
 {
     public static Mood I; public static float dark; public static Color mote = new(1, 0.55f, 0.2f); public static float motes = 1, mist; public static Color mistCol = Color.gray;   // dark: 0 gündüz, 1 zifiri
     Light lamp; Mesh mesh; const int N = 110; readonly Vector3[] p = new Vector3[N], vel = new Vector3[N]; readonly float[] seed = new float[N]; readonly Vector3[] vs = new Vector3[N * 4]; readonly Color[] cs = new Color[N * 4]; MeshRenderer mr;
-    public static void Ensure() { if (!I) { var g = new GameObject("Mood"); DontDestroyOnLoad(g); I = g.AddComponent<Mood>(); g.AddComponent<MistFx>(); } }
+    public static void Ensure() { if (!I) { var g = new GameObject("Mood"); DontDestroyOnLoad(g); I = g.AddComponent<Mood>(); g.AddComponent<LightShade>(); g.AddComponent<MistFx>(); } }
     void Awake()
     {
         var lg = new GameObject("Kandil"); lg.transform.SetParent(transform); lamp = lg.AddComponent<Light>(); lamp.type = LightType.Point; lamp.color = new Color(1, 0.6f, 0.3f); lamp.range = 13; lamp.shadows = LightShadows.None; lamp.renderMode = LightRenderMode.ForcePixel;
@@ -115,3 +115,18 @@ public class MistFx : MonoBehaviour
         }
     }
 }
+
+// Meşale gölgeleri pahalıdır: yalnız oyuncuya en yakın N lamba gölge düşürür
+public class LightShade : MonoBehaviour
+{
+    public static readonly List<Light> all = new(); float t;
+    void Update()
+    {
+        if ((t -= Time.unscaledDeltaTime) > 0) return; t = 0.35f; int n = (int)Cfg.Get("lshadow"); var cam = Camera.main; if (!cam) return; var p = cam.transform.position; all.RemoveAll(l => !l);
+        all.Sort((a, b) => Key(a, p).CompareTo(Key(b, p))); for (int i = 0; i < all.Count; i++) { var want = i < n && Key(all[i], p) < 500 ? LightShadows.Soft : LightShadows.None; if (all[i].shadows != want) { all[i].shadows = want; all[i].shadowStrength = 0.85f; all[i].shadowNearPlane = 0.25f; all[i].shadowBias = 0.6f; all[i].shadowNormalBias = 0.5f; } }
+    }
+    static float Key(Light l, Vector3 p) => !l.isActiveAndEnabled || l.intensity < 0.05f ? 9999 : (l.transform.position - p).sqrMagnitude * (l.shadows != LightShadows.None ? 0.75f : 1);
+}
+
+// havada ağır ağır dönen kristal
+public class Floaty : MonoBehaviour { Vector3 p0; void Start() => p0 = transform.localPosition; void Update() { transform.localPosition = p0 + Vector3.up * Mathf.Sin(Time.time * 1.1f) * 0.08f; transform.localRotation = Quaternion.Euler(0, Time.time * 22, 0); } }

@@ -88,11 +88,12 @@ public partial class UI
         Slide(list, "Parıltı (bloom)", "bloom", 0, 1.5f, Pct); Slide(list, "Güneş ışınları", "rays", 0, 1.5f, Pct); Slide(list, "Işık haleleri", "halo", 0, 1.5f, Pct);
         Pick(list, "Yer sisi", "mist", YN); Pick(list, "Bulut gölgeleri", "clouds", YN); Slide(list, "Uçuşan közler ve tozlar", "motes", 0, 1, Pct); Pick(list, "Işık kalitesi", "lights", new[] { "Düşük (4 ışık)", "Yüksek (8 ışık)" });
         Head(list, "DÜNYA");
+        Pick(list, "Güneş gölgeleri", "shadow", new[] { "Kapalı", "Düşük", "Orta", "Yüksek" }); Pick(list, "Meşale gölgeleri", "lshadow", new[] { "Kapalı", "1 ışık", "2 ışık", "4 ışık" }, new[] { 0f, 1, 2, 4 }); Pick(list, "Köşe karartması (AO)", "ao", YN);
         Pick(list, "Görüş uzaklığı", "view", new[] { "Çok yakın", "Yakın", "Normal", "Uzak", "Çok uzak" }, new[] { 2f, 3, 4, 5, 6 });
         Slide(list, "Çimen yoğunluğu", "grass", 0, 1, Pct, 0.05f); Slide(list, "Çimen uzaklığı", "grassd", 30, 120, x => $"{x:F0} m", 2); Slide(list, "3B ağaç uzaklığı", "tree", 20, 120, x => $"{x:F0} m", 5);
         Head(list, "RETRO");
         Slide(list, "Retro ekran filtresi", "retro", 0, 1, Pct); Pick(list, "PS1 titremesi", "jitter", YN, null, "Köşelerin ızgaraya oturması");
-        ResetBtn(list, re, "lines", "fsr", "sharp", "bloom", "rays", "halo", "mist", "clouds", "motes", "lights", "view", "grass", "grassd", "tree", "retro", "jitter");
+        ResetBtn(list, re, "lines", "fsr", "sharp", "bloom", "rays", "halo", "mist", "clouds", "motes", "lights", "shadow", "lshadow", "ao", "view", "grass", "grassd", "tree", "retro", "jitter");
     }
 
     void SetControls(RectTransform list, Action re)

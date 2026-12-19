@@ -6,12 +6,16 @@ using UnityEngine;
 // Geçişi shader yapar (_Lod), işlemciye yük binmez.
 public static class Trees
 {
-    public class Sub { public Material mat; public Vector3[] v, n; public Vector2[] uv; public Color[] c; public ushort[] idx; }
+    public class Sub { public Material mat, near; public Vector3[] v, n; public Vector2[] uv; public Color[] c; public ushort[] idx; }
     public class Kind { public string name; public float radius; public Sub[] subs; public Material sprite; }
 
     public static float lod = 70;
     public static List<Kind> all;
-    static readonly List<Material> meshMats = new(), spriteMats = new();
+    static readonly List<Material> meshMats = new(), spriteMats = new(), smallMesh = new(), smallSprite = new();
+    // bitkiler (Rig/plants): all listesinde ağaçlardan sonra gelir
+    public const int FERN = 6, FERN2 = 7, DOCK = 8, NETTLE = 9, SORREL = 10, BUSH = 11, WILLOW = 12, BERRY = 13, TALL = 14, TUFT = 15, PINK = 16, RED = 17, PURPLE = 18, YELLOW = 19, WHITE = 20;
+    static bool Small(int k) => k is FERN or FERN2 or SORREL or >= TALL;
+    public static void SetSmall(float lod, float far) { foreach (var x in smallMesh) x.SetFloat("_Lod", lod); foreach (var x in smallSprite) { x.SetFloat("_Lod", -lod); x.SetFloat("_Far", far); } }
 
     public static void SetLod(float m)
     {
@@ -23,8 +27,13 @@ public static class Trees
     public static void Ensure()
     {
         if (all != null && all[0].sprite) return;
-        all = new(); meshMats.Clear(); spriteMats.Clear();
-        using var r = new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Rig/trees").bytes));
+        all = new(); meshMats.Clear(); spriteMats.Clear(); smallMesh.Clear(); smallSprite.Clear();
+        Read("trees", false); Read("plants", true); SetLod(lod);
+    }
+
+    static void Read(string file, bool plant)
+    {
+        using var r = new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Rig/" + file).bytes));
         string S() => System.Text.Encoding.UTF8.GetString(r.ReadBytes(r.ReadByte()));
         int count = r.ReadInt32();
         for (int k = 0; k < count; k++)
@@ -46,20 +55,25 @@ public static class Trees
                     b.c[i] = new Color(ao, ao, ao, 1);
                 }
                 for (int i = 0; i < ni; i++) b.idx[i] = r.ReadUInt16();
+                int id = all.Count; if (plant)
+                {
+                    // yaprakların iki yüzü de görünür; ot ve çiçek zeminle aynı ışığı alır
+                    var two = new ushort[ni * 2]; for (int i = 0; i < ni; i += 3) { two[i] = b.idx[i]; two[i + 1] = b.idx[i + 1]; two[i + 2] = b.idx[i + 2]; two[ni + i] = b.idx[i]; two[ni + i + 1] = b.idx[i + 2]; two[ni + i + 2] = b.idx[i + 1]; } b.idx = two;
+                    bool ball = id is BUSH or WILLOW or BERRY; for (int i = 0; i < nv; i++) { var q = b.v[i]; b.n[i] = (ball ? new Vector3(q.x, q.y * 0.8f + 0.1f, q.z) : new Vector3(q.x * 0.35f, 1, q.z * 0.35f)).normalized; float ao = ball ? Mathf.Lerp(0.7f, 1.7f, q.y * 0.65f + new Vector2(q.x, q.z).magnitude * 0.5f) : Mathf.Lerp(0.85f, 1.75f, q.y * 1.3f); b.c[i] = new Color(ao, ao, ao, 1); }
+                }
                 b.mat = new Material(Gfx.MatTex(Gfx.Tex(tex), Color.white, 0, true, wood ? 0 : 0.4f)); b.mat.SetFloat("_Affine", 0);
-                if (!wood) b.mat.SetFloat("_Sway", 0.05f);
-                meshMats.Add(b.mat); kind.subs[s] = b;
+                if (!wood) b.mat.SetFloat("_Sway", plant ? 0.012f : 0.05f); b.near = new Material(b.mat); b.near.SetFloat("_Sway", 0);
+                (plant && Small(id) ? smallMesh : meshMats).Add(b.mat); kind.subs[s] = b;
             }
             kind.sprite = new Material(Gfx.MatTex(Impostor(kind), Color.white, 0, true, 0.45f));
-            kind.sprite.SetFloat("_Affine", 0); kind.sprite.SetFloat("_Billboard", 1); spriteMats.Add(kind.sprite);
+            kind.sprite.SetFloat("_Affine", 0); kind.sprite.SetFloat("_Billboard", 1); (plant && Small(all.Count) ? smallSprite : spriteMats).Add(kind.sprite); if (plant) kind.sprite.SetFloat("_Sway", 0.03f);
             all.Add(kind);
         }
-        SetLod(lod);
     }
 
     static Texture2D Impostor(Kind k)
     {
-        const int H = 160; int W = Mathf.CeilToInt(H * k.radius * 2 / 8) * 8;
+        int H = all.Count >= FERN ? 72 : 160; int W = Mathf.CeilToInt(H * k.radius * 2 / 8) * 8;
         var rt = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var cb = new UnityEngine.Rendering.CommandBuffer(); var made = new List<Object>();
         cb.SetRenderTarget(rt); cb.ClearRenderTarget(true, true, new Color(0.1f, 0.14f, 0.06f, 0));

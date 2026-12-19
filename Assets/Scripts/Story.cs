@@ -171,7 +171,7 @@ public partial class Story : MonoBehaviour
     public void OnTalk(Npc n)
     {
         if (busy) return;
-        if ((stage == "surface" || stage == "village_arrive") && W != null && n.transform.IsChildOf(W.DunmereTransform))
+        if ((stage == "surface" || stage == "village_arrive") && W != null && W.InVillage(n))
         {
             var b = N("bram");
             if (n != b && b && n.npcId != "mira") n.Say("Bram! Buraya gel, bir yabancı var!", 2.5f);
@@ -287,7 +287,7 @@ public partial class Story : MonoBehaviour
         var p = P;
         var h = N("halvard");
         if (h) { h.WalkTo(W.Ground(D(new Vector3(0, 0, 18.2f))), 1.2f); h.faceNode = p.transform; }
-        foreach (var n in W.npcs.Values) if (n && n.transform.IsChildOf(W.DunmereTransform)) n.faceNode = p.transform;
+        foreach (var n in W.npcs.Values) if (n && W.InVillage(n)) n.faceNode = p.transform;
         int spch = Game.Skill("speech") + Game.attrs["CHA"] / 5 + (Perks.Has("speech2") ? 15 : 0);
         string nm = Game.pname;
         RunDialog(new() {

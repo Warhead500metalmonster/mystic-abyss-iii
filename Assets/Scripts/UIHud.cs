@@ -111,7 +111,7 @@ public partial class UI
     }
 
     // ================================================================= ekran
-    Bar hpB, mpB, spB, foeB, lvB; RectTransform foeRoot, crossBox, banner, bannerEye; CanvasGroup hudGroup, bannerG; Text foeName, promptAct, promptName, ammoTxt, spellTxt, fpsLbl, bannerHead, bannerSub, objTxt; Image eye; Enemy foe; float foeT, slowT, fpsT, objT, lvT; int fpsN;
+    Bar hpB, mpB, spB, foeB, lvB, brB; RectTransform foeRoot, crossBox, banner, bannerEye; CanvasGroup hudGroup, bannerG; Text foeName, promptAct, promptName, ammoTxt, spellTxt, fpsLbl, bannerHead, bannerSub, objTxt; Image eye; Enemy foe; float foeT, slowT, fpsT, objT, lvT; int fpsN;
     readonly Queue<(string, string)> banners = new(); bool bannerBusy;
 
     void BuildHud()
@@ -134,6 +134,7 @@ public partial class UI
         foeName = Txt(foeRoot, "", 19, WHITE, Gfx.fontTitle, TextAnchor.MiddleCenter); Place(foeName.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(400, 26)); foeRoot.gameObject.SetActive(false);
 
         hpB = MakeBar(hud, new Vector2(0.5f, 0), new Vector2(0, 34), 264, 13, new Color(0.7f, 0.08f, 0.1f), 0); mpB = MakeBar(hud, new Vector2(0.5f, 0), new Vector2(-262, 36), 196, 9, new Color(0.42f, 0.3f, 0.92f), 1, false); spB = MakeBar(hud, new Vector2(0.5f, 0), new Vector2(262, 36), 196, 9, new Color(0.86f, 0.5f, 0.16f), -1, false);
+        brB = MakeBar(hud, new Vector2(0.5f, 0), new Vector2(0, 58), 180, 8, new Color(0.35f, 0.75f, 0.85f), 0, false);
         ammoTxt = Txt(hud, "", 19, WHITE, null, TextAnchor.LowerRight); Place(ammoTxt.rectTransform, new Vector2(0.5f, 0), new Vector2(262, 50), new Vector2(196, 26));
         spellTxt = Txt(hud, "", 19, WHITE, null, TextAnchor.LowerLeft); Place(spellTxt.rectTransform, new Vector2(0.5f, 0), new Vector2(-262, 50), new Vector2(196, 26)); weap = spellTxt;
 
@@ -197,7 +198,7 @@ public partial class UI
     {
         float dt = Time.unscaledDeltaTime; bool menu = curMenu != "" || dlgPanel.activeSelf; hudGroup.alpha = Mathf.MoveTowards(hudGroup.alpha, menu || !Cfg.On("hud") ? 0 : 1, menu ? 1 : dt * 4);
         bool fight = false; foreach (var e in Enemy.All) if (e.aggro && !e.dead && (e.transform.position - p.transform.position).sqrMagnitude < 900) { fight = true; break; }
-        hpB.Set(Game.hp / Game.hpMax, false, dt); mpB.Set(Game.mp / Game.mpMax, false, dt); spB.Set(Game.sp / Game.spMax, false, dt); lvT -= dt; lvB.Set((Game.levelProgress + 0.02f) / 6f, false, dt); lvB.cg.alpha = lvT > 0 ? bannerG.alpha : 0; bool arms = curMenu == "" && !p.tp; if (p.vm.gameObject.activeSelf != arms) p.vm.gameObject.SetActive(arms);
+        hpB.Set(Game.hp / Game.hpMax, false, dt); mpB.Set(Game.mp / Game.mpMax, false, dt); spB.Set(Game.sp / Game.spMax, false, dt); lvT -= dt; lvB.Set((Game.levelProgress + 0.02f) / 6f, false, dt); lvB.cg.alpha = lvT > 0 ? bannerG.alpha : 0; bool arms = curMenu == "" && !p.tp && !p.swimming; brB.Set(WaterFx.breath, false, dt); if (WaterFx.Under) brB.hold = 1; if (p.vm.gameObject.activeSelf != arms) p.vm.gameObject.SetActive(arms);
         fpsN++; fpsT += dt; if (fpsT > 0.5f) { if (fpsLbl.gameObject.activeSelf) fpsLbl.text = $"{fpsN / fpsT:F0} FPS"; fpsN = 0; fpsT = 0; }
         if (compass.gameObject.activeSelf) DrawCompass(p);
         // düşman adı ve canı: son vurulan ya da nişangâhtaki saldırgan

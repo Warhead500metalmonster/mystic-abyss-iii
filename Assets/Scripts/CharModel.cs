@@ -3,7 +3,7 @@ using UnityEngine;
 
 // İnsan biçimli karakterler: System G6 "Modular RPG Characters" (CC0) parçaları + aynı iskelete oturan kemik adam.
 // Dış API: Spawn / Play / PlayOnce / Has / SetWeapon / SetShield.
-public class CharModel : MonoBehaviour
+public partial class CharModel : MonoBehaviour
 {
     public GameObject body;
     public Transform handR, handL, weapon, shield;
@@ -39,7 +39,7 @@ public class CharModel : MonoBehaviour
         var rng = new System.Random(seed & 0x7fffffff); f.fem = n.Contains("female");
         f.head = rng.Next(1, f.fem ? 4 : 7); f.hair = f.fem ? rng.Next(1, 4) : f.head;
         Color[] dye = { Color.white, new(0.74f, 0.92f, 0.7f), new(1.05f, 0.78f, 0.68f), new(0.72f, 0.84f, 1.05f), new(1.15f, 1.08f, 0.88f), new(0.82f, 0.72f, 0.86f) }; f.tint = dye[rng.Next(dye.Length)];
-        Color[] hairs = { Color.white, new(1.25f, 0.95f, 0.7f), new(1.1f, 0.75f, 0.55f), new(0.75f, 0.7f, 0.7f) }; f.hairTint = hairs[rng.Next(hairs.Length)];
+        Color[] hairs = { Color.white, new(1.25f, 0.95f, 0.7f), new(1.1f, 0.75f, 0.55f), new(0.75f, 0.7f, 0.7f) }; f.hairTint = hairs[rng.Next(hairs.Length)]; Color[] tones = { new(0.86f, 0.74f, 0.68f), new(0.8f, 0.66f, 0.57f), new(0.9f, 0.79f, 0.74f), new(0.7f, 0.55f, 0.46f) }; f.skin = tones[who is "Player" or "PreviewRoot" ? 0 : rng.Next(tones.Length)];
         if (who == "Player" || who == "PreviewRoot")
         {
             int l = Mathf.Clamp(Game.look, 0, 7); f.head = f.fem ? l % 3 + 1 : l % 6 + 1; f.hair = f.fem ? (l < 3 ? l : l + 1) % 3 + 1 : l % 6 + 1; f.hairTint = l >= (f.fem ? 3 : 6) ? hairs[(l + 1) % 4] : Color.white; f.tint = Color.white;
@@ -191,7 +191,7 @@ public class CharModel : MonoBehaviour
             rig.Turn("arm_upper_R", new Vector3(-22 - Mathf.Sin(time * 3.1f) * 8, 0, 0) * g); rig.Turn("arm_lower_R", new Vector3(-48 - Mathf.Sin(time * 4.3f) * 16, 12 * Mathf.Sin(time * 2.2f), 0) * g);
             rig.Turn("arm_lower_L", new Vector3(-20 - Mathf.Sin(time * 3.7f + 1) * 12, 0, 0) * g);
         }
-        Look(cam, dt, go);
+        Lean(dv, dt); IdleLife(dt, move); Look(cam, dt, go);
         if (wCrouch > 0.01f) { float w = wCrouch; rig.Shift("pelvis", new Vector3(0, -0.6f, 0) * w); foreach (var l in new[] { "_L", "_R" }) { rig.Turn("leg_upper" + l, new Vector3(-48, 0, 0) * w); rig.Turn("leg_lower" + l, new Vector3(78, 0, 0) * w); rig.Turn("foot" + l, new Vector3(-30, 0, 0) * w); } rig.Turn("torso", new Vector3(22, 0, 0) * w); }
         if (breed == "zombie")
         {
@@ -199,7 +199,7 @@ public class CharModel : MonoBehaviour
             if (once == "") { rig.Turn("arm_upper_R", new Vector3(-38 - 26 * wFight, 0, 0)); rig.Turn("arm_upper_L", new Vector3(-26 - 40 * wFight, 0, 0)); }
         }
         if (flinch > 0) { flinch = Mathf.Max(0, flinch - dt * 3.2f); float k = Mathf.Sin(flinch * Mathf.PI) * 42; rig.Turn("torso", new Vector3(flinchDir.z * k, 0, -flinchDir.x * k)); rig.Turn("head", new Vector3(-flinchDir.z * k * 0.8f, 0, flinchDir.x * k * 0.6f)); }
-        rig.Apply(fin);
+        rig.Apply(fin, once.StartsWith("attack") || flinch > 0 ? 1 : 1 - Mathf.Exp(-dt * 20)); Plant(dt, fin);
         // dururken ve yürürken silahın ucu yukarı bakar; vuruşta elin doğal açısına döner
         if (weapon && wkind is "sword" or "axe" or "mace" or "dagger")
         {

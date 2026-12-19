@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Uçurumun son katı: Uçurumun Kalbi'nin cesedinin yanından yüzeye çıkış.
-public class Dungeon : MonoBehaviour
+public partial class Dungeon : MonoBehaviour
 {
     public System.Action OnExit;
     const float CELL = 4f, WALL_H = 5f;
@@ -76,11 +76,11 @@ public class Dungeon : MonoBehaviour
         if (Camera.main) { Camera.main.clearFlags = CameraClearFlags.SolidColor; Camera.main.backgroundColor = new Color(0.01f, 0.005f, 0.015f); }
 
         Shader.SetGlobalColor("_MA_Ambient", new Color(0.24f, 0.22f, 0.28f));
-        var wallM = Gfx.DM("wall_brick_stone_center", new Color(0.92f, 0.86f, 0.86f)); var wallM2 = Gfx.DM("wall_stone_depth", new Color(0.92f, 0.86f, 0.86f)); var bannerM = Gfx.DM("wall_brick_stone_center_banner", new Color(0.92f, 0.86f, 0.86f));
+        var wallM = Gfx.DM("wall_brick_stone_center", new Color(0.92f, 0.86f, 0.86f)); var wallM2 = Gfx.DM("wall_stone_depth", new Color(0.92f, 0.86f, 0.86f)); var bannerM = Gfx.MatTex(Gfx.Tex("P/banner_red"), Color.white, 0, true, 0.5f);
         var floorM = Gfx.DM("floor_stone_pattern", new Color(0.82f, 0.76f, 0.74f)); var grateM = Gfx.DM("floor_stone_grate", new Color(0.82f, 0.76f, 0.74f));
-        var ceilM = Gfx.DM("wall_rock", new Color(1.5f, 1.4f, 1.45f));
+        var ceilM = Gfx.DM("wall_rock", new Color(0.62f, 0.57f, 0.6f));
         var beamM = Gfx.DM("wood", Color.white);
-        int rows = MAP.Length, cols = MAP[0].Length;
+        ArchInit(); int rows = MAP.Length, cols = MAP[0].Length;
         var t = transform;
         // zemin çarpışması
         var floor = new GameObject("FloorCollider"); floor.transform.SetParent(t, false);
@@ -111,6 +111,7 @@ public class Dungeon : MonoBehaviour
                     var right = Vector3.Cross(Vector3.up, dir) * H2;
                     var b0 = p + dir * H2 + Vector3.up * (baseY - 0.3f);
                     walls.Grid(b0 - right, b0 + right, b0 + right + Vector3.up * (top + 0.6f), b0 - right + Vector3.up * (top + 0.6f), 4, Mathf.CeilToInt(top / 1.2f), new Color(tint, tint, tint), rng.NextDouble() < 0.18 ? wallM2 : wallM);
+                    if (ch != 'S') WallTrim(walls, p, dir, top);
                     if (rng.NextDouble() < 0.1) { var bc0 = p + dir * (H2 - 0.04f); var br = right / H2 * 0.9f; walls.QuadUV(bc0 - br + Vector3.up * 1.1f, bc0 + br + Vector3.up * 1.1f, bc0 + br + Vector3.up * 4.4f, bc0 - br + Vector3.up * 4.4f, new Color(tint, tint, tint), bannerM, Vector2.zero, Vector2.right, Vector2.one, Vector2.up); }
                 }
                 if (ch != 'S')
@@ -118,7 +119,8 @@ public class Dungeon : MonoBehaviour
                     surf.Grid(p + new Vector3(-H2, 0, -H2), p + new Vector3(H2, 0, -H2), p + new Vector3(H2, 0, H2), p + new Vector3(-H2, 0, H2), 4, 4, new Color(tint, tint, tint), ch == '.' && rng.NextDouble() < 0.05 ? grateM : floorM);
                     var cy = Vector3.up * WALL_H;
                     surf.Grid(p + cy + new Vector3(-H2, 0, -H2), p + cy + new Vector3(-H2, 0, H2), p + cy + new Vector3(H2, 0, H2), p + cy + new Vector3(H2, 0, -H2), 3, 3, new Color(0.6f, 0.55f, 0.6f), ceilM);
-                    if ((r + c) % 3 == 0) surf.Box(p + new Vector3(0, WALL_H - 0.2f, 0), new Vector3(CELL, 0.4f, 0.4f), new Color(0.7f, 0.6f, 0.55f), beamM);
+                    bool ew = !Open(r, c - 1) && !Open(r, c + 1), ns = !Open(r - 1, c) && !Open(r + 1, c); if ((ew || ns) && (r + c) % 2 == 0) Arch(surf, p, ew ? Vector3.right : Vector3.forward); else if (!ew && !ns && ar.NextDouble() < 0.16) { var cp = p + new Vector3(A(-1.2f, 1.2f), WALL_H, A(-1.2f, 1.2f)); float cl = A(0.5f, 1.2f); bool cage = ar.NextDouble() < 0.45; var cm = new MB(); Chain(cm, Vector3.zero, cl, cage); var co = Gfx.MeshObj(t, cm, "Chain"); co.transform.position = cp; var sg = co.AddComponent<Swing>(); sg.len = cl + (cage ? 1 : 0); sg.wind = 0.35f; }
+                    if ((r + c) % 3 == 0 && !ew && !ns) surf.Box(p + new Vector3(0, WALL_H - 0.2f, 0), new Vector3(CELL, 0.4f, 0.4f), new Color(0.7f, 0.6f, 0.55f), beamM);
                 }
                 else Stairs(r, c, p, surf, floorM, ceilM);
                 // süsler
@@ -135,6 +137,7 @@ public class Dungeon : MonoBehaviour
                     case 'P': spawn = p; break;
                     case 'H': heartPos = p; break;
                     case 't': Torch(r, c, p); break;
+                    case '.': if (r > 3 && r < 17 && (r + c) % 2 == 1 && (r * 3 + c * 5) % 4 == 0 && System.Array.Exists(dd, q => !Open(r + q[0], c + q[1]))) Torch(r, c, p); break;
                     case 'x': Crystal(p); break;
                 }
             }
@@ -177,12 +180,13 @@ public class Dungeon : MonoBehaviour
         Vector3 off = Vector3.zero;
         int[][] dd = { new[] { -1, 0 }, new[] { 1, 0 }, new[] { 0, -1 }, new[] { 0, 1 } };
         foreach (var d in dd) if (!Open(r + d[0], c + d[1])) { off = new Vector3(d[1], 0, -d[0]) * (CELL * 0.5f - 0.4f); break; }
-        Gfx.Box(transform, new Vector3(0.25f, 1.3f, 0.25f), p + off + Vector3.up * 0.65f, new Color(0.25f, 0.22f, 0.26f));
-        var basket = Gfx.ModelPivoted("graveyard/fire-basket", transform, 0.3f, new Vector3(0.5f, 0, 0.5f));
-        basket.position = p + off + Vector3.up * 1.3f;
-        var l = Gfx.PointLight(transform, p + off * 0.8f + Vector3.up * 1.9f, new Color(1, 0.5f, 0.2f), 3.4f, 12, true);
-        FlameFx.Make(transform, p + off + Vector3.up * 1.55f, 0.75f);
-        lights.Add((l, 3.2f, R(0, 10)));
+        var bd = off.normalized; var iron = new Color(0.2f, 0.18f, 0.19f); if (off == Vector3.zero) bd = Vector3.forward; var bq = new Vector3(0, Quaternion.LookRotation(bd).eulerAngles.y, 0);
+        Gfx.Box(transform, new Vector3(0.22f, 0.6f, 0.06f), p + bd * (CELL / 2 - 0.05f) + Vector3.up * 1.55f, iron, bq); Gfx.Box(transform, new Vector3(0.07f, 0.07f, 0.5f), p + bd * (CELL / 2 - 0.27f) + Vector3.up * 1.4f, iron, bq);
+        var basket = Gfx.ModelPivoted("graveyard/fire-basket", transform, 0.3f, new Vector3(0.5f, 0, 0.5f)); Gfx.NoShadows(basket.gameObject);
+        basket.position = p + off + Vector3.up * 1.4f;
+        var l = Gfx.PointLight(transform, p + off * 0.78f + Vector3.up * 2.05f, new Color(1, 0.56f, 0.26f), 5.2f, 15, true);
+        FlameFx.Make(transform, p + off + Vector3.up * 1.65f, 0.75f);
+        lights.Add((l, 5f, R(0, 10)));
         Sfx.Loop3D(basket.gameObject, "fire", 10);
     }
 
@@ -190,49 +194,13 @@ public class Dungeon : MonoBehaviour
     {
         var n = new GameObject("Crystal").transform; n.SetParent(transform, false);
         n.position = p + new Vector3(R(-1, 1), 0, R(-1, 1));
-        for (int i = 0; i < 4; i++)
+        var cm = new Material(Gfx.Mat(new Color(0.42f, 0.2f, 0.72f), 0.55f, true)); for (int i = 0; i < 7; i++)
         {
-            float h = R(0.6f, 1.8f);
-            var m = Gfx.Box(n, new Vector3(0.22f, h, 0.22f), new Vector3(R(-0.4f, 0.4f), h * 0.45f, R(-0.4f, 0.4f)), new Color(0.5f, 0.26f, 0.8f), new Vector3(R(-23, 23), R(0, 180), R(-23, 23)), 0.7f);
-            m.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            float h = R(0.45f, 1.7f), w = h * 0.1f + 0.05f; var mb = new MB(cm); mb.Cyl(new Vector3(0, -0.15f, 0), w * 0.75f, w, h * 0.72f, Color.white, cm); mb.Cyl(new Vector3(0, h * 0.72f - 0.15f, 0), w, 0.001f, h * 0.34f, new Color(1.25f, 1.15f, 1.3f), cm);
+            var g = Gfx.MeshObj(n, mb, "Shard"); float a = R(0, 6.28f), rr = i == 0 ? 0 : R(0.12f, 0.45f); g.transform.localPosition = new Vector3(Mathf.Cos(a) * rr, 0, Mathf.Sin(a) * rr); g.transform.localRotation = Quaternion.Euler(Mathf.Sin(a) * rr * 75, R(0, 60), -Mathf.Cos(a) * rr * 75); g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         var l = Gfx.PointLight(n, Vector3.up, new Color(0.62f, 0.25f, 1f), 2.8f, 9.5f, false, 1.5f);
         lights.Add((l, 2.8f, R(0, 10)));
-    }
-
-    void Heart()
-    {
-        var h = new GameObject("Heart").transform; h.SetParent(transform, false);
-        h.position = heartPos + new Vector3(0, 0, 1f);
-        var flesh = new Color(0.5f, 0.13f, 0.3f);
-        var hr = new System.Random(30);
-        float HR(float a, float b) => a + (float)hr.NextDouble() * (b - a);
-        for (int i = 0; i < 18; i++)
-        {
-            float a = HR(0, Mathf.PI * 2), rr = HR(0, 2.2f);
-            var rock = Gfx.ModelPivoted("nature/rock_largeA", h, HR(0.9f, 2.0f), new Vector3(0.5f, 0.5f, 0.5f));
-            rock.localPosition = new Vector3(Mathf.Cos(a) * rr, HR(0.3f, 2.4f) * (1 - rr / 3.5f), Mathf.Sin(a) * rr);
-            rock.localRotation = Quaternion.Euler(HR(0, 360), HR(0, 360), HR(0, 360));
-            foreach (var rd in rock.GetComponentsInChildren<Renderer>()) rd.sharedMaterial = Gfx.DM("flesh", Color.white * HR(1.1f, 1.7f));
-        }
-        for (int i = 0; i < 9; i++)
-        {
-            float a2 = Mathf.PI * 2 * i / 9 + HR(-0.2f, 0.2f), len = HR(4, 8);
-            for (int k = 0; k < 6; k++)
-            {
-                float f = k / 6f, ang = a2 + f * 0.6f;
-                Gfx.Box(h, new Vector3(0.5f * (1 - f) + 0.12f, 0.3f * (1 - f) + 0.08f, 1.4f),
-                    new Vector3(Mathf.Cos(ang) * (2 + f * len), 0.15f * (1 - f) + 0.05f, Mathf.Sin(ang) * (2 + f * len)),
-                    Gfx.DM("flesh", new Color(0.95f, 0.8f, 1f)), new Vector3(0, -ang * Mathf.Rad2Deg + 90, 0));
-            }
-        }
-        heartCore = Gfx.Sphere(h, 0.55f, new Vector3(0.3f, 1.2f, -1.35f), new Color(0.6f, 0.18f, 0.6f), 0.8f).transform;
-        Sfx.Loop3D(h.gameObject, "heart", 22);
-        heartLight = Gfx.PointLight(h, new Vector3(0.3f, 2.2f, -3f), new Color(1f, 0.07f, 0.14f), 2, 15, false, 1.5f);
-        var col = new GameObject("HeartCollider"); col.transform.SetParent(h, false);
-        var sc = col.AddComponent<SphereCollider>(); sc.radius = 2.4f; sc.center = new Vector3(0, 0.8f, 0);
-        var pr = Prop.Make(h, h.position + new Vector3(0, 0, -2.6f), new Vector3(5, 3, 1.5f), "use", "[E] İncele: Uçurumun Kalbi", () => Main.I.story.ExamineHeart());
-        pr.once = false;
     }
 
     void Daylight()
@@ -282,9 +250,9 @@ public class Dungeon : MonoBehaviour
 
     // bölgenin baskın rengi: Kalp odası kan kırmızısı-mor, dehlizler koyu turuncu, merdiven altı soluk altın
     static readonly (Color amb, Color fog, Color mote)[] ZONE = {
-        (new Color(0.26f, 0.16f, 0.112f), new Color(0.012f, 0.0065f, 0.003f), new Color(1f, 0.75f, 0.4f)),     // Unutulmuş Mahzenler
-        (new Color(0.235f, 0.088f, 0.048f), new Color(0.01f, 0.003f, 0.0012f), new Color(1f, 0.5f, 0.16f)),      // Kül Ocakları
-        (new Color(0.27f, 0.034f, 0.062f), new Color(0.011f, 0.0012f, 0.004f), new Color(1f, 0.22f, 0.3f)) };
+        (new Color(0.25f, 0.2f, 0.19f), new Color(0.012f, 0.0065f, 0.003f), new Color(1f, 0.75f, 0.4f)),     // Unutulmuş Mahzenler
+        (new Color(0.23f, 0.135f, 0.125f), new Color(0.01f, 0.003f, 0.0012f), new Color(1f, 0.5f, 0.16f)),      // Kül Ocakları
+        (new Color(0.27f, 0.085f, 0.15f), new Color(0.011f, 0.0012f, 0.004f), new Color(1f, 0.22f, 0.3f)) };
     float zone = 2;
     void Update()
     {
@@ -293,15 +261,10 @@ public class Dungeon : MonoBehaviour
         {
             float row = -PlayerController.I.transform.position.z / CELL; zone = Mathf.Lerp(zone, row > 17.4f ? 2 : row < 7 ? 0 : 1, Time.deltaTime * 0.9f); int zi = Mathf.Clamp((int)zone, 0, 1); float zf = zone - zi;
             var am = Color.Lerp(ZONE[zi].amb, ZONE[zi + 1].amb, zf); var fg = Color.Lerp(ZONE[zi].fog, ZONE[zi + 1].fog, zf); Mood.mote = Color.Lerp(ZONE[zi].mote, ZONE[zi + 1].mote, zf);
-            Shader.SetGlobalColor("_MA_Ambient", am); RenderSettings.ambientLight = am; RenderSettings.fogColor = fg; Mood.mistCol = am * 0.75f; RenderSettings.fogDensity = 0.062f; if (Camera.main) Camera.main.backgroundColor = fg;
+            Shader.SetGlobalColor("_MA_Ambient", am * 1.1f); Shader.SetGlobalColor("_MA_Ground", am * 0.1f); Shader.SetGlobalVector("_MA_Water", Vector4.zero); RenderSettings.ambientLight = am; RenderSettings.fogColor = fg; Mood.mistCol = am * 0.75f; RenderSettings.fogDensity = 0.045f; if (Camera.main) Camera.main.backgroundColor = fg;
         }
         foreach (var (l, e, off) in lights) if (l) l.intensity = e * (0.85f + 0.15f * Mathf.Sin(t * 9 + off) * Mathf.Sin(t * 3.7f + off * 2));
-        if (heartCore && teaserBeat >= 0) { heartCore.localScale = Vector3.one * (1.05f + teaserBeat * 0.3f); heartLight.intensity = teaserBeat * 4.2f; heartCore.gameObject.SetActive(false); heartLight.transform.localPosition = new Vector3(0.2f, 1.2f, -1.9f); }
-        else if (heartCore)
-        {
-            float beat = Mathf.Pow(Mathf.Max(0, Mathf.Sin(t * 0.9f)), 12);
-            heartCore.localScale = Vector3.one * 1.1f * (1 + beat * 0.15f);
-            heartLight.intensity = 1.1f + beat * 2.4f;
-        }
+        if (!heartCore) return;
+        float beat = teaserBeat >= 0 ? teaserBeat : Mathf.Pow(Mathf.Max(0, Mathf.Sin(t * 0.9f)), 12); HeartBeat(beat); heartLight.intensity = teaserBeat >= 0 ? teaserBeat * 4.2f : 1.5f + beat * 2.8f;
     }
 }

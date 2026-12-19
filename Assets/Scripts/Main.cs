@@ -73,7 +73,8 @@ public class Main : MonoBehaviour
         {
             urp.renderScale = 1;
             urp.msaaSampleCount = 1;
-            urp.shadowDistance = 0;
+            int sq = (int)Cfg.Get("shadow"); urp.shadowDistance = sq == 0 ? 0 : sq == 1 ? 45 : sq == 2 ? 85 : 140; urp.mainLightShadowmapResolution = sq >= 3 ? 4096 : sq == 1 ? 1024 : 2048; urp.shadowCascadeCount = sq == 1 ? 1 : 3;
+            foreach (var rd in urp.rendererDataList) if (rd) foreach (var rf in rd.rendererFeatures) if (rf) rf.SetActive(Cfg.On("ao"));
         }
         float lines = Mathf.Min(lowLines, Screen.height);
         if (!Cfg.On("jitter")) Shader.SetGlobalVector("_MA_SnapRes", new Vector4(8192, 8192, 0, 0));
@@ -141,6 +142,7 @@ public class Main : MonoBehaviour
     void LateUpdate()
     {
         if (!retroMat) return;
+        retroMat.SetFloat("_Under", World.underwater ? 1 : 0); retroMat.SetFloat("_Wet", WaterFx.wet);
         retroMat.SetFloat("_Thr", Mathf.Lerp(0.74f, 0.2f, Mathf.Clamp01(Mood.dark * 1.25f)));
         float k = 0; var cam = PlayerController.I ? PlayerController.I.cam : null;
         if (cam && world && world.sunRays > 0.01f)
@@ -468,6 +470,7 @@ public class Main : MonoBehaviour
                 }
             case "ch1": yield return Ch1Test.Run(dir); break;
             case "teaser": yield return levelName == "dungeon" ? Teaser.Heart() : Teaser.Run(dir); break;
+            case "water": yield return WaterFx.Test(dir); break;
             case "camps": yield return SaveTest.Camps(); break;
             case "anim": yield return AnimTest.Run(dir); break;
             case "ui": yield return UITest.Run(dir); break;

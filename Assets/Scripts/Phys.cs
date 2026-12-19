@@ -16,17 +16,20 @@ public static class Phys
     // vuruşun çevresindeki serbest cisimleri savurur
     public static bool Shove(Vector3 at, float radius, Vector3 impulse)
     {
-        bool any = false; var seen = new HashSet<Rigidbody>();
+        bool any = Swing.Hit(at, radius, impulse); var seen = new HashSet<Rigidbody>();
         foreach (var c in Physics.OverlapSphere(at, radius, ~0, QueryTriggerInteraction.Ignore))
         {
             var rb = c.attachedRigidbody; if (!rb || rb.isKinematic || !seen.Add(rb)) continue;
-            rb.AddForceAtPosition(impulse * Mathf.Min(rb.mass, 14), Vector3.Lerp(rb.worldCenterOfMass, c.ClosestPoint(at), 0.35f), ForceMode.Impulse); any = true;
+            rb.AddForceAtPosition(impulse * Mathf.Min(rb.mass, 14), Vector3.Lerp(rb.worldCenterOfMass, c.ClosestPoint(at), 0.35f), ForceMode.Impulse); any = true; if (rb.TryGetComponent<PhysProp>(out var pp)) pp.Damage(impulse.magnitude, impulse * 0.5f);
         }
         return any;
     }
+    // dayanağı giden cisimler uyanıp düşer
+    public static void Wake(Vector3 at, float radius) { foreach (var c in Physics.OverlapSphere(at, radius, ~0, QueryTriggerInteraction.Ignore)) { var rb = c.attachedRigidbody; if (rb && !rb.isKinematic) rb.WakeUp(); } }
     public static void Blast(Vector3 at, float radius, float speed)
     {
-        foreach (var c in Physics.OverlapSphere(at, radius, ~0, QueryTriggerInteraction.Ignore)) { var rb = c.attachedRigidbody; if (rb && !rb.isKinematic) rb.AddExplosionForce(speed, at, radius, 0.5f, ForceMode.VelocityChange); }
+        foreach (var c in Physics.OverlapSphere(at, radius, ~0, QueryTriggerInteraction.Ignore)) { var rb = c.attachedRigidbody; if (!rb) continue; if (rb.TryGetComponent<PhysProp>(out var pp)) { rb.isKinematic = false; pp.Damage(9, (rb.position - at).normalized * 4); } if (!rb.isKinematic) rb.AddExplosionForce(speed, at, radius, 0.5f, ForceMode.VelocityChange); }
+        foreach (var s in Swing.all.ToArray()) if ((s.transform.position - at).sqrMagnitude < radius * radius * 2) Swing.Hit(at, radius, (s.transform.position - at).normalized * speed);
     }
 
     // ölünce elden düşen silah ve kalkan
@@ -35,7 +38,7 @@ public static class Phys
         if (!t) return;
         t.SetParent(parent, true); t.gameObject.layer = RAG;
         foreach (var mf in t.GetComponentsInChildren<MeshFilter>()) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; mc.convex = true; mf.gameObject.layer = RAG; }
-        var rb = t.gameObject.AddComponent<Rigidbody>(); rb.mass = 2; rb.linearVelocity = vel * 0.8f + Random.insideUnitSphere * 1.5f + Vector3.up; rb.angularVelocity = Random.insideUnitSphere * 8; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        var rb = t.gameObject.AddComponent<Rigidbody>(); rb.mass = 2; rb.linearVelocity = vel * 0.8f + Random.insideUnitSphere * 1.5f + Vector3.up; rb.angularVelocity = Random.insideUnitSphere * 8; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative; Buoy.Add(rb, 0.25f, 0.15f);
     }
 }
 
@@ -95,7 +98,7 @@ public class Ragdoll : MonoBehaviour
             int ax = Mathf.Abs(e.x) > Mathf.Abs(e.y) ? Mathf.Abs(e.x) > Mathf.Abs(e.z) ? 0 : 2 : Mathf.Abs(e.y) > Mathf.Abs(e.z) ? 1 : 2;
             var c = b.gameObject.AddComponent<CapsuleCollider>(); c.direction = ax; c.radius = d.r; c.center = e * 0.5f; c.height = e.magnitude + d.r * 0.9f;
             var rb = b.gameObject.AddComponent<Rigidbody>(); rb.mass = d.mass; rb.angularDamping = 0.9f; rb.linearDamping = 0.08f; rb.interpolation = RigidbodyInterpolation.Interpolate; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-            map[d.bone] = rb; g.rbs.Add(rb); if (d.par == null) { g.main = b; continue; }
+            map[d.bone] = rb; g.rbs.Add(rb); Buoy.Add(rb, d.mass > 12 ? 1.25f : 1.02f, d.r * r.transform.lossyScale.y + 0.05f); if (d.par == null) { g.main = b; continue; }
             var j = b.gameObject.AddComponent<CharacterJoint>(); j.connectedBody = map[d.par]; j.axis = b.InverseTransformDirection(r.transform.right); j.swingAxis = b.InverseTransformDirection(r.transform.forward);
             j.lowTwistLimit = new SoftJointLimit { limit = d.lo }; j.highTwistLimit = new SoftJointLimit { limit = d.hi }; j.swing1Limit = new SoftJointLimit { limit = d.sw }; j.swing2Limit = new SoftJointLimit { limit = d.sw * 0.7f }; j.enableProjection = true; j.enablePreprocessing = false;
         }
@@ -119,16 +122,20 @@ public class PhysProp : MonoBehaviour, IInteractable
 {
     static readonly Dictionary<string, (string name, float mass)> INFO = new() {
         { "barrel", ("Fıçı", 26) }, { "crate", ("Kasa", 18) }, { "chair_wood_2", ("Tabure", 5) }, { "basket", ("Küfe", 4) }, { "basket_2", ("Sepet", 3) }, { "bucket_wood", ("Kova", 4) }, { "sack_2", ("Çuval", 9) },
-        { "tankard_wood", ("Kupa", 0.5f) }, { "plate_wood", ("Tabak", 0.5f) }, { "candle_plate", ("Mum", 0.5f) }, { "hay_bundle", ("Saman balyası", 14) }, { "firewood", ("Odun", 2) }, { "wooden_log_2", ("Kütük", 20) }, { "box-large", ("Kasa", 18) }, { "urn-round", ("Küp", 5) }, { "grimoire_1", ("Büyü kitabı", 1) } };
+        { "tankard_wood", ("Kupa", 0.5f) }, { "plate_wood", ("Tabak", 0.5f) }, { "candle_plate", ("Mum", 0.5f) }, { "hay_bundle", ("Saman balyası", 14) }, { "firewood", ("Odun", 2) }, { "wooden_log_2", ("Kütük", 20) }, { "box-large", ("Kasa", 18) }, { "urn-round", ("Küp", 5) }, { "grimoire_1", ("Büyü kitabı", 1) }, { "table_wood", ("Masa", 45) }, { "table_wood_round", ("Masa", 34) }, { "bench_wood", ("Sıra", 24) } };
+    // dayanıklılık (0: kırılmaz) ve yüzme payı
+    static readonly Dictionary<string, float> HP = new() { { "barrel", 13 }, { "crate", 10 }, { "box-large", 10 }, { "chair_wood_2", 8 }, { "basket", 6 }, { "basket_2", 6 }, { "bucket_wood", 8 }, { "urn-round", 2 }, { "table_wood", 24 }, { "table_wood_round", 20 }, { "bench_wood", 15 } };
+    static float Lift(string k) => k switch { "sack_2" => 0.75f, "urn-round" => 0.85f, "candle_plate" => 0.8f, "grimoire_1" => 1.15f, "barrel" => 2.4f, "bucket_wood" => 1.5f, _ => 1.75f };
+    float hp; bool clay, broken;
     public static bool Is(string n) => INFO.ContainsKey(n);
     public Rigidbody rb; public string label; public float thrown; float sndT; int slot; static int slots;
     readonly List<Collider> cols = new();
 
     public static PhysProp Make(GameObject g, string kind)
     {
-        var p = g.AddComponent<PhysProp>(); var (n, m) = INFO[kind]; p.label = n; p.slot = slots++ % 20;
+        var p = g.AddComponent<PhysProp>(); var (n, m) = INFO[kind]; p.label = n; p.hp = HP.TryGetValue(kind, out var hh) ? hh : 0; p.clay = kind == "urn-round"; p.slot = slots++ % 20;
         foreach (var mf in g.GetComponentsInChildren<MeshFilter>()) { var c = mf.gameObject.AddComponent<MeshCollider>(); c.sharedMesh = mf.sharedMesh; c.convex = true; p.cols.Add(c); }
-        p.rb = g.AddComponent<Rigidbody>(); p.rb.mass = m; p.rb.isKinematic = true; p.rb.angularDamping = 0.6f; p.rb.interpolation = RigidbodyInterpolation.Interpolate; p.rb.sleepThreshold = 0.02f; return p;
+        p.rb = g.AddComponent<Rigidbody>(); p.rb.mass = m; p.rb.isKinematic = true; p.rb.angularDamping = 0.6f; p.rb.interpolation = RigidbodyInterpolation.Interpolate; p.rb.sleepThreshold = 0.02f; Buoy.Add(p.rb, Lift(kind), 0.2f, true); return p;
     }
 
     void Update()
@@ -140,8 +147,17 @@ public class PhysProp : MonoBehaviour, IInteractable
         if (transform.position.y < -80) Destroy(gameObject);
     }
 
-    public string Prompt() => PlayerController.I && PlayerController.I.held ? "" : "[E] Tut: " + label;
-    public void Interact(PlayerController p) { rb.isKinematic = false; p.Grab(this); }
+    public void Damage(float d, Vector3 vel)
+    {
+        if (hp <= 0 || broken) return; hp -= d; if (hp > 0) return; broken = true; var b = Gfx.RenderBounds(gameObject); var pl = PlayerController.I; if (pl && pl.held == this) pl.Release(0);
+        Shard.Burst(b.center, b.size, vel + rb.linearVelocity * 0.4f, clay ? 12 : rb.mass > 30 ? 14 : 9, clay); Sfx.PlayAt(clay ? "smash_clay" : "smash_wood", b.center, Random.Range(0.85f, 1.1f));
+        // arada sırada içinden bir şey çıkar
+        if (rb.mass < 30 && Random.value < 0.25f) { int g = Random.Range(1, 5); Game.gold += g; Game.Msg($"+{g} altın"); Sfx.Play("coins"); Game.Changed_(); }
+        Phys.Wake(b.center, 1.6f); Destroy(gameObject);
+    }
+
+    public string Prompt() => rb.mass > 26 || PlayerController.I && PlayerController.I.held ? "" : "[E] Tut: " + label;
+    public void Interact(PlayerController p) { if (rb.mass > 26) return; rb.isKinematic = false; p.Grab(this); }
     public void Ghost(CharacterController cc, bool on) { foreach (var c in cols) if (c && cc) Physics.IgnoreCollision(c, cc, on); }
 
     void OnCollisionEnter(Collision c)
@@ -149,6 +165,7 @@ public class PhysProp : MonoBehaviour, IInteractable
         float v = c.relativeVelocity.magnitude; if (v < 1.6f) return;
         if (sndT <= 0 && Time.timeSinceLevelLoad > 4) { sndT = 0.18f; Sfx.PlayAt(rb.mass < 1 ? "wood_s" : "wood", transform.position, Random.Range(0.85f, 1.15f) * (rb.mass > 15 ? 0.8f : 1.05f)); }
         if (thrown > 0 && v > 4) { var e = c.collider.GetComponentInParent<Enemy>(); if (e && !e.dead) { thrown = 0; e.Hurt(Mathf.Min(30, v * Mathf.Sqrt(rb.mass) * 0.45f), transform.position - rb.linearVelocity, rb.mass > 12); Sfx.PlayAt("hit", transform.position, 0.9f); } }
+        if (v > 6.5f && Time.timeSinceLevelLoad > 4) Damage((v - 4) * (clay ? 2 : 1.5f), Vector3.zero);
     }
 }
 

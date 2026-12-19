@@ -285,7 +285,7 @@ public static partial class Gfx
     static GameObject Part(Transform p, Loft l, Material m)
     {
         var g = new GameObject("Fur"); g.transform.SetParent(p, false); g.AddComponent<MeshFilter>().sharedMesh = l.Build(false);
-        var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g;
+        var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; return g;
     }
 
     static Texture2D PaintFur(string kind, Color c)

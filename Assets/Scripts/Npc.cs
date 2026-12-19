@@ -19,6 +19,20 @@ public class Npc : MonoBehaviour, IInteractable
     CharacterController cc;
     TextMesh bubble;
     float bubbleT, wanderT, gesture, vy;
+    // meslek: demirci örste döver, oduncu kütük yarar; oyuncu yanaşınca işi bırakıp ona bakar
+    public string job = ""; public Vector3 jobAt, jobFace; float workT, hitT, strikeT = -1; bool toJob;
+    bool Work(float dt, PlayerController pl)
+    {
+        if (job == "" || faceNode || afraid || target.HasValue && !toJob || Game.IsNight()) { workT = 0; return false; } var d = jobAt - transform.position; d.y = 0;
+        if (workT <= 0) return false; if (d.magnitude > 0.45f) { if (!toJob) { toJob = true; target = jobAt; speed = 1.3f; } return false; }
+        toJob = false; target = null; workT -= dt; if (pl && Vector3.Distance(pl.transform.position, transform.position) < 2.6f) { Face(pl.transform.position - transform.position, dt * 4); return true; }
+        Face(jobFace - transform.position, dt * 5); if ((hitT -= dt) <= 0) { hitT = job == "smith" ? 1.25f : 1.9f; cm.SetSwing(2); cm.PlayOnce("attack-melee-right", job == "smith" ? 0.85f : 0.7f); strikeT = job == "smith" ? 0.36f : 0.44f; }
+        if (strikeT > 0 && (strikeT -= dt) <= 0)
+        {
+            var at = jobFace + Vector3.up * (job == "smith" ? 0.85f : 0.4f); if (pl && Vector3.Distance(pl.transform.position, at) < 30) { Sfx.PlayAt(job == "smith" ? "anvil" : "wood", at, Random.Range(0.92f, 1.08f)); HitFx.Spawn(at, job == "smith" ? new Color(1, 0.62f, 0.2f) : new Color(0.62f, 0.46f, 0.28f), Vector3.up * 1.5f, job == "smith" ? 9 : 5, job == "smith"); }
+        }
+        return true;
+    }
     public float Gesture { set => gesture = value; }
 
     public static Npc Spawn(Transform parent, string id, string name, string model, Vector3 worldPos, float wander = 4)
@@ -56,6 +70,7 @@ public class Npc : MonoBehaviour, IInteractable
         UI.I?.Subtitle(npcName, t, dur);
     }
 
+    public Npc SetJob(string j, Vector3 at, Vector3 face) { job = j; jobAt = at; jobFace = face; return this; }
     public void HideBubble() { if (bubble) bubble.gameObject.SetActive(false); }
 
     static string Wrap(string s, int w)
@@ -83,7 +98,7 @@ public class Npc : MonoBehaviour, IInteractable
         if (pl && Vector3.Distance(pl.transform.position, transform.position) > 140) return;
         if (bubbleT > 0) { bubbleT -= dt; if (bubbleT <= 0) bubble.gameObject.SetActive(false); }
         gesture = Mathf.Max(0, gesture - dt * 0.6f);
-        Vector3 mv = Vector3.zero;
+        Vector3 mv = Vector3.zero; bool busy = cm && Work(dt, pl);
         if (afraid && pl && Vector3.Distance(pl.transform.position, transform.position) < 14)
         {
             mv = transform.position - pl.transform.position; mv.y = 0; mv.Normalize();
@@ -95,12 +110,13 @@ public class Npc : MonoBehaviour, IInteractable
             Vector3 to = target.Value - transform.position; to.y = 0;
             if (to.magnitude > 0.4f) mv = to.normalized; else target = null;
         }
+        else if (busy) { }
         else if (wander > 0 && faceNode == null)
         {
             wanderT -= dt;
             if (wanderT <= 0)
             {
-                wanderT = Random.Range(4f, 10f);
+                wanderT = Random.Range(4f, 10f); if (job != "" && !Game.IsNight() && Random.value < 0.7f) { workT = Random.Range(14f, 30f); wanderT = 1; toJob = false; return; }
                 if (Random.value < 0.6f) { target = home + new Vector3(Random.Range(-wander, wander), 0, Random.Range(-wander, wander)); speed = 1.3f; }
             }
         }

@@ -65,7 +65,7 @@ public static class Deco
         var rng = new System.Random(n.GetHashCode());
         var white = Color.white;
         if (n.StartsWith("tower-")) mb.texel = 0.42f; else if (n.StartsWith("stone-wall")) mb.texel = 0.8f;
-        var wood = M("planks"); var stone = M("stone_wall"); var rock = M("wall_rock", 2.1f, 2.15f, 2.3f);
+        var wood = M("planks"); var stone = M("stone_wall"); var rock = M("wall_rock", 1.0f, 0.97f, 0.94f);
         var plain = Gfx.Mat(Color.white, 0, true);
         Color iron = new(0.3f, 0.3f, 0.33f);
         GameObject extra = null; // ışıyan parçalar ayrı malzemeyle
@@ -74,7 +74,8 @@ public static class Deco
             extra ??= new GameObject("glow");
             Gfx.Box(extra.transform, s, p, c, default, e);
         }
-        switch (n)
+        if (Deco2.Make(n, mb, rng)) { if (n == "lantern") Glow(new Vector3(0, 1.23f, 0.36f), new Vector3(0.1f, 0.15f, 0.1f), new Color(1, 0.75f, 0.35f), 3); }
+        else switch (n)
         {
             case "debris":
                 for (int i = 0; i < 5; i++) mb.Rock(new Vector3((float)rng.NextDouble() - 0.5f, 0.1f, (float)rng.NextDouble() - 0.5f), 0.15f + (float)rng.NextDouble() * 0.15f, white * 0.8f, rock, rng);

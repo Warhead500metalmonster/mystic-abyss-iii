@@ -123,6 +123,8 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
         vel.x = Mathf.Lerp(vel.x, move.x * spd, Mathf.Min(1, dt * 8));
         vel.z = Mathf.Lerp(vel.z, move.z * spd, Mathf.Min(1, dt * 8));
         vel.y = cc.isGrounded ? -1f : vel.y - 20 * dt;
+        // derin suya girmez
+        if (transform.position.y < World.WATER_Y + 2 && Main.I.world && Main.I.levelName == "world") { var nx = transform.position + new Vector3(vel.x, 0, vel.z).normalized * 0.9f; if (Main.I.world.Height(nx.x, nx.z) < World.WATER_Y - 0.7f) { vel.x = 0; vel.z = 0; } }
         cc.Move(vel * dt);
         float hv = new Vector2(vel.x, vel.z).magnitude;
         phase += dt * hv * 2.2f;
@@ -224,7 +226,7 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
         {
             if (cm) { rag = cm.Rag(kick); }
             else if (proc.TryGetComponent<BeastRig>(out var br)) rag = br.Rag(kick);
-            else { proc.layer = Phys.RAG; var b = proc.AddComponent<BoxCollider>(); b.center = new Vector3(0, 0.36f, -0.1f); b.size = new Vector3(0.6f, 0.5f, 1.3f); procRb = proc.AddComponent<Rigidbody>(); procRb.mass = 25; procRb.linearDamping = 0.5f; procRb.angularDamping = 1.5f; procRb.linearVelocity = kick * 0.7f; procRb.angularVelocity = Vector3.Cross(Vector3.up, kick) * 0.9f + transform.forward * 3; }
+            else { proc.layer = Phys.RAG; var b = proc.AddComponent<BoxCollider>(); b.center = new Vector3(0, 0.36f, -0.1f); b.size = new Vector3(0.6f, 0.5f, 1.3f); procRb = proc.AddComponent<Rigidbody>(); procRb.mass = 25; Buoy.Add(procRb, 1.2f, 0.35f); procRb.linearDamping = 0.5f; procRb.angularDamping = 1.5f; procRb.linearVelocity = kick * 0.7f; procRb.angularVelocity = Vector3.Cross(Vector3.up, kick) * 0.9f + transform.forward * 3; }
             return;
         }
         // tetikleyici kutu

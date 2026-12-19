@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Açık dünya: sonsuz işlemsel arazi parçaları (karo mesh, Daggerfall usulü), orman, göller, gök, yollar ve yerleşimler.
-public class World : MonoBehaviour
+public partial class World : MonoBehaviour
 {
     const float CH = 128f;      // parça boyu (m)
     static int VIEW => Cfg.view;         // görüş halkası (parça)
@@ -146,6 +146,9 @@ public class World : MonoBehaviour
         SetupTerrainAssets();
         SetupSky();
         SetupWater();
+        // yerleşimlerin modelleri yüklenirken hazırlanır, yolda takılma olmaz
+        foreach (var r in new[] { "props", "tavern", "craft", "build", "weapons", "male", "female", "monk" }) { var rd = RigData.Load(r); if (r is "props" or "tavern" or "craft") foreach (var pt in rd.parts.Values) RigData.Mats(pt, Color.white); }
+        foreach (var dn in new[] { "survival/fence-fortified", "castle/tower-square", "town/lantern", "town/stall-red", "town/stall-green", "town/fence", "town/fountain-square", "town/fountain-round", "nature/plant_bushSmall", "nature/tent_detailedOpen", "survival/tent", "graveyard/stone-wall", "graveyard/stone-wall-damaged" }) Destroy(Deco.Build(dn));
     }
 
     void P(string id, Vector3 p, string name, string kind) => pois[id] = new Poi { id = id, pos = p, name = name, kind = kind };
@@ -154,7 +157,7 @@ public class World : MonoBehaviour
     {
         groundMat = new Material(Resources.Load<Material>("Mats/PS1Terrain"));
         groundMat.SetTexture("_Grass", Gfx.Tex("grass")); groundMat.SetTexture("_Dirt", Gfx.Tex("dirt"));
-        groundMat.SetTexture("_Rock", Gfx.Tex("wall_rock")); groundMat.SetTexture("_Sand", Gfx.Tex("sand"));
+        groundMat.SetTexture("_Rock", Gfx.Tex("wall_rock")); groundMat.SetTexture("_Sand", Gfx.Tex("sand")); groundMat.SetTexture("_Forest", Gfx.Tex("forest")); groundMat.SetTexture("_Snow", Gfx.Tex("snow")); groundMat.SetTexture("_Cobble", Gfx.Tex("cobble"));
         Material S(string tex, Color c) { var m = new Material(Gfx.MatTex(Gfx.Tex(tex), c, 0, true, 0.45f)); m.SetFloat("_Affine", 0); m.SetFloat("_Billboard", 1); return m; }
         Material F(string tex, Color c) { var m = S(tex, c); m.SetFloat("_Sway", 0.09f); m.SetFloat("_Far", Cfg.Get("grassd")); return m; }
         grassMats = new[] { F("tuft", new Color(0.92f, 1.0f, 0.82f)), F("grass_tall", new Color(0.95f, 1.0f, 0.85f)), F("fern", new Color(0.62f, 0.5f, 0.5f)), F("fl_pink", Color.white), F("fl_red", Color.white), F("fl_white", new Color(0.95f, 0.92f, 0.85f)), F("fl_purple", Color.white), F("fl_yellow", Color.white), F("tuft", new Color(1.35f, 1.15f, 0.8f)) };
@@ -173,7 +176,7 @@ public class World : MonoBehaviour
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
         var sg = new GameObject("Sun"); sg.transform.SetParent(transform);
-        sun = sg.AddComponent<Light>(); sun.type = LightType.Directional; sun.shadows = LightShadows.None;
+        sun = sg.AddComponent<Light>(); sun.type = LightType.Directional; sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.95f;
         RenderSettings.sun = sun;
         var mg = new GameObject("Moon"); mg.transform.SetParent(transform);
         moon = mg.AddComponent<Light>(); moon.type = LightType.Directional; moon.color = new Color(0.55f, 0.65f, 1f); moon.shadows = LightShadows.None;
@@ -207,8 +210,7 @@ public class World : MonoBehaviour
         var mr = dome.AddComponent<MeshRenderer>(); mr.sharedMaterial = dm; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         domeMesh = mesh; skyDome = dome.transform;
         // bulutlar: başın üstünde kayan pikselli örtü, ufka doğru solar
-        cloudMat = NoFog(Gfx.MatTex(Gfx.Tex("clouds"), new Color(1, 1, 1, 0.98f), 0, true, 0, true));
-        cloudMat.SetFloat("_Affine", 0); cloudMat.SetFloat("_Cull", 0); cloudMat.renderQueue = 1003; cloudMat.SetVector("_Scroll", new Vector4(0.0016f, 0.0007f, 0, 0));
+        cloudMat = new Material(Resources.Load<Shader>("Shaders/Clouds")) { renderQueue = 1003 };
         var cmesh = new Mesh(); var cv = new List<Vector3>(); var cc = new List<Color>(); var cu = new List<Vector2>(); var ct = new List<int>();
         float[] radii = { 0, 120, 260, 450, 680 }; float[] alphas = { 1, 1, 0.85f, 0.45f, 0 };
         for (int r = 0; r < radii.Length; r++) for (int s = 0; s <= 24; s++)
@@ -269,20 +271,15 @@ public class World : MonoBehaviour
 
     void SetupWater()
     {
-        var wm = new Material(Gfx.MatTex(Gfx.Tex("water"), new Color(0.66f, 0.82f, 0.98f, 0.86f)));
-        wm.SetFloat("_Affine", 0); wm.SetVector("_Scroll", new Vector4(0.02f, 0.012f, 0, 0));
-        var mb = new MB(wm); mb.texel = 5;
-        int n = 24; float s = 64;
-        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++)
-            {
-                float x0 = (i - n / 2) * s, z0 = (j - n / 2) * s;
-                mb.Quad(new Vector3(x0, 0, z0), new Vector3(x0 + s, 0, z0), new Vector3(x0 + s, 0, z0 + s), new Vector3(x0, 0, z0 + s), Color.white, wm);
-            }
+        var wm = new Material(Resources.Load<Shader>("Shaders/Water")) { renderQueue = 2990 };
+        var mb = new MB(wm); mb.texel = 5; int n = 24; float s = 64;
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { float x0 = (i - n / 2) * s, z0 = (j - n / 2) * s; mb.Quad(new Vector3(x0, 0, z0), new Vector3(x0 + s, 0, z0), new Vector3(x0 + s, 0, z0 + s), new Vector3(x0, 0, z0 + s), Color.white, wm); }
         water = Gfx.MeshObj(transform, mb, "Water").transform;
     }
 
     readonly List<Vector2Int> keyBuf = new();
 
+    public void SkyNow() => UpdateSky();
     void UpdateSky()
     {
         float h = Game.Hour;
@@ -291,25 +288,27 @@ public class World : MonoBehaviour
         float day = Mathf.Clamp01(Mathf.Sin(a) * 2.5f + 0.25f);
         float dusk = Mathf.Clamp01(1 - Mathf.Abs(Mathf.Sin(a)) * 4) * (h > 4.5f && h < 20.5f ? 1 : 0);
         sun.transform.rotation = Quaternion.LookRotation(-dir);
-        sun.intensity = Mathf.Clamp(Mathf.Sin(a) * 1.7f, 0, 1.12f);
+        sun.intensity = Mathf.Clamp01(Mathf.Sin(a) * 7) * 1.75f / Mathf.Max(0.5f, Mathf.Pow(Mathf.Max(0.01f, Mathf.Sin(a)), 0.8f));
         sun.enabled = sun.intensity > 0.01f;
         sun.color = Color.Lerp(new Color(1, 0.9f, 0.72f), new Color(1, 0.5f, 0.24f), dusk);
         var md = -dir; if (md.y < 0.15f) md.y = 0.15f;
         moon.transform.rotation = Quaternion.LookRotation(-md.normalized);
         moon.intensity = (1 - day) * 0.22f; moon.color = new Color(0.5f, 0.45f, 1f);
-        var amb = Color.Lerp(new Color(0.042f, 0.034f, 0.1f), new Color(0.32f, 0.345f, 0.42f), day); amb = Color.Lerp(amb, new Color(0.34f, 0.17f, 0.2f), dusk * 0.5f);
+        var amb = Color.Lerp(new Color(0.042f, 0.034f, 0.1f), new Color(0.185f, 0.215f, 0.3f), day); amb = Color.Lerp(amb, new Color(0.34f, 0.17f, 0.2f), dusk * 0.5f);
         Mood.dark = Mathf.Clamp01(1 - day * 2.4f) * 0.8f; Mood.motes = 0.3f; Mood.mote = new Color(0.75f, 0.9f, 0.35f);
-        Shader.SetGlobalColor("_MA_Ambient", amb);
+        Shader.SetGlobalColor("_MA_Ambient", amb); Shader.SetGlobalColor("_MA_Ground", Color.Lerp(new Color(0.01f, 0.008f, 0.016f), new Color(0.06f, 0.055f, 0.035f), day)); Shader.SetGlobalVector("_MA_Water", new Vector4(WATER_Y, underwater ? 1 : 0, day * 0.9f, 1));
         RenderSettings.ambientLight = amb;
         var fog = Color.Lerp(new Color(0.024f, 0.014f, 0.06f), new Color(0.5f, 0.57f, 0.7f), day);
         fog = Color.Lerp(fog, new Color(0.62f, 0.3f, 0.24f), dusk * 0.5f);
         if (vistaFog >= 0) fog = Color.Lerp(Color.Lerp(fog, new Color(0.6f, 0.69f, 0.82f), 0.7f), new Color(0.93f, 0.94f, 0.95f), vistaWhite);
+        if (underwater) { fog = Color.Lerp(new Color(0.018f, 0.055f, 0.08f), new Color(0.06f, 0.25f, 0.3f), day); }
         RenderSettings.fogColor = fog;
-        RenderSettings.fogDensity = vistaFog >= 0 ? vistaFog : Mathf.Lerp(0.0135f, 0.0056f, day);
+        RenderSettings.fogDensity = vistaFog >= 0 ? vistaFog : underwater ? 0.085f : Mathf.Lerp(0.0135f, 0.0056f, day);
         if (Camera.main) Camera.main.backgroundColor = fog;
         var top = Color.Lerp(new Color(0.03f, 0.01f, 0.08f), new Color(0.17f, 0.33f, 0.66f), day);
         top = Color.Lerp(top, new Color(0.35f, 0.3f, 0.5f), dusk * 0.4f);
         if (vistaFog >= 0) top = Color.Lerp(top, fog, vistaWhite);
+        if (underwater) top = fog; Shader.SetGlobalColor("_MA_SkyTop", Color.Lerp(top, Color.white, 0.12f * day).linear);
         for (int i = 0; i < domeCols.Length; i++) domeCols[i] = Color.Lerp(fog, top, Mathf.Pow(domeT[i], 0.6f));
         domeMesh.colors = domeCols;
         for (int i = 0; i < 2; i++) { var rc = Color.Lerp(fog, Color.Lerp(new Color(0.03f, 0.04f, 0.1f), i == 0 ? new Color(0.42f, 0.54f, 0.76f) : new Color(0.3f, 0.43f, 0.6f), day), i == 0 ? 0.72f : 0.85f); rc = Color.Lerp(rc, new Color(0.6f, 0.36f, 0.42f), dusk * 0.4f); rc.a = vistaFog >= 0 ? 0 : 0.97f; ridgeMats[i].SetColor("_BaseColor", rc); }
@@ -371,6 +370,7 @@ public class World : MonoBehaviour
             if (dd <= 2 && !c.ground) { AddGroundCollider(c); did = true; }
             else if (dd <= 1 && !c.coll) { AddTreeColliders(c); did = true; }
         }
+        UpdateCarpet(pp); UpdateDrift(pp); if (bedDirty && Time.frameCount % 12 == 0) { bedDirty = false; bed.Apply(false); }
         water.position = new Vector3(Mathf.Round(pp.x / 50) * 50, WATER_Y, Mathf.Round(pp.z / 50) * 50);
         skyDome.position = Camera.main ? Camera.main.transform.position : pp;
         foreach (var po in pois.Values)
@@ -442,7 +442,7 @@ public class World : MonoBehaviour
     const int N = 64;
     class ChunkData
     {
-        public Vector2Int k; public Vector3[] v, n; public Color[] c; public Vector4[] w0; public Vector2[] w1; public MB veg; public float[,] hs; public readonly List<(int k, Vector3 p, float rot, float H, Color tint)> trees = new();
+        public Vector2Int k; public Vector3[] v, n; public Color[] c; public Vector4[] w0; public Vector3[] w1; public MB veg; public float[,] hs; public List<(int k, Vector3 p, float rot, float H, Color tint)>[] plants; public readonly List<(int k, Vector3 p, float rot, float H, Color tint)> trees = new();
         public readonly List<(Vector3 p, float r)> trunks = new(); public float wolfRoll; public int seed;
     }
     static int[] tris;
@@ -451,7 +451,7 @@ public class World : MonoBehaviour
     static float Gauss01(float a, float b, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
 
     // tanıtım çekimi: ince hava ve ufukta sarp dağlar (kaba, tek ağ)
-    public static float vistaFog = -1, vistaWhite;
+    public static float vistaFog = -1, vistaWhite; public static bool underwater;
     static readonly (float x, float z, float r, float h)[] CRAGS = { (1330, -330, 300, 330), (1560, -120, 250, 250), (1500, -640, 380, 420), (1900, -380, 420, 400), (2050, 160, 520, 470), (1700, 520, 360, 300), (2300, -900, 620, 520), (1250, -900, 260, 230) };
     float VistaHeight(float x, float z)
     {
@@ -464,13 +464,13 @@ public class World : MonoBehaviour
     }
     public void BuildVista(Vector3 c)
     {
-        const float ST = 15; const int NX = 190, NZ = 200; float ox = c.x - 500, oz = c.z - 1500; var v = new Vector3[NX * NZ]; var n = new Vector3[NX * NZ]; var col = new Color[NX * NZ]; var w0 = new Vector4[NX * NZ]; var w1 = new Vector2[NX * NZ]; var t = new List<int>();
+        const float ST = 15; const int NX = 190, NZ = 200; float ox = c.x - 500, oz = c.z - 1500; var v = new Vector3[NX * NZ]; var n = new Vector3[NX * NZ]; var col = new Color[NX * NZ]; var w0 = new Vector4[NX * NZ]; var w1 = new Vector3[NX * NZ]; var t = new List<int>();
         var hs = new float[NX + 2, NZ + 2]; for (int j = 0; j < NZ + 2; j++) for (int i = 0; i < NX + 2; i++) hs[i, j] = VistaHeight(ox + (i - 1) * ST, oz + (j - 1) * ST);
         for (int j = 0; j < NZ; j++) for (int i = 0; i < NX; i++)
             {
                 int q = j * NX + i; float x = ox + i * ST, z = oz + j * ST, h = hs[i + 1, j + 1]; var nn = new Vector3(hs[i, j + 1] - hs[i + 2 > NX + 1 ? NX + 1 : i + 2, j + 1], 2 * ST, hs[i + 1, j] - hs[i + 1, j + 2 > NZ + 1 ? NZ + 1 : j + 2]).normalized; bool lake = h < WATER_Y;
                 float rock = Mathf.Max(Gauss01(0.12f, 0.24f, 1 - nn.y), Gauss01(60, 95, h)), snow = Gauss01(95, 175, h + Fbm(x * 0.013f, z * 0.013f, 4) * 130) * Gauss01(0.8f, 0.5f, 1 - nn.y), forest = Gauss01(-0.12f, 0.06f, Fbm(x * 0.006f, z * 0.006f, 2)), r = (1 - rock) * (1 - snow), m = 0.85f + Fbm(x * 0.01f, z * 0.01f, 3) * 0.4f;
-                v[q] = new Vector3(x, lake ? WATER_Y - 1 : h - 7, z); n[q] = lake ? Vector3.up : nn; w0[q] = lake ? Vector4.zero : new Vector4(r * (1 - forest), r * forest, 0, rock * (1 - snow)); w1[q] = new Vector2(0, lake ? 1 : snow); col[q] = lake ? new Color(0.3f, 0.46f, 0.66f) : new Color(m, m, m * 0.98f) * (forest > 0.5f && rock < 0.5f ? 0.62f : 0.95f); col[q].a = 1;
+                v[q] = new Vector3(x, lake ? WATER_Y - 1 : h - 7, z); n[q] = lake ? Vector3.up : nn; w0[q] = lake ? Vector4.zero : new Vector4(r * (1 - forest), r * forest, 0, rock * (1 - snow)); w1[q] = new Vector3(0, lake ? 1 : snow, 0); col[q] = lake ? new Color(0.3f, 0.46f, 0.66f) : new Color(m, m, m * 0.98f) * (forest > 0.5f && rock < 0.5f ? 0.62f : 0.95f); col[q].a = 1;
                 if (i < NX - 1 && j < NZ - 1) { t.Add(q); t.Add(q + NX); t.Add(q + 1); t.Add(q + 1); t.Add(q + NX); t.Add(q + NX + 1); }
             }
         var me = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; me.SetVertices(v); me.SetNormals(n); me.SetColors(col); me.SetUVs(0, w0); me.SetUVs(1, w1); me.SetTriangles(t, 0); var go = new GameObject("Vista"); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = me; go.AddComponent<MeshRenderer>().sharedMaterial = groundMat;
@@ -489,7 +489,7 @@ public class World : MonoBehaviour
         var hs = new float[N + 3, N + 3];
         for (int j = 0; j < N + 3; j++) for (int i = 0; i < N + 3; i++) hs[i, j] = Height(ox + (i - 1) * step, oz + (j - 1) * step, local);
         int V = N + 1;
-        var d = new ChunkData { k = k, hs = hs, v = new Vector3[V * V], n = new Vector3[V * V], c = new Color[V * V], w0 = new Vector4[V * V], w1 = new Vector2[V * V] };
+        var d = new ChunkData { k = k, hs = hs, v = new Vector3[V * V], n = new Vector3[V * V], c = new Color[V * V], w0 = new Vector4[V * V], w1 = new Vector3[V * V] };
         for (int j = 0; j < V; j++)
             for (int i = 0; i < V; i++)
             {
@@ -503,12 +503,12 @@ public class World : MonoBehaviour
                 float snow = Gauss01(64, 78, h) * (1 - Gauss01(0.2f, 0.4f, slope));
                 float sand = Gauss01(WATER_Y + 1.8f, WATER_Y + 0.6f, h);
                 float road = local.Count > 0 ? Gauss01(1.6f, -0.6f, RoadDist(x, z, local)) : 0;
-                float yard = 0; // yerleşim meydanları: toprak
-                foreach (var f in yards) { float dd = Vector2.Distance(new Vector2(x, z), f.c); if (dd < f.r) yard = Mathf.Max(yard, Gauss01(f.r, f.r * 0.45f, dd + Fbm(x * 0.12f, z * 0.12f, 2) * 5)); }
+                float yard = 0, cob = 0; // yerleşim meydanları: toprak, ortası taş döşeme
+                foreach (var f in yards) { float dd = Vector2.Distance(new Vector2(x, z), f.c); if (dd < f.r) { float nz = Fbm(x * 0.12f, z * 0.12f, 2) * 5; yard = Mathf.Max(yard, Gauss01(f.r, f.r * 0.45f, dd + nz)); if (f.r > 30) cob = Mathf.Max(cob, Gauss01(f.r * 0.6f, f.r * 0.45f, dd + nz * 0.8f)); } }
                 float dirt = Mathf.Max(road, yard * 0.9f);
                 float rest = (1 - rock) * (1 - dirt) * (1 - sand) * (1 - snow);
                 d.w0[q] = new Vector4(rest * (1 - forest), rest * forest, dirt * (1 - rock * 0.5f), rock * (1 - dirt) * (1 - snow));
-                d.w1[q] = new Vector2(sand * (1 - dirt), snow);
+                d.w1[q] = new Vector3(sand * (1 - dirt), snow, cob); d.w0[q] *= 1 - cob;
                 // büyük ölçekli ton farkı ve çukurlarda hafif karartma
                 float tone = 0.94f + Fbm(x * 0.02f + 50, z * 0.02f, 2) * 0.28f + Fbm(x * 0.11f, z * 0.11f + 90, 1) * 0.09f;
                 float ao = Mathf.Clamp((hs[i, j + 1] + hs[i + 2, j + 1] + hs[i + 1, j] + hs[i + 1, j + 2]) * 0.25f - h, -0.6f, 0.6f);
@@ -563,6 +563,12 @@ public class World : MonoBehaviour
                 Shade(wx, wz, tk == 5 ? 1.5f : Mathf.Max(2.2f, th * Trees.all[tk].radius * 0.8f), 0.5f);
                 continue;
             }
+            if (kind is 5 or 6 or 7)
+            {
+                // 3B çalılar: yuvarlak yapraklı, söğüt, böğürtlen; ısırgan ve labada
+                int pk = kind == 5 ? (rot < 62 ? Trees.BUSH : Trees.NETTLE) : kind == 6 ? Trees.BERRY : rot < 55 ? Trees.WILLOW : Trees.DOCK; float ph = pk == Trees.DOCK ? 0.4f + size * 0.25f : pk == Trees.NETTLE ? 0.9f + size * 0.5f : 1.0f + size * 0.9f; var pc = new Color(tint, tint, tint * 0.95f);
+                d.trees.Add((pk, p + Vector3.up * 0.07f, rot * 0.07f, ph, pc)); veg.Sprite(p + Vector3.up * 0.07f, ph * Trees.all[pk].radius * 2, ph, Trees.all[pk].sprite, pc, 0.9f); if (ph > 1) Shade(wx, wz, ph * 0.9f, 0.35f); continue;
+            }
             float H = kind switch { 0 => 9 + size * 8, 1 => 7.5f + size * 4, 2 => 6.5f + size * 2, 3 => 6 + size * 3, 4 => 3.5f + size * 3, 5 => 1.5f + size * 0.8f, 6 => 1.4f + size, _ => 1f + size * 0.6f };
             float W = H * (kind == 0 ? 0.85f : 1.05f);
             veg.Sprite(p, W, H, spriteMats[kind], new Color(tint, tint, tint * 0.95f));
@@ -579,8 +585,8 @@ public class World : MonoBehaviour
     public bool Busy { get { if (queue.Count + pending.Count > 0) return true; foreach (var c in chunks.Values) if (c.grassTask != null || c.treeTask != null) return true; return false; } }
     public void RefreshGrass()
     {
-        foreach (var m in grassMats) m.SetFloat("_Far", Cfg.Get("grassd"));
-        foreach (var c in chunks.Values) DropGrass(c);
+        CarpetRange();
+        foreach (var c in chunks.Values) DropGrass(c); RefreshCarpet();
     }
 
     void DropGrass(Chunk c) { c.grassTask = null; if (!c.grass) return; if (c.grass.TryGetComponent<MeshFilter>(out var mf)) Destroy(mf.sharedMesh); Destroy(c.grass); c.grass = null; }
@@ -588,7 +594,7 @@ public class World : MonoBehaviour
     // yakın çevre: sık çimen ve çiçek tarlaları (ayrı iş parçacığında)
     MB Grass(ChunkData d)
     {
-        float step = CH / N, ox = d.k.x * CH, oz = d.k.y * CH; int V = N + 1; var hs = d.hs; var rng = new System.Random(d.seed + 77); float Rn() => (float)rng.NextDouble(); var veg = new MB();
+        float step = CH / N, ox = d.k.x * CH, oz = d.k.y * CH; int V = N + 1; var hs = d.hs; var rng = new System.Random(d.seed + 77); float Rn() => (float)rng.NextDouble(); var veg = new MB(); var cells = new List<(int, Vector3, float, float, Color)>[PER * PER]; for (int i = 0; i < cells.Length; i++) cells[i] = new();
         float HAt(float x, float z)
         {
             float fx = Mathf.Clamp((x - ox) / step, 0, N - 0.001f), fz = Mathf.Clamp((z - oz) / step, 0, N - 0.001f); int i = (int)fx, j = (int)fz; fx -= i; fz -= j;
@@ -608,10 +614,24 @@ public class World : MonoBehaviour
             }
             else if (forest) { if (a > 0.6f) continue; kind = c < 0.14f ? 2 : c < 0.3f ? 1 : 0; H = kind == 2 ? 0.45f + b * 0.35f : kind == 1 ? 0.5f + b * 0.3f : 0.25f + b * 0.3f; }
             else { if (a > 0.62f + lush * 1.6f) continue; kind = lush > 0.06f && c < 0.45f ? 1 : c > 0.95f ? 8 : 0; H = kind == 1 ? 0.6f + b * 0.4f : 0.26f + b * 0.34f; }
-            veg.Sprite(new Vector3(wx, HAt(wx, wz) - 0.04f, wz), H * (kind >= 1 && kind != 8 ? 1.15f : 1.5f), H, grassMats[kind], new Color(tint, tint, tint), 0.72f);
+            int pk = kind switch { 1 => Trees.TALL, 2 => b < 0.5f ? Trees.FERN : Trees.FERN2, 3 => Trees.PINK, 4 => Trees.RED, 5 => Trees.WHITE, 6 => Trees.PURPLE, 7 => Trees.YELLOW, _ => c > 0.9f && kind == 0 ? Trees.SORREL : Trees.TUFT }; if (pk == Trees.SORREL) H *= 0.7f; if (pk >= Trees.PINK) H *= 1.12f;
+            var at = new Vector3(wx, HAt(wx, wz) - 0.03f, wz); var col = kind == 8 ? new Color(tint * 1.45f, tint * 1.2f, tint * 0.8f) : new Color(tint, tint, tint); veg.Sprite(at, H * Trees.all[pk].radius * 2, H, Trees.all[pk].sprite, col, 0.8f);
+            cells[Mathf.Clamp((int)((wz - oz) / CC), 0, PER - 1) * PER + Mathf.Clamp((int)((wx - ox) / CC), 0, PER - 1)].Add((pk, at, (a * 37 + b * 11) % 6.28f, H, col));
         }
+        d.plants = cells;
         return veg;
     }
+
+    // su gölgelendiricisi için dip yükseklikleri: 16x16 parçalık, sarmalanan tek doku (2 m aralık)
+    Texture2D bed;
+    void Bed(ChunkData d)
+    {
+        if (!bed) { bed = new Texture2D(1024, 1024, TextureFormat.RHalf, false, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear }; var all = bed.GetRawTextureData<ushort>(); ushort dp = Mathf.FloatToHalf(-20); for (int i = 0; i < all.Length; i++) all[i] = dp; Shader.SetGlobalTexture("_MA_Bed", bed); }
+        int bx = ((d.k.x % 16) + 16) % 16 * N, bz = ((d.k.y % 16) + 16) % 16 * N;
+        var px = bed.GetRawTextureData<ushort>(); for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) px[(bz + j) * 1024 + bx + i] = Mathf.FloatToHalf(d.hs[i + 1, j + 1]);
+        bedDirty = true;
+    }
+    bool bedDirty;
 
     void Finish(ChunkData d)
     {
@@ -622,7 +642,7 @@ public class World : MonoBehaviour
             tris = new int[N * N * 6]; int t = 0;
             for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { int a = j * (N + 1) + i, b = a + 1, c = a + N + 2, e = a + N + 1; tris[t++] = a; tris[t++] = e; tris[t++] = c; tris[t++] = a; tris[t++] = c; tris[t++] = b; }
         }
-        mesh.SetTriangles(tris, 0); mesh.RecalculateBounds();
+        mesh.SetTriangles(tris, 0); mesh.RecalculateBounds(); Bed(d);
         var go = new GameObject($"Chunk {d.k.x},{d.k.y}"); go.transform.SetParent(transform, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = groundMat; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -712,7 +732,7 @@ public class World : MonoBehaviour
         bool two = big || rng.NextDouble() < 0.4;
         var mb = new MB(); mb.texel = 2; var lit = new MB();
         Material D(string t) => Gfx.DM(t, Color.white);
-        var found = D("wall_stone"); var beamM = D("wood");
+        var found = D("wall_stone"); var beamM = D("wood"); var plasterM = D("plaster"); var shutM = D("P/shutter"); bool shutters = rng.NextDouble() < 0.7; Color[] SC = { new(0.55f, 0.75f, 0.6f), new(0.6f, 0.72f, 0.9f), new(0.95f, 0.6f, 0.5f), new(1, 0.95f, 0.85f) }; var shutC = SC[rng.Next(4)];
         string roofT = roofC.b > roofC.r ? "roof_clay_grey_center" : roofC.r > 0.6f || roofC.g < 0.19f ? "roof_tiles" : "thatch";
         var roofM = D(roofT);
         Color warm = new(1, 0.94f, 0.85f), beamC = new(0.85f, 0.75f, 0.65f);
@@ -745,8 +765,15 @@ public class World : MonoBehaviour
                     bool isDoor = i == door; bool win = !isDoor && Mathf.Abs(i - door) > 0 && i - lastWin > 1 && rng.NextDouble() < (lower ? 0.45 : 0.6);
                     string tex = lower && stone ? lowT : isDoor || win ? TIMBER[0] : TIMBER[rng.Next(TIMBER.Length)];
                     var a = start + right * tw * i; var b = a + right * tw; var up = Vector3.up * h; var mid = (a + b) / 2;
-                    mb.QuadUV(a, b, b + up / 2, a + up / 2, wallC * 0.9f, D(tex), Vector2.zero, Vector2.right, new Vector2(1, 0.5f), new Vector2(0, 0.5f));
-                    mb.QuadUV(a + up / 2, b + up / 2, b + up, a + up, wallC, D(tex), new Vector2(0, 0.5f), new Vector2(1, 0.5f), Vector2.one, Vector2.up);
+                    if (lower && stone) mb.Quad(a, b, b + up, a + up, wallC, D(lowT));
+                    else
+                    {
+                        // sıva + duvardan çıkan gerçek kirişler
+                        mb.Quad(a, b, b + up, a + up, wallC, plasterM); void Bm(Vector3 p0, Vector3 p1, float wd) => mb.Box((p0 + p1) / 2 + outN * 0.035f, new Vector3(wd, 0.13f, (p1 - p0).magnitude), beamC * (0.92f + (float)rng.NextDouble() * 0.16f), beamM, Quaternion.LookRotation(p1 - p0, outN));
+                        var hm = up * 0.46f; Bm(a, a + up, 0.17f); if (i == n - 1) Bm(b, b + up, 0.17f); Bm(a + up * 0.02f, b + up * 0.02f, 0.2f); Bm(a + up * 0.98f, b + up * 0.98f, 0.2f);
+                        if (!isDoor && !win) { Bm(a + hm, b + hm, 0.14f); int kd = rng.Next(5); if (kd == 0) { Bm(a + up * 0.04f, b + hm, 0.13f); } else if (kd == 1) { Bm(b + up * 0.04f, a + hm, 0.13f); } else if (kd == 2) { Bm(a + up * 0.04f, b + hm, 0.13f); Bm(b + up * 0.04f, a + hm, 0.13f); } else if (kd == 3) Bm(mid, mid + hm, 0.13f); }
+                        else if (win) Bm(a + up * 0.3f, b + up * 0.3f, 0.14f);
+                    }
                     if (isDoor)
                     {
                         var c = mid + Vector3.up * 1.12f;
@@ -759,6 +786,7 @@ public class World : MonoBehaviour
                         lastWin = i; var c = mid + Vector3.up * (h * 0.56f); string wt = lower && stone ? "window_tall_rounded" : "window_square_divided";
                         float ph = wt.Contains("tall") ? 1.5f : 1.0f, pw = wt.Contains("tall") ? 0.85f : 1.0f;
                         Pane(mb, c, outN, pw, ph, Gfx.MatTex(Gfx.Tex(wt), Color.white, 0, true, 0.5f), 0.05f, warm); Frame(c, outN, pw, ph);
+                        if (shutters) foreach (int sh in new[] { -1, 1 }) mb.Box(c + right * sh * (pw * 0.5f + 0.2f) + outN * 0.1f, new Vector3(0.36f, ph + 0.04f, 0.05f), shutC, shutM, Quaternion.LookRotation(outN) * Quaternion.Euler(0, sh * 9, 0));
                         if (rng.NextDouble() < 0.75) Pane(lit, c, outN, pw, ph, Gfx.MatTex(Gfx.Tex(wt + "_lit"), new Color(1, 0.86f, 0.6f), 0, true, 0.5f, true), 0.065f, Color.white);
                     }
                 }
@@ -803,7 +831,7 @@ public class World : MonoBehaviour
         var chimP = Ax((alongX ? rw : rd) * 0.27f, roofY + rise * 0.55f, span * 0.2f);
         mb.Box(chimP + Vector3.up * 0.7f, new Vector3(0.75f, 2.6f, 0.75f), warm * 0.85f, D("wall_brick_small_stone"));
         mb.Box(chimP + Vector3.up * 2.05f, new Vector3(0.95f, 0.2f, 0.95f), warm * 0.7f, found);
-        statics.Add(Gfx.MeshObj(hgo, mb, "HouseMesh"));
+        statics.Add(Gfx.MeshObj(hgo, mb, "HouseMesh")); houseList.Add(new HouseAt { t = hgo, w = w, d = d });
         if (lit.Count > 0) nightGlows.Add(Gfx.MeshObj(hgo, lit, "WindowsLit"));
         if (rng.NextDouble() < 0.75) Smoke(hgo, hgo.TransformPoint(chimP + Vector3.up * 2.2f), 1);
         var bc = hgo.gameObject.AddComponent<BoxCollider>();
@@ -874,7 +902,7 @@ public class World : MonoBehaviour
         root.SetParent(transform);
         root.position = Ground(po.pos);
         po.node = root;
-        Save.Begin(po.id);
+        Save.Begin(po.id); var sw = System.Diagnostics.Stopwatch.StartNew();
         switch (po.kind)
         {
             case "abyss": BuildAbyss(root); break;
@@ -885,11 +913,15 @@ public class World : MonoBehaviour
             case "shrine": BuildShrine(root); break;
             case "ruin": BuildRuin(root, po.id); break;
         }
-        Signposts();
-        statics.RemoveAll(x => !x);
-        StaticBatchingUtility.Combine(statics.ToArray(), root.gameObject);
-        statics.Clear();
-        Save.End(root);
+        Signposts(); Save.End(root); statics.RemoveAll(x => !x); var st = statics.ToArray(); statics.Clear(); var hs = houseList.ToArray(); houseList.Clear();
+        if (Main.I.HasArg("auto")) Debug.Log($"[test] yer {po.id} {sw.Elapsed.TotalMilliseconds:F0} ms t={Time.time:F1}"); StartCoroutine(FinishPoi(root, po.kind, st, hs));
+    }
+
+    // süsleme ve birleştirme karelere yayılır: uzaktaki yer görünür olmadan çok önce biter
+    System.Collections.IEnumerator FinishPoi(Transform root, string kind, GameObject[] st, HouseAt[] hs)
+    {
+        yield return null; yield return null; var d = Dress(root, kind, hs); while (root && d.MoveNext()) yield return null;
+        for (int i = 0; i < st.Length && root; i += 30) { var part = new List<GameObject>(); for (int k = i; k < Mathf.Min(st.Length, i + 30); k++) if (st[k]) part.Add(st[k]); if (part.Count > 0) StaticBatchingUtility.Combine(part.ToArray(), root.gameObject); yield return null; }
     }
 
     bool signsDone, skyInit;
@@ -909,8 +941,9 @@ public class World : MonoBehaviour
         var wood = Gfx.DM("planks", new Color(0.42f, 0.3f, 0.21f)); var iron = new Color(0.16f, 0.15f, 0.16f);
         Gfx.Box(r, new Vector3(0.17f, 3.1f, 0.17f), new Vector3(0, 1.55f, 0), wood); Gfx.Box(r, new Vector3(1.3f, 0.12f, 0.12f), new Vector3(0.55f, 2.85f, 0), wood);
         Gfx.Box(r, new Vector3(0.62f, 0.08f, 0.08f), new Vector3(0.24f, 2.58f, 0), wood, new Vector3(0, 0, 45));
-        foreach (var x in new[] { 0.36f, 0.94f }) Gfx.Box(r, new Vector3(0.03f, 0.22f, 0.03f), new Vector3(x, 2.7f, 0), iron);
-        Gfx.Box(r, new Vector3(0.9f, 0.9f, 0.06f), new Vector3(0.65f, 2.15f, 0), Gfx.TexMat(icon, Color.white));
+        var sw = new GameObject("Plate").transform; sw.SetParent(r, false); sw.localPosition = new Vector3(0.65f, 2.8f, 0);
+        foreach (var x in new[] { -0.29f, 0.29f }) Gfx.Box(sw, new Vector3(0.03f, 0.22f, 0.03f), new Vector3(x, -0.1f, 0), iron);
+        Gfx.Box(sw, new Vector3(0.9f, 0.9f, 0.06f), new Vector3(0, -0.65f, 0), Gfx.TexMat(icon, Color.white)); var sg = sw.gameObject.AddComponent<Swing>(); sg.len = 0.7f; sg.mask = new Vector2(1, 0.12f);
         var post = r.gameObject.AddComponent<CapsuleCollider>(); post.radius = 0.12f; post.height = 3; post.center = Vector3.up * 1.5f;
     }
 
@@ -1022,9 +1055,9 @@ public class World : MonoBehaviour
         var cf = new GameObject("VillageFire").transform; cf.SetParent(root); cf.position = Ground(b + new Vector3(-6, 0, -6));
         Campfire(cf, true);
         // köylüler
-        MakeNpc(root, "bram", "Oduncu Bram", "mini/character-male-e", new Vector3(-3, 0, -14), 3, "axe");
+        MakeNpc(root, "bram", "Oduncu Bram", "mini/character-male-e", new Vector3(-3, 0, -14), 3, "axe").SetJob("chop", Ground(b + new Vector3(-3.7f, 0, -16.2f)), Ground(b + new Vector3(-4.9f, 0, -16.8f)));
         MakeNpc(root, "marta", "Ebe Marta", "mini/character-female-d", new Vector3(4, 0, -2), 4);
-        MakeNpc(root, "osric", "Demirci Osric", "mini/character-worker", new Vector3(-12, 0, 2), 2, "mace");
+        MakeNpc(root, "osric", "Demirci Osric", "mini/character-worker", new Vector3(-12, 0, 2), 2, "mace").SetJob("smith", Ground(b + new Vector3(-13.4f, 0, 1.9f)), Ground(b + new Vector3(-15, 0, 1.2f)));
         MakeNpc(root, "tilda", "Çoban Tilda", "mini/character-female-b", new Vector3(10, 0, -10), 5);
         MakeNpc(root, "edwin", "Rahip Edwin", "graveyard/character-keeper", new Vector3(2, 0, 12), 2);
         MakeNpc(root, "halvard", "Muhtar Bran Halvik", "mini/character-male-f", new Vector3(0, 0, 21), 0);
@@ -1037,20 +1070,21 @@ public class World : MonoBehaviour
         else MakeNpc(root, "mira", "Mira", "mini/character-female-b", new Vector3(-1.6f, 0, -12.8f), 1.5f).height = 1.28f;
     }
 
+    public bool InVillage(Component c) { var d = DunmereTransform; return d && c && c.transform.IsChildOf(d); }
     public void MakeDunmereHostile()
     {
         foreach (var id in new List<string>(npcs.Keys))
         {
             var n = npcs[id];
             if (!n) continue;
-            if (id == "mira") { if (n.transform.IsChildOf(DunmereTransform)) { Destroy(n.gameObject); npcs.Remove(id); } continue; }
+            if (id == "mira") { if (InVillage(n)) { Destroy(n.gameObject); npcs.Remove(id); } continue; }
             if (id.StartsWith("guard"))
             {
                 var e = Enemy.Spawn("guard", n.transform.position, n.transform.parent, 1f);
                 e.alwaysAggro = true; e.leash = 120; e.sid = "dunmere:" + id;
                 Destroy(n.gameObject); npcs.Remove(id);
             }
-            else if (n.transform.IsChildOf(DunmereTransform)) n.afraid = true;
+            else if (InVillage(n)) n.afraid = true;
         }
     }
 
@@ -1119,7 +1153,7 @@ public class World : MonoBehaviour
         Place("castle/tower-hexagon-base", root, b, 0, 1.31f * ts);
         float y = 1.31f * ts;
         for (int k = 0; k < 4; k++) { Place("castle/tower-hexagon-mid", root, b + Vector3.up * y, 0, 0.46f * ts); y += 0.46f * ts; }
-        Place("castle/tower-hexagon-top", root, b + Vector3.up * y, 0, 0.13f * ts);
+        Place("castle/tower-hexagon-top", root, b + Vector3.up * y, 0, 0.42f * ts);
         for (int i = 0; i < 14; i++)
         {
             float a = Mathf.PI * 2 * i / 14;
@@ -1169,7 +1203,9 @@ public class World : MonoBehaviour
     {
         Place("graveyard/altar-stone", root, root.position, 0, 1.3f);
         foreach (var s in new[] { -1, 1 }) Place("graveyard/pillar-large", root, Ground(root.position + new Vector3(s * 2, 0, 1.8f)), 0, 4f);
-        Gfx.Sphere(root, 0.3f, Vector3.up * 2f, new Color(0.35f, 0.65f, 1f), 0.5f);
+        var cm = new Material(Gfx.Mat(new Color(0.3f, 0.6f, 1f), 0.6f, true)); var cb = new MB(cm); cb.Cyl(Vector3.zero, 0.2f, 0.001f, 0.5f, Color.white, cm, 6); cb.Tube(Vector3.zero, Vector3.down * 0.34f, 0.2f, 0.001f, new Color(0.8f, 0.85f, 1), cm, 6);
+        for (int i = 0; i < 3; i++) { float ca = i * 2.1f; var cp = new Vector3(Mathf.Cos(ca) * 0.42f, -0.1f, Mathf.Sin(ca) * 0.42f); cb.Cyl(cp, 0.05f, 0.001f, 0.16f, Color.white, cm, 5); cb.Tube(cp, cp + Vector3.down * 0.12f, 0.05f, 0.001f, Color.white, cm, 5); }
+        var cry = Gfx.MeshObj(root, cb, "ShrineCrystal"); cry.transform.localPosition = Vector3.up * 2.05f; cry.AddComponent<Floaty>();
         Gfx.PointLight(root, Vector3.up * 2.2f, new Color(0.5f, 0.8f, 1f), 2, 9);
         Prop.Make(root, root.position + new Vector3(0, 0, -0.9f), new Vector3(2, 2.5f, 1), "use", "[E] Sunakta dua et", Pray).once = false;
     }

@@ -46,12 +46,12 @@ public class RigData
     public static GameObject Static(string rig, string part, Color? tint = null, float emit = 0)
     {
         var p = Load(rig).parts[part]; var g = new GameObject(part); g.AddComponent<MeshFilter>().sharedMesh = p.mesh; var r = g.AddComponent<MeshRenderer>();
-        r.sharedMaterials = Mats(p, tint ?? Color.white, emit); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g;
+        r.sharedMaterials = Mats(p, tint ?? Color.white, emit); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; return g;
     }
     public static Material[] Mats(Part p, Color tint, float emit = 0, string over = null)
     {
         var m = new Material[p.tex.Length];
-        for (int i = 0; i < m.Length; i++) { string t = over != null ? over : p.tex[i]; m[i] = t == "" ? Gfx.MatTex(null, p.col[i] * tint, emit) : Gfx.MatTex(Gfx.Tex("C/" + t), tint, emit, false, 0.4f); }
+        for (int i = 0; i < m.Length; i++) { string t = over != null ? over : p.tex[i]; m[i] = t == "" ? Gfx.MatTex(null, p.col[i] * tint, emit) : Gfx.MatTex(Gfx.Tex("C/" + t), tint, emit, false, 0.4f); if (t.Contains("human") || t.Contains("monk") || t.Contains("robe") || t.Contains("body")) { m[i].SetFloat("_Wrap", 0.34f); m[i].SetFloat("_Rim", 0.55f); } }
         return m;
     }
 }
@@ -81,7 +81,7 @@ public class RigModel : MonoBehaviour
     public SkinnedMeshRenderer Add(Mesh mesh, params Material[] mats)
     {
         var g = new GameObject(mesh.name); g.transform.SetParent(transform, false); var r = g.AddComponent<SkinnedMeshRenderer>(); r.sharedMesh = mesh; r.bones = b; r.rootBone = b[0]; r.sharedMaterials = mats; r.quality = SkinQuality.Bone4;
-        float s = mesh.bounds.size.magnitude + 2; r.localBounds = new Bounds(Vector3.zero, Vector3.one * s * 1.6f); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rs.Add(r); return r;
+        float s = mesh.bounds.size.magnitude + 2; r.localBounds = new Bounds(Vector3.zero, Vector3.one * s * 1.6f); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; rs.Add(r); return r;
     }
 
     public bool Visible { get { foreach (var r in rs) if (r.isVisible) return true; return rs.Count == 0; } }
@@ -103,5 +103,11 @@ public class RigModel : MonoBehaviour
     // modelin kendi eksenlerinde ek dönüş (öne eğ, yana aç...)
     public void Turn(string bone, Vector3 euler) { if (d.idx.TryGetValue(bone, out int i)) q[i] = Quaternion.Inverse(parRest[i]) * Quaternion.Euler(euler) * parRest[i] * q[i]; }
     public void Shift(string bone, Vector3 v) { if (d.idx.TryGetValue(bone, out int i)) p[i] += Quaternion.Inverse(parRest[i]) * v; }
-    public void Apply(bool fingers = true) { for (int i = 0; i < b.Length; i++) if (fingers || !finger[i]) b[i].SetLocalPositionAndRotation(p[i], q[i]); }
+    bool posed;
+    // s < 1: önceki duruştan yumuşak geçiş (klip değişimlerinde sıçrama olmaz)
+    public void Apply(bool fingers = true, float s = 1)
+    {
+        if (!posed) { posed = true; s = 1; }
+        for (int i = 0; i < b.Length; i++) { if (!fingers && finger[i]) continue; if (s >= 1) b[i].SetLocalPositionAndRotation(p[i], q[i]); else b[i].SetLocalPositionAndRotation(Vector3.Lerp(b[i].localPosition, p[i], s), Quaternion.Slerp(b[i].localRotation, q[i], s)); }
+    }
 }
