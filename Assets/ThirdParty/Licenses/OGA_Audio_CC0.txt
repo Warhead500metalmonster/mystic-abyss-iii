@@ -1,0 +1,10 @@
+OpenGameArt.org, CC0 1.0:
+amb_cave   <- "Dark Cavern Ambient" (content/dark-cavern-ambient), dark_cavern_ambient_001.ogg
+amb_forest <- "Birds and Wind - Ambient" (content/birds-and-wind-ambient-birds-wind-and-synth)
+amb_night  <- "Crickets Ambient Noise - loopable" (content/crickets-ambient-noise-loopable)
+fire       <- "Fire Crackling" (content/fire-crackling), fire-1.ogg
+wolf_0     <- "Wolf Monster Sound" (node/118896)
+Diğer swing/bow/cast/heal/yaratık/mus_* dosyaları bu proje için Python DSP ile üretildi.
+w_swing/unsheathe/coin/bite/ogre/shade/slime/beast/spell <- "RPG Sound Pack" by artisticdude (content/rpg-sound-pack)
+w_bow, w_draw <- "Medieval sound effects - Weapon Textures" (content/medieval-sound-effects-weapon-textures)
+w_fire <- "Fire Staff Sound Effects", LEGIT AUDIO (content/fire-staff-sound-effects)

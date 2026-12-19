@@ -1,0 +1,5 @@
+- Yeni karakterler, yaratıklar, silahlar ve eşyalar
+- Ragdoll ve eşya fiziği: it, taşı, fırlat
+- Kayıt sistemi: 3 yuva, F5 / F9, otomatik kayıt
+- Uzak dağlar, çiçekli çayırlar, sık çimen
+- Yeni sesler ve müzikler

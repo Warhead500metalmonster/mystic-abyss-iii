@@ -1,0 +1,9 @@
+modular-rpg-characters | System G6 | ['CC0'] | https://opengameart.org/content/modular-rpg-characters
+medieval-weapon-pack | System G6 | ['CC0'] | https://opengameart.org/content/medieval-weapon-pack
+medieval-props-pack | System G6 | ['CC0'] | https://opengameart.org/content/medieval-props-pack
+medieval-tavern-props-pack | System G6 | ['CC0'] | https://opengameart.org/content/medieval-tavern-props-pack
+medieval-crafting-stations-pack | System G6 | ['CC0'] | https://opengameart.org/content/medieval-crafting-stations-pack
+medieval-buildings-pack | System G6 | ['CC0'] | https://opengameart.org/content/medieval-buildings-pack
+evil-giant-rat | CDmir | ['CC0'] | https://opengameart.org/content/evil-giant-rat
+wolf-1 | Micket | ['CC0'] | https://opengameart.org/content/wolf-1
+monk | CDmir | ['CC0'] | https://opengameart.org/content/monk

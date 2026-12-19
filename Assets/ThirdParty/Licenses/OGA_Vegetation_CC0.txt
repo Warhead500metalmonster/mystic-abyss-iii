@@ -1,0 +1,5 @@
+Various vegetation sprites — https://opengameart.org/node/123857
+Multi-licensed; used here under CC0 1.0.
+Downscaled to 128x128.
+plants (bush/flower/fern/grasses) <- "free plant pack" https://opengameart.org/content/free-plant-pack (CC0)
+fl_yellow <- "Mayflower" https://opengameart.org/content/mayflower (CC0)
