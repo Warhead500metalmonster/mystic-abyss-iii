@@ -17,18 +17,18 @@ public partial class CharModel : MonoBehaviour
     static readonly string[] ANIMS = { "idle", "walk", "sprint", "crouch", "die", "fall", "attack-melee-right", "attack-kick-right", "interact-right", "holding-both-shoot" };
 
     // ------------------------------------------------------------------ görünüş
-    class Fit { public bool fem, skeleton, monk; public int head = 1, hair; public string armor = "light_armor_2", boots = "light_boots_2", gloves = "light_gloves_3", helm = "", armorTex; public Color tint = Color.white, skin = Color.white, hairTint = Color.white; public Color? eyes; }
+    class Fit { public bool fem, skeleton, monk; public int head = 1, hair; public string armor = "light_armor_2", boots = "light_boots_2", gloves = "light_gloves_3", helm = "", armorTex; public Color tint = Color.white, skin = Color.white, hairTint = Color.white; public Color? eyes; public string outfit = "p"; public int look = 1, qhair = 1; public bool beard, hood; public Color qskin = Color.white, qhairC = new(0.3f, 0.2f, 0.13f), qtint = Color.white; }
 
     static void Dress(Fit f, string kind, Color? tint = null)
     {
         f.tint = tint ?? Color.white;
         switch (kind)
         {
-            case "heavy": f.armor = "heavy_armor"; f.boots = "heavy_boots"; f.gloves = "heavy_gloves"; break;
-            case "medium": f.armor = "medium_armor"; f.boots = "medium_boots"; f.gloves = "medium_gloves"; break;
-            case "robe": f.armor = "light_armor"; f.boots = "light_boots"; f.gloves = "light_gloves"; break;
-            case "apron": f.armor = "light_armor_4"; break;
-            case "smith": f.armor = "light_armor_3"; break;
+            case "heavy": f.outfit = "heavy"; f.armor = "heavy_armor"; f.boots = "heavy_boots"; f.gloves = "heavy_gloves"; break;
+            case "medium": f.outfit = "r"; f.armor = "medium_armor"; f.boots = "medium_boots"; f.gloves = "medium_gloves"; break;
+            case "robe": f.outfit = "robe"; f.armor = "light_armor"; f.boots = "light_boots"; f.gloves = "light_gloves"; break;
+            case "apron": f.look = 2; f.armor = "light_armor_4"; break;
+            case "smith": f.look = 3; f.armor = "light_armor_3"; break;
         }
     }
 
@@ -41,42 +41,43 @@ public partial class CharModel : MonoBehaviour
         f.head = rng.Next(1, f.fem ? 4 : 7); f.hair = f.fem ? rng.Next(1, 4) : f.head;
         Color[] dye = { Color.white, new(0.74f, 0.92f, 0.7f), new(1.05f, 0.78f, 0.68f), new(0.72f, 0.84f, 1.05f), new(1.15f, 1.08f, 0.88f), new(0.82f, 0.72f, 0.86f) }; f.tint = dye[rng.Next(dye.Length)];
         Color[] hairs = { Color.white, new(1.25f, 0.95f, 0.7f), new(1.1f, 0.75f, 0.55f), new(0.75f, 0.7f, 0.7f) }; f.hairTint = hairs[rng.Next(hairs.Length)]; Color[] tones = { new(0.86f, 0.74f, 0.68f), new(0.8f, 0.66f, 0.57f), new(0.9f, 0.79f, 0.74f), new(0.7f, 0.55f, 0.46f) }; f.skin = tones[who is "Player" or "PreviewRoot" ? 0 : rng.Next(tones.Length)];
+        f.look = rng.Next(1, 4); f.qhair = rng.Next(1, 4); f.beard = !f.fem && rng.Next(2) == 0; if (!f.fem && f.qhair == 3 && rng.Next(3) > 0) f.qhair = 1; Color[] hq = { new(0.2f, 0.14f, 0.1f), new(0.36f, 0.23f, 0.13f), new(0.5f, 0.26f, 0.12f), new(0.1f, 0.09f, 0.09f), new(0.62f, 0.5f, 0.32f), new(0.5f, 0.48f, 0.46f) }, sq = { Color.white, new(0.93f, 0.86f, 0.82f), new(0.8f, 0.68f, 0.6f), new(0.62f, 0.48f, 0.4f) }; f.qhairC = hq[rng.Next(hq.Length)]; f.qskin = sq[rng.Next(sq.Length)]; float gr = 0.8f + (float)rng.NextDouble() * 0.25f; f.qtint = new Color(gr, gr * 0.97f, gr * 0.93f);
         if (who == "Player" || who == "PreviewRoot")
         {
-            int l = Mathf.Clamp(Game.look, 0, 7); f.head = f.fem ? l % 3 + 1 : l % 6 + 1; f.hair = f.fem ? (l < 3 ? l : l + 1) % 3 + 1 : l % 6 + 1; f.hairTint = l >= (f.fem ? 3 : 6) ? hairs[(l + 1) % 4] : Color.white; f.tint = Color.white;
+            int l = Mathf.Clamp(Game.look, 0, 7); f.head = f.fem ? l % 3 + 1 : l % 6 + 1; f.hair = f.fem ? (l < 3 ? l : l + 1) % 3 + 1 : l % 6 + 1; f.hairTint = l >= (f.fem ? 3 : 6) ? hairs[(l + 1) % 4] : Color.white; f.tint = Color.white; f.qtint = Color.white; f.look = 1; (f.qhair, f.beard, f.qhairC, f.qskin) = f.fem ? (l % 6) switch { 0 => (1, false, hq[1], sq[0]), 1 => (2, false, hq[0], sq[1]), 2 => (1, false, hq[2], sq[0]), 3 => (2, false, hq[3], sq[3]), 4 => (2, false, hq[4], sq[0]), _ => (3, false, hq[1], sq[1]) } : l switch { 0 => (1, false, hq[1], sq[0]), 1 => (3, true, hq[0], sq[1]), 2 => (1, true, hq[2], sq[0]), 3 => (2, false, hq[3], sq[3]), 4 => (1, true, hq[0], sq[0]), 5 => (2, false, hq[4], sq[0]), 6 => (1, false, hq[4], sq[1]), _ => (2, true, hq[3], sq[2]) };
             string ar = Game.eqArmor; if (who == "PreviewRoot") foreach (var id in Data.CLASSES[Game.cls].items) if (Data.ITEMS[id].type == "armor") ar = id;
             switch (ar)
             {
-                case "armor_leather": Dress(f, "medium"); break;
+                case "armor_leather": Dress(f, "medium"); f.look = 2; f.qtint = new Color(1.15f, 1.1f, 1.05f); break;
                 case "armor_chain": Dress(f, "heavy"); break;
                 case "robe_blue": Dress(f, "robe"); f.armorTex = "robe_blue_" + (f.fem ? "female" : "male"); break;
                 case "robe_white": Dress(f, "robe"); f.armorTex = "robe_white_" + (f.fem ? "female" : "male"); break;
-                case "rags": f.tint = new Color(0.72f, 0.7f, 0.66f); break;
+                case "rags": f.look = 2; f.qtint = new Color(0.8f, 0.76f, 0.7f); f.tint = new Color(0.72f, 0.7f, 0.66f); break;
             }
             return f;
         }
         switch (who)
         {
-            case "NPC-bram": f.head = f.hair = 5; f.tint = dye[1]; f.hairTint = hairs[1]; return f;
-            case "NPC-osric": f.head = f.hair = 6; Dress(f, "smith"); return f;
-            case "NPC-marta": f.head = 3; f.hair = 3; Dress(f, "smith", dye[3]); return f;
-            case "NPC-tilda": f.head = 1; f.hair = 1; f.tint = dye[4]; f.hairTint = hairs[2]; return f;
-            case "NPC-halvard": f.head = 2; f.hair = 2; Dress(f, "medium", new Color(1.15f, 0.85f, 0.75f)); return f;
+            case "NPC-bram": f.look = 1; f.qhair = 1; f.beard = true; f.qhairC = hq[2]; f.head = f.hair = 5; f.tint = dye[1]; f.hairTint = hairs[1]; return f;
+            case "NPC-osric": f.qhair = 2; f.beard = true; f.qhairC = hq[0]; f.head = f.hair = 6; Dress(f, "smith"); return f;
+            case "NPC-marta": f.qhair = 2; f.qhairC = hq[1]; f.head = 3; f.hair = 3; Dress(f, "smith", dye[3]); return f;
+            case "NPC-tilda": f.look = 1; f.qhair = 1; f.qhairC = hq[4]; f.head = 1; f.hair = 1; f.tint = dye[4]; f.hairTint = hairs[2]; return f;
+            case "NPC-halvard": f.qhair = 2; f.beard = true; f.qhairC = hq[5]; f.look = 3; f.head = 2; f.hair = 2; Dress(f, "medium", new Color(1.15f, 0.85f, 0.75f)); return f;
             case "NPC-edwin": f.monk = true; f.tint = Color.white; return f;
-            case "NPC-greta": f.head = 2; f.hair = 2; Dress(f, "apron"); return f;
-            case "NPC-mira": f.head = 1; f.hair = 1; f.tint = dye[1]; f.hairTint = hairs[2]; return f;
-            case "NPC-maren": f.head = 3; f.hair = 2; Dress(f, "robe"); f.armorTex = "robe_blue_female"; f.hairTint = new Color(0.62f, 0.62f, 0.66f); return f;
-            case "NPC-isolde": f.head = 2; f.hair = 3; Dress(f, "robe"); f.armorTex = "robe_white_female"; f.skin = new Color(0.72f, 0.74f, 0.92f); f.hairTint = new Color(0.5f, 0.5f, 0.6f); f.eyes = new Color(0.75f, 0.5f, 1f); return f;
-            case "NPC-kael": f.head = 3; f.hair = 3; Dress(f, "medium", new Color(0.42f, 0.4f, 0.48f)); return f;
-            case "NPC-fenwick": f.head = 4; f.hair = 4; Dress(f, "apron", dye[2]); return f;
+            case "NPC-greta": f.qhair = 2; f.qhairC = hq[2]; f.head = 2; f.hair = 2; Dress(f, "apron"); return f;
+            case "NPC-mira": f.look = 3; f.qhair = 1; f.qhairC = hq[2]; f.head = 1; f.hair = 1; f.tint = dye[1]; f.hairTint = hairs[2]; return f;
+            case "NPC-maren": f.qhair = 2; f.qhairC = new Color(0.75f, 0.75f, 0.78f); f.head = 3; f.hair = 2; Dress(f, "robe"); f.armorTex = "robe_blue_female"; f.hairTint = new Color(0.62f, 0.62f, 0.66f); return f;
+            case "NPC-isolde": f.qhair = 1; f.qhairC = new Color(0.4f, 0.38f, 0.5f); f.qskin = new Color(0.8f, 0.84f, 1.05f); f.head = 2; f.hair = 3; Dress(f, "robe"); f.armorTex = "robe_white_female"; f.skin = new Color(0.72f, 0.74f, 0.92f); f.hairTint = new Color(0.5f, 0.5f, 0.6f); f.eyes = new Color(0.75f, 0.5f, 1f); return f;
+            case "NPC-kael": f.look = 2; f.qhair = 3; f.beard = true; f.qhairC = hq[3]; f.head = 3; f.hair = 3; Dress(f, "medium", new Color(0.42f, 0.4f, 0.48f)); return f;
+            case "NPC-fenwick": f.qhair = 1; f.qhairC = hq[0]; f.head = 4; f.hair = 4; Dress(f, "apron", dye[2]); return f;
         }
         switch (n)
         {
             case "character-rahip": f.monk = true; f.tint = new Color(0.34f, 0.3f, 0.32f); break;
             case "character-skeleton": f.skeleton = true; f.eyes = new Color(0.85f, 0.4f, 1f); break;
-            case "character-vampire": Dress(f, "heavy", new Color(0.33f, 0.36f, 0.46f)); f.helm = "heavy_helmet"; f.skin = new Color(0.45f, 0.55f, 0.6f); f.eyes = new Color(0.4f, 0.8f, 1f); break;
-            case "character-zombie": f.head = 3; f.hair = 0; f.skin = new Color(0.52f, 0.66f, 0.42f); f.tint = new Color(0.55f, 0.56f, 0.46f); f.gloves = "hands_default"; f.eyes = new Color(0.95f, 0.9f, 0.3f); break;
-            case "character-raider": f.fem = rng.Next(4) == 0; if (f.fem) { f.head = rng.Next(1, 4); f.hair = rng.Next(1, 4); } Dress(f, "medium", new Color(0.85f, 0.75f, 0.7f)); if (rng.Next(3) > 0) f.helm = "medium_helmet"; break;
+            case "character-vampire": f.qskin = new Color(0.5f, 0.62f, 0.7f); Dress(f, "heavy", new Color(0.33f, 0.36f, 0.46f)); f.helm = "heavy_helmet"; f.skin = new Color(0.45f, 0.55f, 0.6f); f.eyes = new Color(0.4f, 0.8f, 1f); break;
+            case "character-zombie": f.qskin = new Color(0.72f, 0.9f, 0.62f); f.qtint = new Color(0.8f, 0.8f, 0.68f); f.look = 2; f.qhair = 0; f.beard = false; f.head = 3; f.hair = 0; f.skin = new Color(0.52f, 0.66f, 0.42f); f.tint = new Color(0.55f, 0.56f, 0.46f); f.gloves = "hands_default"; f.eyes = new Color(0.95f, 0.9f, 0.3f); break;
+            case "character-raider": f.fem = rng.Next(4) == 0; if (f.fem) { f.head = rng.Next(1, 4); f.hair = rng.Next(1, 4); } Dress(f, "medium", new Color(0.85f, 0.75f, 0.7f)); f.look = rng.Next(3) == 0 ? 1 : rng.Next(2, 4); f.qtint = new Color(0.85f, 0.78f, 0.72f); if (rng.Next(3) > 0) f.helm = "medium_helmet"; break;
             case "character-soldier": Dress(f, "heavy", new Color(0.98f, 0.9f, 0.84f)); f.helm = "heavy_helmet"; break;
             case "character-knight": Dress(f, "heavy", new Color(0.84f, 0.91f, 1.04f)); f.helm = "heavy_helmet"; break;
             default: if (rng.Next(3) == 0) Dress(f, "apron", f.tint); break;
@@ -101,10 +102,19 @@ public partial class CharModel : MonoBehaviour
             if (f.skeleton) r.Add(Gfx.BoneMan(r.d), Gfx.BoneMat());
             else
             {
-                r.Add(pf + f.armor, f.tint, f.armorTex); r.Add(pf + f.boots, f.boots.StartsWith("heavy") || cmUndead ? f.tint : Color.white); r.Add(pf + f.gloves, f.gloves.StartsWith("heavy") || f.gloves.StartsWith("medium") ? f.tint : f.skin);
-                r.Add(pf + (f.head == 1 ? "head_default" : "head_" + f.head), f.skin);
-                if (f.helm != "") r.Add(pf + f.helm, f.tint); else if (f.hair > 0) r.Add(pf + "hair_" + f.hair, f.hairTint);
-                if (who is "Player" or "PreviewRoot" && Game.race == "elf" && f.helm == "") Gfx.ElfEars(r);
+                string q = f.fem ? "q_f_" : "q_m_", qs = f.fem ? "q_skin_f" : "q_skin_m", lk = f.look < 2 ? "" : f.look.ToString(); bool helm = f.helm == "heavy_helmet"; f.hood = f.helm == "medium_helmet";
+                if (f.outfit is "heavy" or "robe")
+                {
+                    r.Add(pf + f.armor, f.tint, f.armorTex); r.Add(pf + f.boots, f.boots.StartsWith("heavy") ? f.tint : Color.white); r.Add(pf + f.gloves, f.gloves.StartsWith("heavy") ? f.tint : f.skin);
+                    if (helm) { r.Add(pf + (f.head == 1 ? "head_default" : "head_" + f.head), f.skin); r.Add(pf + f.helm, f.tint); }
+                }
+                else if (f.outfit == "r") foreach (var p in new[] { "r_body", "r_belt", "r_arms", "r_brace", "r_legs", "r_feet", "r_knee", "r_pauld" }) r.Add(q + p, f.qtint, "q_ranger" + lk);
+                else { foreach (var p in new[] { "p_body", "p_legs", "p_feet" }) r.Add(q + p, f.qtint, "q_peasant" + lk); r.Add(q + "p_arms", cmUndead ? f.qskin : f.qtint, "q_peasant" + lk); if (!f.fem) r.Add("q_m_hands", f.qskin); }
+                if (!helm)
+                {
+                    r.Add(q + (f.hood ? "headh" : "head"), f.qskin, qs); r.Add(q + "brow", f.qhairC); if (f.eyes.HasValue) r.Add(r.d.parts[q + "eyes"].mesh, Gfx.MatTex(RigData.PTex("q_eyes"), f.eyes.Value, 1.2f)); else r.Add(q + "eyes"); f.eyes = null;
+                    if (f.hood) r.Add(q + "r_hood", f.qtint, "q_ranger" + lk); else if (f.qhair > 0) r.Add(q + "hair_" + f.qhair, f.qhairC); if (f.beard && !f.fem) r.Add(q + "beard", f.qhairC); if (who is "Player" or "PreviewRoot" && Game.race == "elf" && !f.hood) Gfx.ElfEars(r);
+                }
             }
             if (f.eyes.HasValue) { var h = r.Bone("head"); foreach (int s2 in new[] { -1, 1 }) { var e = Gfx.Sphere(h, 0.022f, Vector3.zero, f.eyes.Value, 0.9f); e.transform.position = r.transform.TransformPoint(f.skeleton ? new Vector3(0.125f * s2, 3.985f, 0.43f) : new Vector3(0.085f * s2, 3.925f, 0.232f)); e.transform.rotation = r.transform.rotation; } }
             cm.handR = r.Bone("wep_pos_R"); cm.handL = r.Bone("wep_pos_L"); if (f.skeleton) cm.breed = "bones"; else if (spec.Contains("zombie")) cm.breed = "zombie";
@@ -137,6 +147,11 @@ public partial class CharModel : MonoBehaviour
         {
             float k = doK, up = Mathf.SmoothStep(0, 1, Mathf.Clamp01(k / 0.24f)) * (1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01((k - 0.5f) / 0.4f))), ex = Mathf.SmoothStep(0, 1, Mathf.Clamp01((k - 0.22f) / 0.12f)) * (1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01((k - 0.46f) / 0.2f)));
             rig.Sample("u_swordidle", 0.2f, w, false, true); rig.Turn("leg_upper_R", new Vector3(-88 * up - 8 * ex, 0, 0) * w); rig.Turn("leg_lower_R", new Vector3(94 * up - 92 * ex, 0, 0) * w); rig.Turn("foot_R", new Vector3(-26 * ex, 0, 0) * w); rig.Turn("torso", new Vector3(10 * up - 34 * ex, 14 * ex, 0) * w); rig.Shift("pelvis", new Vector3(0, 0.12f * up, 0.28f * ex) * w); return;
+        }
+        if (lastC == "u_climb")
+        {
+            float k = doK, up = 1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01((k - 0.35f) / 0.5f)), kn = Mathf.Sin(Mathf.Clamp01(k) * Mathf.PI); rig.Sample("u_crouch", 0.1f, w * 0.45f * kn, false, true); foreach (var e in new[] { "_L", "_R" }) { rig.RestBlend("arm_upper" + e, w * 0.8f); rig.RestBlend("arm_lower" + e, w * 0.8f); rig.Turn("arm_upper" + e, new Vector3(-150 * up - 25, 0, 0) * w); rig.Turn("arm_lower" + e, new Vector3(-30 - 30 * (1 - up), 0, 0) * w); }
+            rig.Turn("leg_upper_R", new Vector3(-55 * kn, 0, 0) * w); rig.Turn("leg_lower_R", new Vector3(60 * kn, 0, 0) * w); rig.Turn("torso", new Vector3(-6 * kn, 0, 0) * w); return;
         }
         if (lastC == "u_hop") { rig.Sample("u_crouch", 0.1f, w * 0.75f, false, true); rig.Turn("torso", new Vector3(-12, 0, 0) * w); rig.Shift("pelvis", new Vector3(0, Mathf.Sin(doK * Mathf.PI) * 0.35f, 0) * w); return; }
         rig.Sample(lastC, doK, w, doUp, false);
@@ -184,6 +199,7 @@ public partial class CharModel : MonoBehaviour
         if (!two && wkind != "" && wFight < 1) rig.Sample(pre + "idle_combat_" + st, time / 1.6f, 0.35f * (1 - wFight), true, true, fin); // silahı kavrayan el
         float wr = runW * go * (1 - wCrouch);
         if (wr > 0) { float sv = Mathf.InverseLerp(5.4f, 6.8f, speed); rig.Sample("u_jog", step + RunOffset("u_jog"), wr, false, true, fin); if (sv > 0) rig.Sample("u_sprint", step + RunOffset("u_sprint"), wr * sv, false, true, fin); if (two) rig.Sample(pre + "idle_combat_" + st, time / 1.6f, 0.6f * wr, true, true, fin); }
+        if (wr > 0) { float lb = wr * Mathf.Lerp(24, 15, Mathf.InverseLerp(5.4f, 6.8f, speed)); rig.Turn("torso", new Vector3(-lb, 0, 0)); rig.Turn("head", new Vector3(lb * 0.85f, 0, 0)); }
         Walk(go * (1 - wr));
         if (wCrouch > 0.01f) { if (go > 0.02f) rig.Sample("u_crouchwalk", step + RunOffset("u_crouchwalk"), wCrouch, false, true, fin); if (go < 0.98f) rig.Sample("u_crouch", time / 3, wCrouch * (1 - go), false, true, fin); }
         if (wAir > 0.01f) rig.Sample("u_jumploop", time * 0.8f, wAir * 0.9f, false, true, fin);
@@ -219,7 +235,7 @@ public partial class CharModel : MonoBehaviour
             rig.Turn("arm_lower_L", new Vector3(-20 - Mathf.Sin(time * 3.7f + 1) * 12, 0, 0) * g);
         }
         if (doW < 0.98f || doUp) { Lean(dv, dt); IdleLife(dt, move); Look(cam, dt, go); }
-        if (breed == "zombie" && !dead) { rig.Sample("u_zidle", time / 3.2f, 1 - go, false, true, fin); rig.Sample("u_zwalk", step * 1.1f, go * (1 - wr), false, true, fin); }
+        if (breed == "zombie" && !dead) { rig.Sample("u_zidle", time / 3.2f, 1 - go, false, true, fin); rig.Sample("u_zwalk", step * 1.1f, go * (1 - wr), false, true, fin); rig.Turn("torso", new Vector3(-24 * (1 - wr), 0, 0)); rig.Turn("head", new Vector3(8 * (1 - wr), 0, 0)); }
         DoTick(dt); bool body = doW > 0.5f && !doUp;
         if (flinch > 0) { flinch = Mathf.Max(0, flinch - dt * 3.2f); float k = Mathf.Sin(flinch * Mathf.PI) * 42; rig.Turn("torso", new Vector3(flinchDir.z * k, 0, -flinchDir.x * k)); rig.Turn("head", new Vector3(-flinchDir.z * k * 0.8f, 0, flinchDir.x * k * 0.6f)); }
         rig.Apply(fin, once.StartsWith("attack") || flinch > 0 || body ? 1 : 1 - Mathf.Exp(-dt * 20)); if (!body && wSwim < 0.3f) Plant(dt, fin);

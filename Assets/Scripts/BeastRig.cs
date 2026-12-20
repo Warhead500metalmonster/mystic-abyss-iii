@@ -13,11 +13,12 @@ public class BeastRig : MonoBehaviour
         foreach (var (n, p) in m.r.d.parts)
             if (m.bug) m.r.Add(n, new Color(0.62f, 0.5f, 0.85f)); else if (m.wolf) m.r.Add(p.mesh, Gfx.MatTex(Gfx.Tex("wolf_fur"), FUR)); else if (n == "Eyes") m.r.Add(p.mesh, Gfx.Mat(new Color(1f, 0.55f, 0.15f), 0.7f)); else m.r.Add(n);
         if (m.wolf) foreach (int s in new[] { -1, 1 }) m.Eye(s);
+        if (m.boar) m.r.transform.localRotation = Quaternion.Euler(0, 180, 0);   // bu model -z yönüne bakıyor
         m.Pose(0, 0, -1); return g;
     }
 
     // gerçek gövde ölçüsü (deri sınır kutusu şişirilmiş olduğundan mesh'ten)
-    public Bounds Body() { var b = new Bounds(); bool f = true; foreach (var p in r.d.parts.Values) { if (f) { b = p.mesh.bounds; f = false; } else b.Encapsulate(p.mesh.bounds); } return new Bounds(b.center * scale + r.transform.localPosition, b.size * scale); }
+    public Bounds Body() { var b = new Bounds(); bool f = true; foreach (var p in r.d.parts.Values) { if (f) { b = p.mesh.bounds; f = false; } else b.Encapsulate(p.mesh.bounds); } return new Bounds((boar ? new Vector3(-b.center.x, b.center.y, -b.center.z) : b.center) * scale + r.transform.localPosition, b.size * scale); }
 
     void Eye(int s)
     {
@@ -61,7 +62,7 @@ public class BeastRig : MonoBehaviour
 
     public void Die(float k)
     {
-        if (boar) { float e2 = k * k; r.transform.localRotation = Quaternion.Euler(0, 0, 86 * e2); r.transform.localPosition = new Vector3(0.4f * e2, Mathf.Lerp(0.61f, 0.3f, e2), 0); return; }
+        if (boar) { float e2 = k * k; r.transform.localRotation = Quaternion.Euler(0, 0, 86 * e2) * Quaternion.Euler(0, 180, 0); r.transform.localPosition = new Vector3(0.4f * e2, Mathf.Lerp(0.61f, 0.3f, e2), 0); return; }
         if (bug) { float q = k * k; r.transform.localRotation = Quaternion.Euler(0, 0, 178 * q); r.transform.localPosition = new Vector3(0, 0.45f * Mathf.Sin(q * Mathf.PI) + 0.45f * q, 0); return; }
         if (!wolf) { r.Sample("Die", k, 1, false, false); r.Apply(); return; }
         float e = k * k; r.transform.localRotation = Quaternion.Euler(0, 0, 88 * e); r.transform.localPosition = new Vector3(0.35f * e, 0.16f * e, 0);

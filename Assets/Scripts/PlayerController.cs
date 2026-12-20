@@ -109,7 +109,7 @@ public partial class PlayerController : MonoBehaviour
         if (Cfg.Down("use") && interactTarget != null && !(interactTarget is Object o && o == null)) interactTarget.Interact(this);
     }
 
-    [System.NonSerialized] public bool swimming; [System.NonSerialized] public Vector3? autoSwim; public float VelY => vel.y; public float HorizSpeed => new Vector2(vel.x, vel.z).magnitude;
+    [System.NonSerialized] public bool swimming; [System.NonSerialized] public Vector3? autoSwim; public float VelY => vel.y; public Vector3 Vel => vel; public float HorizSpeed => new Vector2(vel.x, vel.z).magnitude;
     void Swim(Vector2 inp, float depth, float dt)
     {
         crouch = false; blocking = false; float sp = (running ? 4.1f : 2.7f) * (1 + Game.Skill("athletics") / 250f) * (Game.CarryWeight() > Game.CarryMax() ? 0.5f : 1); bool up = !frozen && Cfg.Held("jump") || !frozen && Cfg.Held("dodge"), down = !frozen && Cfg.Held("crouch"), surf = depth < 1.5f;
@@ -133,6 +133,7 @@ public partial class PlayerController : MonoBehaviour
             wasDead = true; autoWalk = false; lockOn = null; vel.y -= 22 * dt; vel.x = vel.z = 0; cc.Move(vel * dt); if (cc.isGrounded) vel.y = 0;
             CameraTick(dt); return;
         }
+        if (climbT >= 0) { Climb(dt); CameraTick(dt); return; }
         if (wasDead) { wasDead = false; act = Act.None; modelKey = ""; RebuildModel(); }
         if (!frozen) HandleKeys(); else lockOn = null;
         if (cineLook.HasValue)
@@ -183,7 +184,7 @@ public partial class PlayerController : MonoBehaviour
             landV = 0; if (vel.y < 0) vel.y = -2f;
         }
         else { groundT -= dt; vel.y -= 22 * dt; landV = Mathf.Max(landV, -vel.y); }
-        jumpBuf -= dt; if (jumpBuf > 0 && groundT > 0 && !busy && !frozen && Game.sp > 8) { jumpBuf = 0; groundT = 0; vel.y = 7f * Dev.jump; Spend(8); Game.UseSkill("athletics", 0.05f); }
+        if (jumpBuf > 0 && !busy && !frozen && !held && TryClimb()) return; jumpBuf -= dt; if (jumpBuf > 0 && groundT > 0 && !busy && !frozen && Game.sp > 8) { jumpBuf = 0; groundT = 0; vel.y = 7f * Dev.jump; Spend(8); Game.UseSkill("athletics", 0.05f); }
         cc.Move(vel * dt);
         moved:
         float hv = new Vector2(vel.x, vel.z).magnitude;
@@ -232,9 +233,10 @@ public partial class PlayerController : MonoBehaviour
         var cp = p1 + rot * Vector3.back * dist; if (shake > 0) { shake = Mathf.Max(0, shake - dt * 2.6f); cp += Random.insideUnitSphere * shake * 0.1f * Cfg.shake; }
         if (WaterFx.I && WaterFx.I.Depth is > 0.12f and < 1.5f) cp.y = Mathf.Max(cp.y, World.WATER_Y + 0.3f);   // baş sudan dışarıdaysa kamera da dışarıda
         for (float left = Mathf.Min(dt, 0.1f); left > 0; left -= 0.01f) { float hh = Mathf.Min(left, 0.01f); punchV += (-punch * 260 - punchV * 19) * hh; punch += punchV * hh; }
-        cam.transform.SetPositionAndRotation(cp, rot * Quaternion.Euler(punch * Cfg.shake) * Quaternion.Euler(0, 0, roll)); HideModel(dist < 0.62f);
+        cam.transform.SetPositionAndRotation(cp, rot * Quaternion.Euler(punch * Cfg.shake) * Quaternion.Euler(0, 0, roll)); HideModel(dist < 0.62f); if (testCam.HasValue) { var tc = testCam.Value; cam.transform.position = tc.at + tc.off; cam.transform.LookAt(tc.at); HideModel(false); }
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, aim ? Cfg.fov - (Perks.Has("archery2") ? 24 : 14) : Cfg.fov - 6 + (running ? 5 : 0), Mathf.Min(1, dt * 6));
     }
+    [System.NonSerialized] public (Vector3 at, Vector3 off)? testCam;
     public void Punch(float p, float y, float r) => punchV += new Vector3(p, y, r) * 9;
     public void Shake(float k) { shake = Mathf.Max(shake, k); Pad.Rumble(k * 1.3f, k * 0.9f, 0.1f + k * 0.25f); }
 
@@ -309,8 +311,26 @@ public partial class PlayerController : MonoBehaviour
         return Dev.ghost ? -1 : n;
     }
 
+    // ------------------------------------------------------------------ tırmanma: önündeki duvar, kaya ya da kasanın üstüne
+    float climbT = -1, climbLen; Vector3 climbA, climbB; public bool Climbing => climbT >= 0;
+    public bool TestClimb() => TryClimb();
+    bool TryClimb()
+    {
+        var f = moveDir.sqrMagnitude > 0.1f ? moveDir.normalized : transform.forward; if (Vector3.Angle(f, transform.forward) > 60) return false; var p = transform.position; const int M = 1;
+        if (!Physics.SphereCast(p + Vector3.up * 0.75f, 0.2f, f, out var w, 0.85f, M, QueryTriggerInteraction.Ignore) || w.normal.y > 0.6f || w.rigidbody && !w.rigidbody.isKinematic) return false;
+        if (!Physics.Raycast(w.point + f * 0.35f + Vector3.up * (2.45f - (w.point.y - p.y)), Vector3.down, out var t, 2.1f, M, QueryTriggerInteraction.Ignore)) return false; float h = t.point.y - p.y; if (h < 0.7f || h > 2.4f || t.normal.y < 0.65f) return false;
+        var b = t.point + Vector3.up * 0.06f; float r = cc.radius * 0.8f; if (Physics.CheckCapsule(b + Vector3.up * (r + 0.1f), b + Vector3.up * (cc.height - r), r, M, QueryTriggerInteraction.Ignore) || Physics.Raycast(p + Vector3.up * 1.2f, Vector3.up, h + 0.5f, M, QueryTriggerInteraction.Ignore) || Game.sp < 6) return false;
+        climbA = p; climbB = b; climbT = 0; climbLen = Mathf.Lerp(0.42f, 0.75f, (h - 0.7f) / 1.7f); jumpBuf = 0; vel = Vector3.zero; landV = 0; cc.enabled = false; Spend(9); Turn(f); transform.rotation = Quaternion.Euler(0, bodyYaw, 0); blocking = false; act = Act.None; if (model) { model.hold = 0; model.Do("u_climb", climbLen); } Sfx.Play("cloth", 0.9f, 0.8f); Game.UseSkill("athletics", 0.12f); return true;
+    }
+    void Climb(float dt)
+    {
+        climbT += dt / climbLen; float k = Mathf.Clamp01(climbT), y = Mathf.SmoothStep(0, 1, Mathf.Clamp01(k / 0.72f)), z = Mathf.SmoothStep(0, 1, Mathf.Clamp01((k - 0.45f) / 0.55f)); transform.position = new Vector3(Mathf.Lerp(climbA.x, climbB.x, z), Mathf.Lerp(climbA.y, climbB.y, y), Mathf.Lerp(climbA.z, climbB.z, z));
+        if (k < 1) return; climbT = -1; cc.enabled = true; Sfx.Play("step", 0.9f, 0.7f); Fx.Dust(transform.position, 0.35f);
+    }
+
     public void Teleport(Vector3 p, float? newYaw = null)
     {
+        climbT = -1;
         cc.enabled = false; transform.position = p; cc.enabled = true; vel = Vector3.zero; pivSet = false;
         if (newYaw.HasValue) { yaw = bodyYaw = newYaw.Value; transform.rotation = Quaternion.Euler(0, bodyYaw, 0); }
     }

@@ -31,6 +31,7 @@ public partial class PlayerController
     public bool Aiming => kind == "bow" && act == Act.None && UiFree && drawT >= 0;
     public bool Rolling => act == Act.Roll && actT > 0.03f && actT < 0.43f;
     bool UiFree => (Cursor.lockState == CursorLockMode.Locked || Pad.On) && !frozen;
+    public bool Attacking => act is Act.Light or Act.Heavy; public int swingN;
     public void Press(Act a) { if (act == Act.None) Do(a); } public void Demo(float d) { if (model) model.draw = d; }
     void Queue(Act a) { buf = a; bufT = 0.35f; }
 
@@ -50,11 +51,14 @@ public partial class PlayerController
     {
         if (Game.sp < 2) { UI.I.Tired(); return; }
         foreach (var e in Enemy.All) if (!e.dead && e.Broken && (e.transform.position - transform.position).magnitude < 2.5f && Vector3.Angle(transform.forward, e.transform.position - transform.position) < 80) { Finish(e); return; }
+        // arkasından habersiz düşmana: tek ölümcül darbe
+        if (kind != "fist" && cc.isGrounded) foreach (var e in Enemy.All) { if (e.dead || e.calm || !e.IsUnaware() || e.Quad) continue; var d = e.transform.position - transform.position; d.y = 0; if (d.magnitude < 2.1f && Vector3.Angle(transform.forward, d) < 70 && Vector3.Angle(e.transform.forward, d) < 75) { back = true; Finish(e); return; } }
         var ch = Move.Chain(kind); if (comboT <= 0) combo = 0; mv = power ? kind == "fist" ? Move.Hook : Move.H : ch[combo % ch.Length]; combo = power ? 0 : combo + 1; if (kind != "fist") { if (!cc.isGrounded && groundT < 0.02f) { mv = Move.Air; combo = 0; } else if (!power && sprintT > 0) { mv = Move.Dash; combo = 0; } else if (!power && Time.time - rollEnd < 0.3f) { mv = Move.Up; combo = 2 % ch.Length; } } sprintT = 0;
-        mvSp = WeaponSpeed; Begin(power ? Act.Heavy : Act.Light, mv.Total / mvSp); Spend(mv.sp * (power && Perks.Has("melee3") ? 0.7f : 1)); Turn(Heading(4.5f)); if (model) model.Do(mv, mvSp);
+        chg = 0; full = false; mvSp = WeaponSpeed; swingN++; Begin(power ? Act.Heavy : Act.Light, mv.Total / mvSp); Spend(mv.sp * (power && Perks.Has("melee3") ? 0.7f : 1)); Turn(Heading(4.5f)); if (model) model.Do(mv, mvSp);
     }
     float rollEnd; string potId; GameObject flask;
     void Turn(Vector3 d) { d.y = 0; if (d.sqrMagnitude > 0.01f) bodyYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
+    bool back, heavyHeld, full; float chg;
     void Finish(Enemy e) { finishing = e; mv = Move.H; mvSp = 1.15f; Begin(Act.Finish, mv.Total / mvSp); e.Hold(1.2f); Trail(true); Turn(e.transform.position - transform.position); if (model) model.Do(mv, mvSp); Sfx.Play("draw", 0.8f); }
 
     void Roll()
@@ -87,7 +91,7 @@ public partial class PlayerController
     {
         if (act != Act.Drink && flask) EndDrink(); if (swimming) { act = Act.None; blocking = false; drawT = holdL = -1; return; }
         if (hitStop > 0) { hitStop -= dt; if (hitStop <= 0 && model) model.hold = 0; else return; }
-        var ms = Mouse.current; bool fr = UiFree, ml = Cursor.lockState == CursorLockMode.Locked && ms != null, bow = kind == "bow", lmb = fr && (ml && ms.leftButton.isPressed || (bow || held || throwLock) && (Pad.Held("atk") || Pad.Held("heavy"))), rmb = fr && (ml && ms.rightButton.isPressed || Pad.Held("block")), ldn = fr && (ml && ms.leftButton.wasPressedThisFrame || Pad.Down("atk")), rdn = fr && (ml && ms.rightButton.wasPressedThisFrame || Pad.Down("block")); comboT -= dt; bufT -= dt; if (bufT <= 0) buf = Act.None;
+        var ms = Mouse.current; bool fr = UiFree, ml = Cursor.lockState == CursorLockMode.Locked && ms != null, bow = kind == "bow", lmb = fr && (ml && ms.leftButton.isPressed || (bow || held || throwLock) && (Pad.Held("atk") || Pad.Held("heavy"))), rmb = fr && (ml && ms.rightButton.isPressed || Pad.Held("block")), ldn = fr && (ml && ms.leftButton.wasPressedThisFrame || Pad.Down("atk")), hh = heavyHeld = fr && (ml && ms.leftButton.isPressed || Pad.Held("heavy")), rdn = fr && (ml && ms.rightButton.wasPressedThisFrame || Pad.Down("block")); comboT -= dt; bufT -= dt; if (bufT <= 0) buf = Act.None;
         if (held) { if (lmb) { Release(Mathf.Lerp(13, 7, held.rb.mass / 26)); throwLock = true; } return; }
         if (throwLock) { if (lmb) return; throwLock = false; }
         // girdi: kısa tık hafif, basılı tutma ağır; eylem sürerken sıraya girer
@@ -141,12 +145,14 @@ public partial class PlayerController
         switch (act)
         {
             case Act.Light: case Act.Heavy:
+                // ağır saldırı basılı tutulursa güç toplar
+                if (act == Act.Heavy && mv == Move.H && !did && heavyHeld && chg < 0.95f && actT * mvSp > mv.wind * 0.6f && Game.sp > 1) { chg += Time.deltaTime; actT -= Time.deltaTime; if (model) { model.hold = Time.deltaTime * 1.01f; if (!full && chg > 0.8f) { full = true; Fx.Seal(transform, new Color(1, 0.6f, 0.25f), 0.5f); Sfx.Play("parry", 0.7f, 0.5f); Pad.Rumble(0.4f, 0.6f, 0.15f); } } if (lockOn) Face(lockOn.transform.position - transform.position, Time.deltaTime * 6); return; }
                 float a = actT * mvSp; if (!did && a > mv.wind * 0.75f) { did = true; Sfx.Play(mv.heavy ? "swing_big" : "swing", Random.Range(0.94f, 1.06f) * (Game.Weapon().speed < 0.9f ? 0.85f : 1)); if (model) Trail(true); if (mv.heavy || mv == Move.Dash) Fx.Dust(transform.position, 0.45f); }
                 if (a > mv.wind - 0.02f && (a < mv.wind + mv.swing + 0.03f || !swept)) Sweep(); else if (a > mv.wind + mv.swing + 0.1f) Trail(false); break;
             case Act.Finish:
                 if (!did && actT * mvSp > mv.wind + mv.swing * 0.45f)
                 {
-                    did = true; if (finishing && !finishing.dead) { float d = Mathf.Max(45, Game.MeleeDamage(true) * 2.6f); HitFx.Spawn(finishing.Center, finishing.Blood, transform.forward, 34); Fx.Ring(finishing.transform.position, new Color(1, 0.3f, 0.15f), 3.5f); finishing.Unbreak(); finishing.Hurt(d, transform.position, true); UI.I.HitFoe(finishing); Impact(finishing, true); SlowMo(0.22f, 0.45f); Game.UseSkill("melee", 1.5f); Game.sp = Mathf.Min(Game.spMax, Game.sp + 25); }
+                    did = true; if (finishing && !finishing.dead) { float d = Mathf.Max(45, Game.MeleeDamage(true) * 2.6f); if (back) { back = false; d *= (kind == "dagger" ? 2 : 1.35f) * (Perks.Has("sneak2") ? 1.6f : 1); Game.Msg("Sırttan vurdun!"); Game.UseSkill("sneak", 2); } HitFx.Spawn(finishing.Center, finishing.Blood, transform.forward, 34); Fx.Ring(finishing.transform.position, new Color(1, 0.3f, 0.15f), 3.5f); finishing.Unbreak(); finishing.Hurt(d, transform.position, true); UI.I.HitFoe(finishing); Impact(finishing, true); SlowMo(0.22f, 0.45f); Game.UseSkill("melee", 1.5f); Game.sp = Mathf.Min(Game.spMax, Game.sp + 25); }
                 }
                 break;
             case Act.Kick: if (!did && actT > 0.2f) { did = true; KickHit(); } break;
@@ -185,14 +191,14 @@ public partial class PlayerController
     }
     void Strike(IHittable e, Vector3 at)
     {
-        bool power = mv.heavy, first = struck.Count == 1; float dmg = Game.MeleeDamage(false) * mv.dmg * (first ? 1 : 0.75f) * Dev.dmg; bool sneak = e.IsUnaware() && crouchT > 0;
+        bool power = mv.heavy, first = struck.Count == 1; float dmg = Game.MeleeDamage(false) * mv.dmg * (1 + chg * 0.75f) * (first ? 1 : 0.75f) * Dev.dmg; bool sneak = e.IsUnaware() && crouchT > 0;
         if (sneak) { float mul = (kind == "dagger" ? 3 : 2) * (Perks.Has("sneak2") ? 2 : 1); dmg *= mul; Game.Msg($"{mul:0} kat hasarlı gizli saldırı!"); Game.UseSkill("sneak", 1.5f); }
         if (e is Enemy ge && ge.Guarding(transform.position))
         {
             at = ge.Center + (transform.position - ge.Center).normalized * 0.45f; HitFx.Spawn(at, new Color(1, 0.75f, 0.35f), transform.position - at, 12, true); Sfx.Play("block", Random.Range(0.95f, 1.1f)); ge.GuardHit(mv.poise * (power ? 1.9f : 0.8f), transform.position); UI.I.HitFoe(ge); hitStop = 0.08f; if (model) model.hold = 0.08f; Shake(0.25f); Punch(-1.2f, 1, -1); if (!power) { vel = -transform.forward * 3; } return;
         }
         if (Perks.Has("melee4") && Random.value < 0.15f) { dmg *= 1.5f; Sfx.Play("slice", 0.7f); Shake(0.4f); }
-        if (e is Enemy en) { en.hitAt = at; en.PoiseHit(mv.poise * (kind is "mace" or "axe" ? 1.35f : kind == "dagger" ? 0.6f : 1) * (power && Perks.Has("melee5") ? 1.4f : 1)); e.Hurt(dmg, transform.position, power); UI.I.HitFoe(en); Game.UseSkill("melee", power ? 1.4f : 1); Impact(en, en.dead); }
+        if (e is Enemy en) { en.hitAt = at; en.PoiseHit(mv.poise * (1 + chg * 0.6f) * (kind is "mace" or "axe" ? 1.35f : kind == "dagger" ? 0.6f : 1) * (power && Perks.Has("melee5") ? 1.4f : 1)); e.Hurt(dmg, transform.position, power); UI.I.HitFoe(en); Game.UseSkill("melee", power ? 1.4f : 1); Impact(en, en.dead); }
         else { e.Hurt(dmg, transform.position, power); Game.UseSkill("melee", 0.4f); Impact(null, e.Dead); }
     }
     float crouchT => crouch ? 1 : 0;
@@ -257,7 +263,7 @@ public partial class PlayerController
     // ------------------------------------------------------------------ darbe almak
     public void TakeDamage(float amount, Vector3? from, bool raw = false, bool heavy = false, Enemy by = null)
     {
-        if (dead || invuln || Dev.god || !raw && Rolling) return; float dmg = amount;
+        if (Climbing || dead || invuln || Dev.god || !raw && Rolling) return; float dmg = amount;
         if (!raw)
         {
             dmg *= Cfg.dmgIn * 100f / (100f + Game.ArmorValue() * 3f);

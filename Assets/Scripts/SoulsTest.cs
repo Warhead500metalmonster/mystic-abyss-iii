@@ -10,7 +10,7 @@ public static class SoulsTest
 
     public static IEnumerator Run(int part, string dir)
     {
-        D = dir; var m = Main.I; var w = m.world; m.story.enabled = false; P.invuln = true; Vector3 o = default;
+        Enemy.archers = 0; D = dir; var m = Main.I; var w = m.world; m.story.enabled = false; P.invuln = true; Vector3 o = default;
         if (w) { o = new Vector3(-250, 0, 140); for (float bs = 1e9f, x = -330; x < 330; x += 20) for (float z = 60; z < 420; z += 20) { float h0 = w.Height(x, z), v = 0; for (int i = 0; i < 8; i++) { var q = Quaternion.Euler(0, i * 45, 0) * Vector3.forward * 11; v += Mathf.Abs(w.Height(x + q.x, z + q.z) - h0); } if (h0 < World.WATER_Y + 3) v += 50; foreach (var po in w.pois.Values) if (Vector3.Distance(po.pos, new Vector3(x, 0, z)) < 60) v += 20; if (v < bs) { bs = v; o = new Vector3(x, 0, z); } } w.Prebuild(o, 1); P.Teleport(w.Ground(o) + Vector3.up * 0.3f, 0); yield return new WaitForSeconds(2.5f); }
         switch (part)
         {

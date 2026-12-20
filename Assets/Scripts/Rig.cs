@@ -53,7 +53,7 @@ public class RigData
     public static Material[] Mats(Part p, Color tint, float emit = 0, string over = null)
     {
         var m = new Material[p.tex.Length];
-        for (int i = 0; i < m.Length; i++) { string t = over != null ? over : p.tex[i]; m[i] = t == "" ? Gfx.MatTex(null, p.col[i] * tint, emit) : Gfx.MatTex(PTex(t), tint, emit, false, 0.4f); if (t.Contains("human") || t.Contains("monk") || t.Contains("robe") || t.Contains("body")) { m[i].SetFloat("_Wrap", 0.34f); m[i].SetFloat("_Rim", 0.55f); } }
+        for (int i = 0; i < m.Length; i++) { string t = over != null ? over : p.tex[i]; m[i] = t == "" ? Gfx.MatTex(null, p.col[i] * tint, emit) : Gfx.MatTex(PTex(t), tint, emit, false, 0.4f); if (t.StartsWith("q_") || t.Contains("human") || t.Contains("monk") || t.Contains("robe") || t.Contains("body")) { m[i].SetFloat("_Wrap", 0.34f); m[i].SetFloat("_Rim", 0.55f); } }
         return m;
     }
 }
