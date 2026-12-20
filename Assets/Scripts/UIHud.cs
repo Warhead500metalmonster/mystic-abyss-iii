@@ -125,12 +125,12 @@ public partial class UI
         prompt = promptAct = Txt(hud, "", 20, EMBER, null, TextAnchor.MiddleCenter); Place(promptAct.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -118), new Vector2(600, 26));
         promptName = Txt(hud, "", 27, WHITE, Gfx.fontTitle, TextAnchor.MiddleCenter); Place(promptName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -146), new Vector2(700, 36));
 
-        compass = Node(hud, "Compass"); Place(compass, new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(420, 26));
+        compass = Node(hud, "Compass"); Place(compass, new Vector2(0.5f, 1), new Vector2(0, -18), new Vector2(420, 26));
         var cb = Img(compass, new Color(0.05f, 0.035f, 0.02f, 0.9f)); cb.sprite = Grad(false); cb.raycastTarget = false; Anchor(cb.rectTransform, Vector2.zero, Vector2.one, new Vector2(-70, 0), new Vector2(70, 0));
         var cl = Img(compass, new Color(0.7f, 0.56f, 0.36f, 0.9f)); cl.sprite = Grad(false); cl.raycastTarget = false; Anchor(cl.rectTransform, Vector2.zero, new Vector2(1, 0), new Vector2(-40, -1), new Vector2(40, 1));
         Sprt(compass, Cap(), new Vector2(0.5f, 0), new Vector2(0, -8), new Vector2(34, 19)).color = EMBER;
 
-        foeRoot = Node(hud, "Foe"); Place(foeRoot, new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(340, 40)); foeB = MakeBar(foeRoot, new Vector2(0.5f, 1), Vector2.zero, 330, 10, new Color(0.66f, 0.1f, 0.08f), 0, false);
+        foeRoot = Node(hud, "Foe"); Place(foeRoot, new Vector2(0.5f, 1), new Vector2(0, -62), new Vector2(340, 40)); foeB = MakeBar(foeRoot, new Vector2(0.5f, 1), Vector2.zero, 330, 10, new Color(0.66f, 0.1f, 0.08f), 0, false);
         foeName = Txt(foeRoot, "", 19, WHITE, Gfx.fontTitle, TextAnchor.MiddleCenter); Place(foeName.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(400, 26)); foeRoot.gameObject.SetActive(false);
 
         hpB = MakeBar(hud, new Vector2(0, 0), new Vector2(40, 66), 250, 17, new Color(0.62f, 0.09f, 0.07f), -1); mpB = MakeBar(hud, new Vector2(0, 0), new Vector2(40, 44), 205, 13, new Color(0.2f, 0.28f, 0.66f), -1); spB = MakeBar(hud, new Vector2(0, 0), new Vector2(40, 24), 205, 13, new Color(0.3f, 0.48f, 0.2f), -1); BuildBelt();
@@ -143,7 +143,7 @@ public partial class UI
         objective = objTxt = Txt(hud, "", 20, WHITE, null, TextAnchor.UpperCenter); Place(objTxt.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -222), new Vector2(640, 80));
 
         // duyuru: açılan göz, altında ad; yanlara doğru sönen koyu zemin
-        banner = Node(hud, "Banner"); Place(banner, new Vector2(0.5f, 1), new Vector2(0, -84), new Vector2(700, 96)); bannerG = banner.gameObject.AddComponent<CanvasGroup>(); bannerG.alpha = 0;
+        banner = Node(hud, "Banner"); Place(banner, new Vector2(0.5f, 1), new Vector2(0, -122), new Vector2(700, 96)); bannerG = banner.gameObject.AddComponent<CanvasGroup>(); bannerG.alpha = 0;
         var bb = Img(banner, new Color(0.04f, 0.025f, 0.015f, 0.8f)); bb.sprite = Grad(false); bb.raycastTarget = false; Anchor(bb.rectTransform, Vector2.zero, Vector2.one, new Vector2(-60, 0), new Vector2(60, 0));
         foreach (int y in new[] { 0, 1 }) { var bl = Img(banner, new Color(0.7f, 0.56f, 0.36f, 0.5f)); bl.sprite = Grad(false); bl.raycastTarget = false; Anchor(bl.rectTransform, new Vector2(0, y), new Vector2(1, y), new Vector2(0, -0.8f), new Vector2(0, 0.8f)); }
         bannerEye = Sprt(banner, Cap(), new Vector2(0.5f, 1), Vector2.zero, new Vector2(62, 35)).rectTransform; bannerEye.GetComponent<Image>().enabled = false;
@@ -192,7 +192,7 @@ public partial class UI
 
     static readonly string[][] POTS = { new[] { "potion_heal" }, new[] { "potion_mana" }, new[] { "potion_stam", "bread", "apple" } };
     static string PotFor(int i) { foreach (var id in POTS[i]) if (Game.Count(id) > 0) return id; return POTS[i][0]; }
-    void UsePot(int i) { var id = PotFor(i); if (Game.Count(id) > 0) Game.UseItem(id); else Game.Msg(Data.ITEMS[id].name + " kalmadı."); }
+    void UsePot(int i) { var id = PotFor(i); if (Game.Count(id) > 0) PlayerController.I.Drink(id); else Game.Msg(Data.ITEMS[id].name + " kalmadı."); }
 
     void UpdateHud(PlayerController p)
     {

@@ -216,17 +216,17 @@ public partial class UI : MonoBehaviour
     int openFrame;
     void HandleKeys()
     {
-        var kb = Keyboard.current;
-        if (kb == null || CaptureKey()) return;
-        if (dlgPanel.activeSelf) { DialogKeys(kb); return; }
+        Pad.Tick(); var kb = Keyboard.current;
+        if (CaptureKey()) return; if (PadMenus()) return;
+        if (dlgPanel.activeSelf) { if (kb != null) DialogKeys(kb); return; }
         if (Main.I == null || Main.I.state != "play" || Main.I.loading) return;
         if (Cfg.Down("qload")) { Save.Load(Save.QUICK); return; }
         if (PlayerController.I && PlayerController.I.dead) return;
         if (Cfg.Down("qsave") && curMenu == "") { Save.Write(Save.QUICK); return; }
-        if (kb.escapeKey.wasPressedThisFrame) { if (curMenu is "settings" or "saves") OpenPause(); else if (curMenu != "") CloseMenu(); else OpenPause(); return; }
+        if (kb != null && kb.escapeKey.wasPressedThisFrame) { if (curMenu is "settings" or "saves") OpenPause(); else if (curMenu != "") CloseMenu(); else OpenPause(); return; }
         var p = PlayerController.I;
         if (p == null || p.dead || Main.I.story.busy) return;
-        if (kb.tabKey.wasPressedThisFrame) { if (curMenu == "") OpenCross(); else if (curMenu is not "dev" and not "settings" and not "saves" and not "note" and not "level" and not "demo") CloseMenu(); return; }
+        if (kb != null && kb.tabKey.wasPressedThisFrame) { if (curMenu == "") OpenCross(); else if (curMenu is not "dev" and not "settings" and not "saves" and not "note" and not "level" and not "demo") CloseMenu(); return; }
         if (Cfg.Down("inv")) Toggle("list", OpenItems);
         else if (Cfg.Down("journal")) Toggle("journal", () => OpenJournal("quests"));
         else if (Cfg.Down("map")) Toggle("map", OpenMap);
@@ -263,7 +263,7 @@ public partial class UI : MonoBehaviour
         Anchor(corrFill.rectTransform, Vector2.zero, new Vector2(Mathf.Clamp01(k), 1), Vector2.one, -Vector2.one);
     }
 
-    public void Hint(string t) { hintText.text = Cfg.Keys(t); hintPanel.SetActive(Cfg.On("hints")); hintT = 9; }
+    public void Hint(string t) { hintRaw = t; hintText.text = Cfg.Keys(t); hintPanel.SetActive(Cfg.On("hints")); hintT = 9; }
     public void Tint(Color c) { c.a = black.color.a; black.color = c; }
     public void SetBlack(float a) { var c = black.color; c.a = a; black.color = c; }
     public void Fade(float a, float dur) => StartCoroutine(FadeCo(a, dur));
@@ -337,7 +337,7 @@ public partial class UI : MonoBehaviour
     // ================================================================= menü altyapısı
     void ClearMenu()
     {
-        foreach (Transform c in menuLayer) Destroy(c.gameObject);
+        Unfocus(); navRoot = null; kbFor = null; mapPin = null; barTxt = null; foreach (Transform c in menuLayer) Destroy(c.gameObject);
         curMenu = ""; curTab = "";
         if (previewCam) { Destroy(previewCam.gameObject); Destroy(previewRoot.gameObject); previewRT.Release(); previewCam = null; }
     }

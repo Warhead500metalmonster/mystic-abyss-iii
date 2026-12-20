@@ -88,6 +88,10 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
     void OnEnable() { All.Add(this); }
     void OnDisable() { All.Remove(this); }
 
+    public float BodyH => cc ? cc.height : 1.2f;
+    // kalkanlı muhafız: beklerken önden gelen hafif vuruşu karşılar; ağır saldırı ve tekme kalkanı açar
+    bool guardUp; public bool Guarding(Vector3 from) { var d = from - transform.position; d.y = 0; return guardUp && !dead && Vector3.Angle(transform.forward, d) < 70; }
+    public void GuardHit(float p, Vector3 from) { Alert(); poise -= p; poiseT = 3.5f; var kb = transform.position - from; kb.y = 0; vel += kb.normalized * 2.6f; if (cm) cm.Flinch(kb, 0.4f); if (poise <= 0) Break(2.3f); }
     public bool IsUnaware() => !aggro && !dead;
 
     void Update()
@@ -99,7 +103,7 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
         if (brokenT > 0) { brokenT -= dt; if (brokenT <= 0) Unbreak(); }
         if (calm || Dev.ghost || Dev.freeze) aggro = false; else if (!aggro && senseT <= 0) { senseT = 0.25f; Sense(pl, dist); }
         if (pl.dead) aggro = false; if (aggro && dist < 25) fightT = Time.time;
-        if (knockT > 0) { Knocked(dt); Pose(0); return; }
+        if (knockT > 0) { guardUp = false; Knocked(dt); Pose(0); return; }
         Vector3 move = Vector3.zero; float spd = d.speed, turn = 8; Vector3 face = Vector3.zero; bool quad = !cm;
         if (Dev.freeze || stun > 0 || brokenT > 0) { if (mvT >= 0) Cancel(); }
         else if (aggro)
@@ -138,6 +142,7 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
     void Pose(float hv)
     {
         phase += Time.deltaTime * hv * 2.2f; if (cm) { cm.Play(hv > 3.5f ? "sprint" : hv > 0.3f ? "walk" : "idle"); }
+        if (cm && kind == "guard") { guardUp = aggro && mvT < 0 && stun <= 0 && brokenT <= 0 && knockT <= 0 && atkCd > 0.25f; cm.block = guardUp; }
         if (proc) { float a = leap ? Mathf.Clamp01(atkT * 0.8f) : atkT; Gfx.AnimateCreature(proc, procKind, phase, Mathf.Min(1, hv / 3), a); if (knockT > 0) proc.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Min(1, (1.1f - knockT) * 3) * (brokenT > 0 ? 80 : 60)); else proc.transform.localRotation = Quaternion.Slerp(proc.transform.localRotation, Quaternion.Euler(0, 0, brokenT > 0 ? 14 : 0), Time.deltaTime * 7); }
     }
     float fallV; void Fall(float dt) { if (cc.isGrounded && vel.y <= 0) { if (fallV > 9.5f) { float q = (fallV - 8) * 7; fallV = 0; Sfx.PlayAt("thud", transform.position, 0.8f); Hurt(q, transform.position + Vector3.up, true); if (dead) return; } fallV = 0; vel.y = -1; } else { vel.y -= 20 * dt; fallV = Mathf.Max(fallV, -vel.y); } }
@@ -154,13 +159,14 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
     }
     void Play() { mvT = 0; mvSp = kind == "skeleton" ? 0.95f : 1; struckP = false; cm.Do(mv, mvSp); if (mv.heavy) { Warn(); Sfx.PlayAt(Voice, transform.position, 0.8f); } }
     void Warn() { if (warn) Destroy(warn.gameObject); warn = HaloFx.Make(transform, (cm ? Vector3.up * (cc.height * 0.9f) : volC + Vector3.up * 0.2f) + Vector3.forward * 0.3f, new Color(1, 0.16f, 0.08f), 0.9f, 1.5f); Destroy(warn.gameObject, 0.4f); Sfx.PlayAt("warn", transform.position); }
-    void Cancel() { mvT = atkT = -1; leap = false; atkCd = Mathf.Max(atkCd, 0.5f); if (cm) cm.StopDo(0.12f); }
+    void TrailOff() { if (cm && cm.TryGetComponent<SwordTrail>(out var st)) st.Set(false); }
+    void Cancel() { TrailOff(); mvT = atkT = -1; leap = false; atkCd = Mathf.Max(atkCd, 0.5f); if (cm) cm.StopDo(0.12f); }
     void Attack(PlayerController pl, Vector3 toP, float dist, float dt, ref Vector3 move, ref float spd)
     {
         if (mvT >= 0)
         {
             float b4 = mvT * mvSp; mvT += dt; float a = mvT * mvSp; if (a < mv.wind * 0.8f) Face(toP, dt * 7);
-            if (b4 < mv.wind * 0.82f && a >= mv.wind * 0.82f) Sfx.PlayAt(mv.heavy ? "swing_big" : "swing", transform.position, Random.Range(0.85f, 1.05f));
+            if (b4 < mv.wind * 0.82f && a >= mv.wind * 0.82f) { Sfx.PlayAt(mv.heavy ? "swing_big" : "swing", transform.position, Random.Range(0.85f, 1.05f)); if (cm.weapon) SwordTrail.For(cm, mv.heavy ? new Color(0.95f, 0.28f, 0.16f) : new Color(0.5f, 0.34f, 0.3f)).Set(true); } if (a > mv.wind + mv.swing + 0.06f) TrailOff();
             float w = a - mv.wind * 0.7f, L = mv.wind * 0.3f + mv.swing * 0.6f; if (w > 0 && w < L && dist > 1.25f) { move = transform.forward; spd = mv.lunge * (mv.heavy ? 1.5f : 1.25f) / L; }
             if (!struckP && a > mv.wind - 0.02f && a < mv.wind + mv.swing + 0.04f) Strike(pl);
             if (a > mv.wind + mv.swing + 0.1f && chain > 0 && dist < Reach(1.6f)) { chain--; mv = (mv.clip == "u_a" ? Move.B : mv.clip == "u_b" && chain > 0 ? Move.C : Move.A).Slow(1.35f); Play(); return; }
@@ -186,7 +192,8 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
 
     // ---------------------------------------------------------------- denge, savrulma, çevre
     public void PoiseHit(float p) { if (dead || brokenT > 0) return; poise -= p; poiseT = 3.5f; if (poise <= 0) Break(2.3f); else if (p > poiseMax * 0.55f && mvT >= 0 && !Heavyset) Cancel(); }
-    void Break(float s) { poise = poiseMax; brokenT = s; Cancel(); Sfx.PlayAt("guard_break", transform.position); if (cm) cm.Do("u_break", s); HitFx.Spawn(Center, new Color(1, 0.8f, 0.45f), Vector3.up, 10, true); }
+    void Break(float s) { poise = poiseMax; brokenT = s; Cancel(); Sfx.PlayAt("guard_break", transform.position); if (cm) cm.Do("u_break", s); Fx.Ring(transform.position, new Color(1, 0.7f, 0.3f), 2.6f); HitFx.Spawn(Center, new Color(1, 0.8f, 0.45f), Vector3.up, 10, true); }
+    public void Break2() => Break(2);
     public void Unbreak() { brokenT = 0; stun = 0; if (cm) cm.StopDo(0.15f); }
     public void Hold(float s) { stun = Mathf.Max(stun, s); brokenT = Mathf.Max(brokenT, s); }
     public void Parried(Vector3 from) { Cancel(); var kb = transform.position - from; kb.y = 0; vel += kb.normalized * 5; Break(2.4f); }
@@ -214,9 +221,9 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
         foreach (var z in Hazard.All) { var q = p - z.transform.position; if (Mathf.Abs(q.y) > 2) continue; q.y = 0; if (q.magnitude > z.r + volR) continue; if (z.fire) Burn(5); else if (new Vector2(vel.x, vel.z).magnitude > 2.5f) { vel = Vector3.zero; Sfx.PlayAt("slice", p, 0.7f); Sfx.PlayAt("impact", p, 0.8f); HitFx.Spawn(Center, Blood, -transform.forward, 30); Hurt(55, p - transform.forward, true); envT = 1; if (dead) return; } }
     }
     public void Burn(float s) { if (dead) return; burnT = Mathf.Max(burnT, s); if (!flames) { flames = new GameObject("Yanma"); flames.transform.SetParent(transform, false); flames.transform.localPosition = cm ? Vector3.up * 0.7f : volC; FlameFx.Make(flames.transform, Vector3.zero, 0.8f); FlameFx.Make(flames.transform, new Vector3(0.12f, 0.35f, 0.05f), 0.6f); Sfx.PlayAt("burn", transform.position); } }
-    public float slowT; void Burning(float dt)
+    GameObject chill; public float slowT; void Burning(float dt)
     {
-        if (cm) cm.slow = slowT > 0 ? 0.5f : 1; if (slowT > 0) { slowT -= dt; vel.x *= 1 - dt * 7; vel.z *= 1 - dt * 7; } if (burnT <= 0) return; burnT -= dt; burnTick -= dt; if (burnTick <= 0) { burnTick = 0.5f; hp -= 2.6f * Dev.dmg; DmgNumber.Show(Center, 3); if (hp <= 0) { kick = Vector3.up; Die(); return; } }
+        if (cm) cm.slow = slowT > 0 ? 0.5f : 1; if (slowT > 0 != (bool)chill) { if (chill) Destroy(chill, 0.1f); chill = slowT > 0 ? Fx.Chill(transform, BodyH) : null; } if (slowT > 0) { slowT -= dt; vel.x *= 1 - dt * 7; vel.z *= 1 - dt * 7; } if (burnT <= 0) return; burnT -= dt; burnTick -= dt; if (burnTick <= 0) { burnTick = 0.5f; hp -= 2.6f * Dev.dmg; DmgNumber.Show(Center, 3); if (hp <= 0) { kick = Vector3.up; Die(); return; } }
         if (burnT <= 0 && flames) Destroy(flames);
     }
 
@@ -268,15 +275,15 @@ public class Enemy : MonoBehaviour, IHittable, IInteractable, ILootable
         Alert();
         Vector3 kb = transform.position - from; kb.y = 0;
         float hk = Heavyset ? 0.45f : 1; if (knockT <= 0) vel += kb.normalized * (power ? 8.5f : 4.2f) * hk; kick = Phys.Kick(kb, power, dmg); if (cm) cm.Flinch(kb, power ? 1 : 0.7f);
-        HitFx.Spawn(hitAt ?? transform.position + Vector3.up * cc.height * 0.65f, Blood, kb, power ? 26 : 14); hitAt = null;
-        if (brokenT <= 0 && knockT <= 0 && dmg > 1) { if (power && !Heavyset) { if (mvT >= 0 || atkT >= 0) Cancel(); stun = Mathf.Max(stun, 0.55f); if (cm) cm.Do("u_hit", 0.5f); } else if (mvT < 0 && atkT < 0 && !Heavyset) stun = Mathf.Max(stun, 0.22f); }
+        bool high = hitAt.HasValue && hitAt.Value.y - transform.position.y > BodyH * 0.72f; HitFx.Spawn(hitAt ?? transform.position + Vector3.up * cc.height * 0.65f, Blood, kb, power ? 26 : 14); hitAt = null;
+        if (brokenT <= 0 && knockT <= 0 && dmg > 1) { if (power && !Heavyset) { if (mvT >= 0 || atkT >= 0) Cancel(); stun = Mathf.Max(stun, 0.55f); if (cm) cm.Do(high ? "u_hithead" : "u_hit", 0.55f); } else if (mvT < 0 && atkT < 0 && !Heavyset) { stun = Mathf.Max(stun, 0.3f); if (cm) cm.Do(high ? "u_hithead" : "u_hit", 0.4f, 0.05f, 0.85f); } }
         DmgNumber.Show(transform.position + Vector3.up * (cc.height + 0.2f), dmg);
         if (hp <= 0) Die();
     }
 
     void Die()
     {
-        if (dead) return; dead = true; aggro = false; brokenT = knockT = 0; if (vol) Destroy(vol.gameObject); if (flames) Destroy(flames, 2.5f);
+        if (dead) return; dead = true; aggro = false; TrailOff(); if (chill) Destroy(chill, 1.5f); if (kind is "skeleton" or "draugr" or "zombie" or "crawler") Fx.Soul(Center); brokenT = knockT = 0; if (vol) Destroy(vol.gameObject); if (flames) Destroy(flames, 2.5f);
         Game.kills++;
         Sfx.PlayAt(Voice, transform.position, 0.72f);
         foreach (var (id, ch) in d.loot) if (Random.value < ch) loot.Add(new InvEntry { id = id, n = 1 });

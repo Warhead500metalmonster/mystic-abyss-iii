@@ -60,7 +60,7 @@ public partial class Story : MonoBehaviour
         p.frozen = false;
         stage = "dungeon";
         Game.SetQuest("prologue", "Uçurumdan Çıkış", "Etrafa saçılmış eşyalarını topla ve yüzeye giden yolu bul.");
-        U.Hint("[Sol Tık] saldır (basılı tut: ağır) · [Sağ Tık] blok, tam zamanında savuşturur · [Boşluk] takla · [F] tekme · [Q] kilitlen");
+        U.Hint((Pad.On ? $"[Sol Tık] saldır · [{Pad.Name("heavy")}] ağır saldırı · " : "[Sol Tık] saldır (basılı tut: ağır) · ") + "[Sağ Tık] blok, tam zamanında savuşturur · [Boşluk] takla · [F] tekme · [Q] kilitlen");
     }
 
     public void ExamineHeart()
@@ -85,8 +85,8 @@ public partial class Story : MonoBehaviour
         }
         Game.RemoveItem("rags"); Save.Auto();
         Game.SetQuest("prologue", "Uçurumdan Çıkış", "Eşyalarını topladın. Şimdi yüzeye giden yolu bul.");
-        if (Game.spells.Count > 0) U.Hint("[R] büyü yap · [T] büyü değiştir · [I] envanter");
-        else if (Game.Weapon().kind == "bow") U.Hint("Sol tıkı basılı tutup yayı ger, bırakınca atış · [Ctrl] eğil (gizli atış x2)");
+        if (Game.spells.Count > 0) U.Hint("[R] büyü yap · [T] büyü değiştir · [I] eşyalar");
+        else if (Game.Weapon().kind == "bow") U.Hint("[Sol Tık] basılı tutup yayı ger, bırakınca atış · [Ctrl] eğil (gizli atış x2)");
         else U.Hint("[Ctrl] eğil ve gizlen: fark edilmeden vurursan çok daha fazla hasar · [I] envanter");
     }
 
@@ -503,7 +503,7 @@ public partial class Story : MonoBehaviour
         stage = "free"; Save.Auto();
         W.freeRoam = true;
         Game.SetQuest("main", "Yabancı", "Uçurum nasıl açıldı? Sen oraya nasıl girdin? Ve kapı nasıl kapanır? Kültepe artık sana kapalı. Gece duyduğun muhafız konuşmalarına göre doğudaki Halden Geçidi, Muhtar'ın sözünün geçmediği bir yer. Oraya git.", World.VARNHOLD);
-        U.Hint("Artık özgürsün. [Tab] Menü · [I] Eşyalar · [J] Günlük · [M] Harita · [L] Beceriler");
+        U.Hint(Pad.On ? "Artık özgürsün. [Tab] eşyalar, beceriler, günlük ve harita" : "Artık özgürsün. [Tab] Menü · [I] Eşyalar · [J] Günlük · [M] Harita · [L] Beceriler");
     }
 
     // =================================================================== Varnhold

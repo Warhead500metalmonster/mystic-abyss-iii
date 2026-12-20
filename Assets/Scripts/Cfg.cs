@@ -16,7 +16,7 @@ public static class Cfg
         // ses
         { "master", 1 }, { "vol", 0.8f }, { "mus", 0.55f }, { "amb", 1 }, { "mute", 1 },
         // kontroller
-        { "sens", 0.12f }, { "inv", 0 }, { "trun", 0 }, { "hcrouch", 0 }, { "smooth", 0 },
+        { "sens", 0.12f }, { "inv", 0 }, { "trun", 0 }, { "hcrouch", 0 }, { "smooth", 0 }, { "psens", 1 }, { "pdead", 0.14f }, { "rumble", 1 },
         // oynanış
         { "diff", 1 }, { "subs", 1 }, { "compass", 1 }, { "obj", 0 }, { "hints", 1 }, { "dmgn", 0 }, { "shake", 1 }, { "bob", 1 }, { "hud", 1 }, { "cross", 1 }, { "iso", 1 }, { "dayspd", 1 },
     };
@@ -58,7 +58,7 @@ public static class Cfg
             if (!val.ContainsKey("mus") && PlayerPrefs.HasKey("mus")) val["mus"] = PlayerPrefs.GetFloat("mus");
             if (!val.ContainsKey("lines") && PlayerPrefs.HasKey("lines")) val["lines"] = PlayerPrefs.GetInt("lines");
             if (!val.ContainsKey("retro") && PlayerPrefs.HasKey("retro")) val["retro"] = PlayerPrefs.GetFloat("retro");
-            foreach (var a in ACTIONS) if (PlayerPrefs.HasKey("key_" + a.id)) keys[a.id] = (Key)PlayerPrefs.GetInt("key_" + a.id);
+            Pad.Load(); foreach (var a in ACTIONS) if (PlayerPrefs.HasKey("key_" + a.id)) keys[a.id] = (Key)PlayerPrefs.GetInt("key_" + a.id);
         }
         if (!string.IsNullOrEmpty(over))
             foreach (var p in over.Split(',')) { var kv = p.Split(':'); if (DEF.ContainsKey(kv[0])) val[kv[0]] = float.Parse(kv[1], CultureInfo.InvariantCulture); }
@@ -113,8 +113,8 @@ public static class Cfg
 
     // ------------------------------------------------------------------ tuşlar
     public static Key KeyOf(string a) { if (keys.TryGetValue(a, out var k)) return k; foreach (var x in ACTIONS) if (x.id == a) return x.def; return Key.None; }
-    public static bool Down(string a) { var kb = Keyboard.current; var k = KeyOf(a); return kb != null && k != Key.None && kb[k].wasPressedThisFrame; }
-    public static bool Held(string a) { var kb = Keyboard.current; var k = KeyOf(a); return kb != null && k != Key.None && kb[k].isPressed; }
+    public static bool Down(string a) { if (Pad.Down(a)) return true; var kb = Keyboard.current; var k = KeyOf(a); return kb != null && k != Key.None && kb[k].wasPressedThisFrame; }
+    public static bool Held(string a) { if (Pad.Held(a)) return true; var kb = Keyboard.current; var k = KeyOf(a); return kb != null && k != Key.None && kb[k].isPressed; }
 
     // aynı tuş başka bir eylemdeyse ikisi yer değiştirir
     public static void Bind(string a, Key k)
@@ -142,8 +142,9 @@ public static class Cfg
     public static string Keys(string s)
     {
         if (string.IsNullOrEmpty(s) || s.IndexOf('[') < 0) return s;
-        foreach (var (tag, a) in new[] { ("[E]", "use"), ("[I]", "inv"), ("[J]", "journal"), ("[M]", "map"), ("[L]", "level"), ("[Shift]", "run"), ("[R]", "cast"), ("[T]", "spell"), ("[V]", "view"), ("[F5]", "qsave"), ("[F9]", "qload") })
-            if (s.Contains(tag)) s = s.Replace(tag, $"[{KeyName(a)}]");
-        return s;
+        if (Pad.On) return Pad.Text(s);
+        return System.Text.RegularExpressions.Regex.Replace(s, @"\[([^\]]+)\]", m => TAGS.TryGetValue(m.Groups[1].Value, out var a) ? $"[{KeyName(a)}]" : m.Value);
     }
+    static readonly Dictionary<string, string> TAGS = new() { { "E", "use" }, { "I", "inv" }, { "J", "journal" }, { "M", "map" }, { "L", "level" }, { "Shift", "run" }, { "R", "cast" }, { "T", "spell" }, { "V", "view" }, { "F5", "qsave" }, { "F9", "qload" }, { "Boşluk", "dodge" }, { "Alt", "jump" }, { "F", "kick" }, { "Q", "lock" }, { "Ctrl", "crouch" }, { "G", "fav" } };
+    public static void BindPad(string a, Pad.B b) => Pad.Bind(a, b, !test); public static void ResetPad() => Pad.Reset(!test);
 }

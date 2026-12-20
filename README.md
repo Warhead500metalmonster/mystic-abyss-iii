@@ -10,6 +10,8 @@ Windows, imzasız programlarda mavi bir uyarı gösterebilir ("Ek bilgi" → "Yi
 
 **Kontroller:** WASD · Fare · Shift koş · Boşluk takla · Sol Alt zıpla · Sol tık saldır (basılı tut: ağır) · Sağ tık blok / savuştur · F tekme · Q hedefe kilitlen · R büyü · E etkileşim · I J K M · G favoriler · V omuz değiştir · F5 / F9 hızlı kayıt · F10 geliştirici menüsü
 
+**Gamepad:** tam destek. RB saldır · RT ağır · LB blok · LT büyü · B takla / koş · A zıpla / etkileşim · X tekme · sağ çubuk tuşu kilitlen · View menüler
+
 ## Geliştirme
 - Unity `6000.7.1f1` ile aç. Bütün sahne koddan kurulur: `Assets/Scripts`.
 - Derleme: `Unity -batchmode -projectPath . -executeMethod BuildTool.Build -quit` → `Build/`

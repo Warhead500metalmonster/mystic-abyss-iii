@@ -27,7 +27,7 @@ public partial class UI
         foreach (var (id, nm) in new[] { ("gorsel", "Görüntü"), ("grafik", "Grafik"), ("ses", "Ses"), ("kontrol", "Kontroller"), ("oyun", "Oynanış") })
         {
             var b = Btn(tabs, nm, () => OpenSettings(fromMenu, id), 19, 38);
-            if (id == tab) Lit(b);
+            b.name = "NavTab"; if (id == tab) Lit(b);
         }
         var body = Node(v, "Body"); body.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
         var list = Scroll(body, out var sr); Fill((RectTransform)list.parent);
@@ -100,26 +100,46 @@ public partial class UI
     {
         Slide(list, "Fare hassasiyeti", "sens", 0.02f, 0.4f, x => $"{x * 100:F0}", 0.005f); Pick(list, "Dikey bakışı ters çevir", "inv", YN); Pick(list, "Fare yumuşatma", "smooth", YN);
         Pick(list, "Koşma", "trun", new[] { "Basılı tut", "Aç / kapat" }); Pick(list, "Eğilme", "hcrouch", new[] { "Aç / kapat", "Basılı tut" });
+        if (Pad.On) { PadKeys(); Keys(); } else { Keys(); PadKeys(); }
+        ResetBtn(list, re, "sens", "inv", "smooth", "trun", "hcrouch", "psens", "pdead", "rumble");
+        void Keys()
+        {
         Head(list, "TUŞLAR"); Label(list, "Değiştirmek için tuşa tıkla, sonra yeni tuşa bas. Vazgeçmek için Esc.", 15, DIM);
         foreach (var (id, nm, _) in Cfg.ACTIONS)
         {
             var aid = id; var r = SetRow(list, nm, null); Text lbl = null;
-            var b = Btn(r, Cfg.KeyName(id), () => { if (captureLbl) captureLbl.text = Cfg.KeyName(capture); capture = aid; captureLbl = lbl; lbl.text = "Bir tuşa bas..."; }, 18, 32);
+            var b = Btn(r, Cfg.KeyName(id), () => { if (captureLbl) captureLbl.text = Cfg.KeyName(capture); capture = aid; captureLbl = lbl; captF = Time.frameCount; lbl.text = "Klavyede bir tuşa bas..."; }, 18, 32);
             lbl = BtnText(b); var le = b.GetComponent<LayoutElement>(); le.preferredWidth = 250; le.flexibleWidth = 0;
         }
         Btn(list, "Tuşları varsayılana döndür", () => { Cfg.ResetKeys(); re(); }, 17, 34);
-        ResetBtn(list, re, "sens", "inv", "smooth", "trun", "hcrouch");
+        }
+        void PadKeys()
+        {
+        Head(list, "GAMEPAD"); Slide(list, "Kamera hızı", "psens", 0.3f, 2.5f, x => $"{x * 100:F0}", 0.05f); Slide(list, "Çubuk ölü bölgesi", "pdead", 0.05f, 0.4f, Pct); Pick(list, "Titreşim", "rumble", YN);
+        foreach (var (id, nm, _) in Pad.ACTIONS)
+        {
+            var aid = id; var r = SetRow(list, nm, null); Text lbl = null; var b = Btn(r, Pad.Name(id), () => { capture = "pad:" + aid; captureLbl = lbl; lbl.text = "Gamepad'de bir tuşa bas..."; captF = Time.frameCount; }, 18, 32);
+            lbl = BtnText(b); var le = b.GetComponent<LayoutElement>(); le.preferredWidth = 250; le.flexibleWidth = 0;
+        }
+        Btn(list, "Gamepad tuşlarını varsayılana döndür", () => { Cfg.ResetPad(); re(); }, 17, 34);
+        }
     }
 
     // tuş yakalama sürerken diğer kısayollar çalışmaz
+    int captF; void ReOpen() { var sr = menuLayer.GetComponentInChildren<ScrollRect>(); if (sr) setScroll = sr.verticalNormalizedPosition; OpenSettings(Main.I.state != "play", "kontrol"); Sfx.Play("ui"); }
     bool CaptureKey()
     {
-        if (capture == "") return false;
-        foreach (var k in Keyboard.current.allKeys)
+        if (capture == "") return false; var kbd = Keyboard.current;
+        if (capture.StartsWith("pad:"))
+        {
+            var pb = captF == Time.frameCount ? Pad.B.None : Pad.AnyPressed(); bool esc = kbd != null && kbd.escapeKey.wasPressedThisFrame || Pad.Hit(Pad.B.Start); if (pb == Pad.B.None && !esc) return true; if (!esc) Cfg.BindPad(capture[4..], pb); capture = ""; ReOpen(); return true;
+        }
+        if (captF != Time.frameCount && Pad.AnyPressed() != Pad.B.None) { capture = ""; ReOpen(); return true; } if (kbd == null) return true;
+        foreach (var k in kbd.allKeys)
         {
             if (k == null || !k.wasPressedThisFrame) continue;
             if (k.keyCode != Key.Escape) Cfg.Bind(capture, k.keyCode);
-            capture = ""; OpenSettings(Main.I.state != "play", "kontrol"); Sfx.Play("ui");
+            capture = ""; ReOpen();
             return true;
         }
         return true;
@@ -157,7 +177,7 @@ public partial class UI
     {
         var r = SetRow(list, name, tip); Text lbl = null; int c = cur;
         void Go(int d) { c = (c + d + names.Length) % names.Length; lbl.text = names[c]; set(c); }
-        void Arrow(string s, int d) { var le = Btn(r, s, () => Go(d), 18, 30).GetComponent<LayoutElement>(); le.preferredWidth = 34; le.flexibleWidth = 0; }
+        void Arrow(string s, int d) { var bt = Btn(r, s, () => Go(d), 18, 30); bt.name = d > 0 ? "NavNext" : "NavPrev"; var le = bt.GetComponent<LayoutElement>(); le.preferredWidth = 34; le.flexibleWidth = 0; }
         Arrow("◂", -1);
         lbl = Txt(r, names[cur], 18, GOLD, null, TextAnchor.MiddleCenter); lbl.gameObject.AddComponent<LayoutElement>().preferredWidth = 170;
         Arrow("▸", 1);

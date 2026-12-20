@@ -60,7 +60,7 @@ public partial class PlayerController : MonoBehaviour
         modelKey = Key(); var w = Game.Weapon(); kind = w.kind;
         var r = Data.RACES[Game.race];
         model = CharModel.Spawn(Game.HeroModel(), transform, 1.75f * r.h, r.w);
-        model.SetWeapon(w.kind, w.glow); model.SetShield(HasShield()); hidden = false; trail = null;
+        model.SetWeapon(w.kind, w.glow); model.SetShield(HasShield()); hidden = false; 
     }
 
     bool hidden;
@@ -78,12 +78,15 @@ public partial class PlayerController : MonoBehaviour
     void HandleKeys()
     {
         var kb = Keyboard.current; var ms = Mouse.current;
-        if (kb == null || ms == null) return;
-        if (Cursor.lockState == CursorLockMode.Locked)
+        if (Pad.On)
+        {
+            var l = Pad.Look; float ps = Cfg.Get("psens") * (Aiming ? 0.45f : 1), ut = Time.unscaledDeltaTime; if (lockOn != null) FlickTarget(Mathf.Abs(l.x) > 0.6f ? Mathf.Sign(l.x) * 40 : 0); else { yaw += l.x * 190 * ps * ut; pitch = Mathf.Clamp(pitch - l.y * 115 * ps * ut * (Cfg.invertY ? -1 : 1), -60, 75); }
+        }
+        if (ms != null && Cursor.lockState == CursorLockMode.Locked)
         {
             Vector2 d = ms.delta.ReadValue();
             if (Cfg.smooth) d = mouseV = Vector2.Lerp(mouseV, d, Mathf.Min(1, Time.unscaledDeltaTime * 22));
-            if (lockOn != null) FlickTarget(d.x);
+            if (lockOn != null) { if (!Pad.On) FlickTarget(d.x); }
             else { yaw += d.x * sens; pitch = Mathf.Clamp(pitch - d.y * sens * (Cfg.invertY ? -1 : 1), -60, 75); }
             float sc = ms.scroll.ReadValue().y; if (sc != 0) zoom = Mathf.Clamp(zoom - Mathf.Sign(sc) * 0.3f, 2.2f, 5.2f);
             if (ms.middleButton.wasPressedThisFrame) ToggleLock();
@@ -92,7 +95,7 @@ public partial class PlayerController : MonoBehaviour
         if (Cfg.Down("view")) shoulder = -shoulder;
         if (Cfg.holdCrouch) crouch = Cfg.Held("crouch"); else if (Cfg.Down("crouch")) crouch = !crouch;
         if (Cfg.toggleRun && Cfg.Down("run")) runOn = !runOn;
-        if (!swimming && Cfg.Down("jump")) jumpBuf = 0.15f;
+        bool canUse = held || interactTarget != null && !(interactTarget is Object o1 && o1 == null), padUse = canUse && Pad.Down("use") && Pad.Of("use") == Pad.Of("jump"); if (!swimming && !padUse && Cfg.Down("jump")) jumpBuf = 0.15f;
         if (!swimming && Cfg.Down("dodge")) Queue(Act.Roll);
         if (!swimming && Cfg.Down("kick")) Queue(Act.Kick);
         if (Cfg.Down("cast")) TryCast();
@@ -139,16 +142,16 @@ public partial class PlayerController : MonoBehaviour
         }
         TickLock(dt);
 
-        Vector2 inp = Vector2.zero; var kb = Keyboard.current;
-        if (!frozen && kb != null)
+        Vector2 inp = Vector2.zero;
+        if (!frozen)
         {
             if (Cfg.Held("fwd")) inp.y += 1; if (Cfg.Held("back")) inp.y -= 1;
             if (Cfg.Down("auto")) { autoWalk = !autoWalk; Game.Msg(autoWalk ? "Otomatik yürüme açık" : "Otomatik yürüme kapalı"); } if (autoWalk && (Cfg.Down("fwd") || Cfg.Down("back"))) autoWalk = false; if (autoWalk) inp.y = 1;
             if (Cfg.Held("right")) inp.x += 1; if (Cfg.Held("left")) inp.x -= 1;
-            inp = Vector2.ClampMagnitude(inp, 1);
+            if (Pad.On) { var pm = Pad.Move; if (pm.sqrMagnitude > 0.3f) autoWalk = false; inp += pm; } inp = Vector2.ClampMagnitude(inp, 1);
         }
         bool busy = act != Act.None;
-        running = !frozen && !busy && !blocking && kb != null && (Cfg.toggleRun ? runOn : Cfg.Held("run")) && inp.magnitude > 0.1f && Game.sp > 1 && !crouch && !Aiming;
+        running = !frozen && !busy && !blocking && (Cfg.toggleRun ? runOn : Cfg.Held("run")) && inp.magnitude > 0.1f && Game.sp > 1 && !crouch && !Aiming;
         float spd = running ? 7.4f : 4.3f;
         if (crouch) spd = 2.3f;
         if (blocking) spd *= 0.55f;
@@ -173,10 +176,10 @@ public partial class PlayerController : MonoBehaviour
             else if (blocking && dir.sqrMagnitude < 0.01f) { }
             else Face(dir, dt * 11);
         }
-        if (cc.isGrounded)
+        float hv0 = new Vector2(vel.x, vel.z).magnitude; if (cc.isGrounded)
         {
             groundT = 0.12f; if (wd > 0.8f) landV = 0; if (landV > 14) TakeDamage((landV - 14) * 4, null, true);
-            if (landV > 7) { Sfx.Play("thud", 1.1f, 0.5f); shake = Mathf.Max(shake, 0.12f); }
+            if (landV > 5.5f && act == Act.None && hv0 < 3 && model) model.Do("u_jumpland", 0.42f, 0, 0.8f); if (landV > 7) { Sfx.Play("thud", 1.1f, 0.5f); Shake(Mathf.Min(0.4f, landV * 0.02f)); Fx.Dust(transform.position, Mathf.Min(1.2f, landV * 0.07f)); }
             landV = 0; if (vel.y < 0) vel.y = -2f;
         }
         else { groundT -= dt; vel.y -= 22 * dt; landV = Mathf.Max(landV, -vel.y); }
@@ -187,7 +190,7 @@ public partial class PlayerController : MonoBehaviour
         if (cc.isGrounded && hv > 0.5f && act != Act.Roll)
         {
             float before = phase; phase += dt * hv * 1.9f;
-            if (Mathf.Floor(phase / Mathf.PI) != Mathf.Floor(before / Mathf.PI)) Sfx.Play(Main.I.levelName == "dungeon" ? "step_stone" : wd > 0.12f ? "wade" : "step", Random.Range(0.85f, 1.15f), crouch ? 0.25f : 0.5f);
+            if (Mathf.Floor(phase / Mathf.PI) != Mathf.Floor(before / Mathf.PI)) Sfx.Play(Main.I.levelName == "dungeon" ? "step_stone" : wd > 0.12f ? "wade" : "step", Random.Range(0.85f, 1.15f), crouch ? 0.25f : 0.5f); if (running && Main.I.levelName != "dungeon" && wd < 0.1f && Mathf.Floor(phase / Mathf.PI) != Mathf.Floor(before / Mathf.PI)) Fx.Dust(transform.position - transform.forward * 0.2f, 0.28f);
         }
         head.localPosition = new Vector3(0, Mathf.Lerp(head.localPosition.y, headH * (crouch ? 0.66f : 1), Mathf.Min(1, dt * 9)), 0); head.rotation = Quaternion.Euler(pitch, yaw, 0);
 
@@ -195,7 +198,7 @@ public partial class PlayerController : MonoBehaviour
         if (running && hv > 1 && !Dev.stam) { Game.sp = Mathf.Max(0, Game.sp - (Perks.Has("athletics2") ? 5.8f : 9) * dt); regenPause = 0.5f; }
         if (running && hv > 4) Game.UseSkill("athletics", hv * dt / 110f);
         if (crouch && hv > 0.5f && Random.value < dt * 0.5f) foreach (var e in Enemy.All) if (!e.dead && !e.aggro && (e.transform.position - transform.position).sqrMagnitude < 400) { Game.UseSkill("sneak", 0.35f); break; }
-        regenPause = Mathf.Max(0, regenPause - dt);
+        if (running && hv > 6) sprintT = 0.25f; else sprintT -= dt; regenPause = Mathf.Max(0, regenPause - dt);
         if (regenPause <= 0) Game.sp = Mathf.Min(Game.spMax, Game.sp + (27 + Game.attrs["CON"] * 0.12f) * (blocking ? 0.35f : 1) * (load > 0.8f ? 0.75f : 1) * dt);
         calmT = Enemy.Fighting ? 0 : calmT + dt;
         Game.mp = Mathf.Min(Game.mpMax, Game.mp + (1.1f + Game.attrs["WIS"] * 0.03f) * (calmT > 6 ? 2.5f : 1) * (Perks.Has("restoration2") ? 1.4f : 1) * dt);
@@ -210,7 +213,7 @@ public partial class PlayerController : MonoBehaviour
         }
         ScanInteract(); CameraTick(dt);
     }
-    float calmT; Vector3 moveDir;
+    float calmT, sprintT; Vector3 moveDir;
     void Spend(float s) { if (!Dev.stam) Game.sp = Mathf.Max(0, Game.sp - s); regenPause = Mathf.Max(regenPause, 0.65f); }
 
     // ------------------------------------------------------------------ kamera
@@ -233,7 +236,7 @@ public partial class PlayerController : MonoBehaviour
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, aim ? Cfg.fov - (Perks.Has("archery2") ? 24 : 14) : Cfg.fov - 6 + (running ? 5 : 0), Mathf.Min(1, dt * 6));
     }
     public void Punch(float p, float y, float r) => punchV += new Vector3(p, y, r) * 9;
-    public void Shake(float k) => shake = Mathf.Max(shake, k);
+    public void Shake(float k) { shake = Mathf.Max(shake, k); Pad.Rumble(k * 1.3f, k * 0.9f, 0.1f + k * 0.25f); }
 
     // ------------------------------------------------------------------ hedefe kilitlenme
     [System.NonSerialized] public Enemy lockOn; float flickT, loseT; Transform lockMark;

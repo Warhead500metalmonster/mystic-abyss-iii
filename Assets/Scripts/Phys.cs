@@ -181,7 +181,7 @@ public class HitFx : MonoBehaviour
     readonly List<(Transform t, Vector3 v)> bits = new(); float life;
     public static void Spawn(Vector3 p, Color c, Vector3 dir, int n = 7, bool spark = false)
     {
-        var f = new GameObject("HitFx").AddComponent<HitFx>(); f.transform.position = p;
+        Fx.Hit(p, c, dir, n, spark); n = spark ? Mathf.Min(4, n / 3) : n / 3; var f = new GameObject("HitFx").AddComponent<HitFx>(); f.transform.position = p;
         for (int i = 0; i < n; i++) { float s = Random.Range(0.025f, 0.055f) * (spark ? 0.5f : n > 12 ? 1.15f : 1); var b = Gfx.Chip(f.transform, s, c).transform; f.bits.Add((b, dir.normalized * Random.Range(0.8f, 2.6f) + Random.insideUnitSphere * 1.6f + Vector3.up * 1.4f)); }
         // çarpma anının kısa parlaması
         if (Cfg.halo > 0) { var l = Gfx.PointLight(f.transform, Vector3.zero, spark ? new Color(1, 0.7f, 0.35f) : new Color(1, 0.5f, 0.4f), spark ? 2.2f : 1.3f, 3.5f, false, 0); Destroy(l.gameObject, 0.07f); }

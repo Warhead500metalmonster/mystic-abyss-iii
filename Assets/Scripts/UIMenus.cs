@@ -21,7 +21,7 @@ public partial class UI
     void BottomBar(string left, Func<string> right)
     {
         var b = Img(menuLayer, new Color(0.06f, 0.04f, 0.03f, 0.95f), "Bottom"); b.raycastTarget = false; Anchor(b.rectTransform, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, 58)); HLine(b.transform, 0, 0, 1, 0.7f, 1);
-        var l = Txt(b.transform, left, 18, GREY, null, TextAnchor.MiddleLeft); Anchor(l.rectTransform, Vector2.zero, Vector2.one, new Vector2(30, 0), Vector2.zero);
+        barRaw = left; barPages = curMenu is "journal" or "skills" or "map" || curMenu == "list" && lmKind is "items" or "magic" or "favs"; barTxt = Txt(b.transform, Pad.Bar(left, barPages), 18, GREY, null, TextAnchor.MiddleLeft); Anchor(barTxt.rectTransform, Vector2.zero, Vector2.one, new Vector2(30, 0), Vector2.zero);
         lmStats = Txt(b.transform, right?.Invoke() ?? "", 19, GREY, null, TextAnchor.MiddleRight); Anchor(lmStats.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-30, 0)); lmRight = right;
     }
     static string Stats() { var w = Game.Weapon(); return $"Hasar <color=#ffffff>{(w.kind == "bow" ? (int)Game.BowDamage(1) : (int)Game.MeleeDamage(false))}</color>     Zırh <color=#ffffff>{(int)Game.ArmorValue()}</color>     Yük <color={(Game.CarryWeight() > Game.CarryMax() ? "#ff7a6a" : "#ffffff")}>{Game.CarryWeight():0}/{Game.CarryMax():0}</color>     Altın <color=#ffffff>{Game.gold}</color>"; }
@@ -299,7 +299,7 @@ public partial class UI
             bool disc = Game.flags.ContainsKey("disc_" + po.id), known = disc || po.id == "varnhold" && Game.quests.ContainsKey("main") || po.id == "tower" && Game.Flag("greta_tower") || po.id == "camp" && Game.Flag("c1_leads") || Game.flags.ContainsKey("know_" + po.id) || Dev.openMap; if (!known) continue; bool small = World.Wild(po);
             var p = po; string nm = po.name; var m = Sprt(mapR, po.kind is "town" or "village" ? House() : po.kind == "tower" ? Tower() : Cave(), new Vector2(0.5f, 0.5f), U(po.pos), small ? new Vector2(17, 17) : new Vector2(26, 26)); m.color = disc ? new Color(0.24f, 0.13f, 0.08f) : new Color(0.4f, 0.3f, 0.2f, 0.7f); m.raycastTarget = true; m.name = "Pin"; bool can = disc && free && po.id != "abyss" && !(po.id == "dunmere" && Game.Flag("dunmere_hostile"));
             var lb = Txt(m.transform, small ? "" : nm, 17, WHITE, null, TextAnchor.UpperCenter); Place(lb.rectTransform, new Vector2(0.5f, 0), new Vector2(0, -4), new Vector2(240, 24), new Vector2(0.5f, 1));
-            Hook(m.gameObject, () => { info.text = nm.ToUpper(TR) + (can ? "\n<size=18><color=#b8b8b6>Hızlı yolculuk için tıkla</color></size>" : ""); m.rectTransform.sizeDelta = small ? new Vector2(25, 25) : new Vector2(34, 34); }, () => { if (!can) return; if (goName == nm) Main.I.FastTravel(p.pos, p.name); else { goName = nm; info.text = $"{nm.ToUpper(TR)}\n<size=18><color=#ffffff>Yola çıkmak için yeniden tıkla</color></size>"; } }, null);
+            Hook(m.gameObject, () => { info.text = nm.ToUpper(TR) + (can ? "\n<size=18><color=#b8b8b6>Hızlı yolculuk için seç</color></size>" : ""); m.rectTransform.sizeDelta = small ? new Vector2(25, 25) : new Vector2(34, 34); }, () => { if (!can) return; if (goName == nm) Main.I.FastTravel(p.pos, p.name); else { goName = nm; info.text = $"{nm.ToUpper(TR)}\n<size=18><color=#ffffff>Yola çıkmak için yeniden seç</color></size>"; } }, null);
         }
         var tg = Game.QuestTarget(); if (tg.HasValue) { var q = Sprt(mapR, Tri(), new Vector2(0.5f, 0.5f), U(tg.Value) + new Vector2(0, 24), new Vector2(28, 28)); q.name = "Pin"; }
         var me = Sprt(mapR, Tri(), new Vector2(0.5f, 0.5f), U(pl.transform.position), new Vector2(24, 30)); me.name = "Pin"; me.color = new Color(1, 0.85f, 0.45f); me.rectTransform.localRotation = Quaternion.Euler(0, 0, 180 - pl.yaw);
@@ -373,7 +373,7 @@ public partial class UI
             case "list":
                 if (up) PickRow(lmRow - 1, true); else if (dn) PickRow(lmRow + 1, true); else if (lf) PickCat((lmCat + lmCats.Count - 1) % lmCats.Count); else if (rt) PickCat((lmCat + 1) % lmCats.Count);
                 else if (lmKind == "loot" && Cfg.Down("cast")) lootAll?.Invoke(); else if (ok && openFrame != Time.frameCount) Act(false);
-                else if (kb.fKey.wasPressedThisFrame && lmKind is "items" or "magic" && kb.fKey.wasPressedThisFrame) { var rows = lmCats[lmCat].rows; if (rows.Count > 0) { string f = "fav_" + rows[lmRow].id; if (Game.Flag(f)) Game.flags.Remove(f); else Game.SetFlag(f); Sfx.Play("ui"); Relist(); } } break;
+                else if (kb.fKey.wasPressedThisFrame) ToggleFav(); break;
         }
     }
 

@@ -154,7 +154,7 @@ public class Main : MonoBehaviour
         else retroMat.SetVector("_Sun", Vector4.zero);
     }
 
-    void OnApplicationFocus(bool on) { AudioListener.volume = on || Cfg.Get("mute") < 0.5f ? Cfg.Get("master") : Cfg.Get("master") * 0.1f; }
+    void OnApplicationFocus(bool on) { if (!on) Pad.Stop(); AudioListener.volume = on || Cfg.Get("mute") < 0.5f ? Cfg.Get("master") : Cfg.Get("master") * 0.1f; }
 
     void SetupPost()
     {
@@ -212,13 +212,13 @@ public class Main : MonoBehaviour
         return best;
     }
 
-    void OnApplicationQuit() { if (Save.Can()) Save.Write(Save.AUTO); }
+    void OnApplicationQuit() { Pad.Stop(); if (Save.Can()) Save.Write(Save.AUTO); }
 
     public void UpdateCursor()
     {
         bool cap = state == "play" && !UI.I.AnyMenuOpen() && PlayerController.I && !PlayerController.I.dead;
         Cursor.lockState = cap ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !cap;
+        Cursor.visible = !cap && !Pad.On;
     }
 
     void EnsurePlayer()
@@ -297,7 +297,7 @@ public class Main : MonoBehaviour
         if (PlayerController.I && (lowRT == null || PlayerController.I.cam.targetTexture != lowRT)) UpdateLowRes();
         // pencereye tıklayınca imleci yeniden yakala
         var ms = UnityEngine.InputSystem.Mouse.current;
-        if (ms != null && ms.leftButton.wasPressedThisFrame && state == "play" && Cursor.lockState != CursorLockMode.Locked && !UI.I.AnyMenuOpen() && p && !p.dead) UpdateCursor();
+        if ((ms != null && ms.leftButton.wasPressedThisFrame || Pad.On && Pad.Hit(Pad.B.A)) && state == "play" && Cursor.lockState != CursorLockMode.Locked && !UI.I.AnyMenuOpen() && p && !p.dead) UpdateCursor();
         if (args.ContainsKey("fps") && Time.frameCount % 120 == 0) Debug.Log($"[test] fps {1f / Time.smoothDeltaTime:F0}");
         if (shotT >= 0) { shotT -= Time.unscaledDeltaTime; if (shotT < 0) Shot(args["shot"]); }
         if (quitT >= 0) { quitT -= Time.unscaledDeltaTime; if (quitT < 0) { Debug.Log("[test] quit"); Application.Quit(); } }
@@ -474,6 +474,8 @@ public class Main : MonoBehaviour
             case "wild": yield return WildTest.Run(dir); break;
             case "beasts": yield return WildTest.Beasts(dir); break;
             case "souls": yield return SoulsTest.Run(int.Parse(args.GetValueOrDefault("part", "0")), dir); break;
+            case "pad": yield return PadTest.Run(int.Parse(args.GetValueOrDefault("part", "0")), dir); break;
+            case "moves": yield return PadTest.Moves(int.Parse(args.GetValueOrDefault("part", "0")), dir); break;
             case "wildkeep": yield return WildTest.Keep(); break;
             case "wildrun": yield return WildTest.Cross(dir); break;
             case "feet": yield return FeetTest.Run(dir); break;

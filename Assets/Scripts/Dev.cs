@@ -14,7 +14,7 @@ public class Dev : MonoBehaviour
 
     void Update()
     {
-        var kb = UnityEngine.InputSystem.Keyboard.current; if (kb == null || !Main.I || Main.I.state != "play" || Main.I.loading) return;
+        PadNav(); var kb = UnityEngine.InputSystem.Keyboard.current; if (kb == null || !Main.I || Main.I.state != "play" || Main.I.loading) return;
         if (kb.f10Key.wasPressedThisFrame) { if (UI.I.curMenu == "dev") UI.I.CloseMenu(); else if (UI.I.curMenu == "" && !UI.I.DialogOpen && P && !P.dead) UI.I.OpenDev(); }
         if (tscale != 1 && UI.I.curMenu == "" && Time.timeScale > 0 && Mathf.Abs(Time.timeScale - 1) < 0.001f) Time.timeScale = tscale;
     }
@@ -24,16 +24,30 @@ public class Dev : MonoBehaviour
         if (box != null) return; var f = Gfx.fontUI; GUIStyle S(Color bg, Color fg, int size) { var s = new GUIStyle { font = f, fontSize = size, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(8, 8, 4, 4), margin = new RectOffset(3, 3, 3, 3), wordWrap = true }; s.normal.background = T(bg); s.normal.textColor = fg; return s; }
         box = S(new Color(0.07f, 0.05f, 0.08f, 0.96f), Color.white, 18); btn = S(new Color(0.2f, 0.15f, 0.2f, 1), new Color(0.9f, 0.86f, 0.8f), 18); btn.hover.background = T(new Color(0.36f, 0.24f, 0.36f)); btn.hover.textColor = Color.white; btn.active.background = T(new Color(0.6f, 0.35f, 0.15f)); on = new GUIStyle(btn); on.normal.background = on.hover.background = T(new Color(0.52f, 0.28f, 0.1f)); on.normal.textColor = Color.white; lab = S(Color.clear, new Color(0.8f, 0.76f, 0.72f), 17); lab.alignment = TextAnchor.MiddleLeft; head = S(Color.clear, new Color(1, 0.7f, 0.35f), 21); head.alignment = TextAnchor.MiddleLeft; fld = S(new Color(0.02f, 0.02f, 0.03f), Color.white, 18); fld.alignment = TextAnchor.MiddleLeft;
     }
-    bool B(string t, float w = 0, GUIStyle s = null) { bool r = w > 0 ? GUILayout.Button(t, s ?? btn, GUILayout.Width(w), GUILayout.Height(30)) : GUILayout.Button(t, s ?? btn, GUILayout.Height(30)); if (r) Sfx.Play("ui"); return r; }
+    // gamepad: yön tuşları en yakın düğmeye geçer, A basar, LB / RB sekme, B kapatır
+    int gi, gsel; bool gclick; readonly List<Rect> gr = new(); GUIStyle foc; Rect view;
+    void PadNav()
+    {
+        if (!Pad.On || !UI.I || UI.I.curMenu != "dev") return; if (Pad.Hit(Pad.B.B)) { UI.I.CloseMenu(); return; } if (Pad.Hit(Pad.B.LB) || Pad.Hit(Pad.B.RB)) { tab = (tab + (Pad.Hit(Pad.B.RB) ? 1 : 6)) % 7; sc = default; gsel = 8; return; }
+        if (Pad.Hit(Pad.B.A)) gclick = true; sc.y = Mathf.Max(0, sc.y - Pad.Look.y * 900 * Time.unscaledDeltaTime); var d = Pad.Nav; if (d == Vector2Int.zero || gsel >= gr.Count) { gsel = Mathf.Clamp(gsel, 0, Mathf.Max(0, gr.Count - 1)); return; }
+        var a = gr[gsel]; int b = -1; float bs = 1e9f; for (int i = 0; i < gr.Count; i++) { if (i == gsel) continue; var v = gr[i].center - a.center; float al = v.x * d.x - v.y * d.y, off = d.x != 0 ? Mathf.Abs(v.y) : Mathf.Abs(v.x) * 0.4f; if (al < 3 || d.x != 0 && off > 12) continue; if (al + off * 2 < bs) { bs = al + off * 2; b = i; } }
+        if (b < 0) return; gsel = b; Sfx.Play("ui", 1.2f, 0.35f); float k = Screen.height / 720f; if (b > 7) { float y = gr[b].center.y / k; if (y > 640) sc.y += y - 600; else if (y < 130) sc.y = Mathf.Max(0, sc.y - (170 - y)); }
+    }
+    bool B(string t, float w = 0, GUIStyle s = null)
+    {
+        int me = gi++; bool f = Pad.On && me == gsel; if (f) { foc ??= new GUIStyle(btn) { normal = { background = T(new Color(0.85f, 0.5f, 0.15f)), textColor = Color.black } }; s = foc; } bool r = B0(t, w, s); if (Event.current.type == EventType.Repaint) { var q = GUILayoutUtility.GetLastRect(); var p = GUIUtility.GUIToScreenPoint(q.position); while (gr.Count <= me) gr.Add(default); gr[me] = new Rect(p, q.size * Screen.height / 720f); }
+        if (f && gclick && Event.current.type == EventType.Layout) { gclick = false; Sfx.Play("ui"); r = true; } return r;
+    }
+    bool B0(string t, float w, GUIStyle s) { bool r = w > 0 ? GUILayout.Button(t, s ?? btn, GUILayout.Width(w), GUILayout.Height(30)) : GUILayout.Button(t, s ?? btn, GUILayout.Height(30)); if (r) Sfx.Play("ui"); return r; }
     void Tog(string t, ref bool v, float w = 196) { if (B((v ? "■ " : "□ ") + t, w, v ? on : btn)) v = !v; }
-    void Sl(string t, ref float v, float a, float b, string f = "0.0") { GUILayout.BeginHorizontal(); GUILayout.Label($"{t}: {v.ToString(f)}", lab, GUILayout.Width(250)); v = GUILayout.HorizontalSlider(v, a, b, GUILayout.Width(330)); if (B("Sıfırla", 90)) v = 1; GUILayout.EndHorizontal(); }
+    void Sl(string t, ref float v, float a, float b, string f = "0.0") { GUILayout.BeginHorizontal(); GUILayout.Label($"{t}: {v.ToString(f)}", lab, GUILayout.Width(250)); v = GUILayout.HorizontalSlider(v, a, b, GUILayout.Width(230)); if (B("−", 44)) v = Mathf.Max(a, v - (b - a) * 0.05f); if (B("+", 44)) v = Mathf.Min(b, v + (b - a) * 0.05f); if (B("Sıfırla", 90)) v = 1; GUILayout.EndHorizontal(); }
     void Grid<T0>(IEnumerable<T0> l, int cols, float w, Func<T0, string> name, Action<T0> act) { int i = 0; GUILayout.BeginHorizontal(); foreach (var x in l) { if (i > 0 && i % cols == 0) { GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); } i++; if (B(name(x), w)) act(x); } GUILayout.FlexibleSpace(); GUILayout.EndHorizontal(); }
 
     void OnGUI()
     {
-        if (!Main.I || UI.I == null || UI.I.curMenu != "dev" || !P) return; Style(); float k = Screen.height / 720f; GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1)); float sw = Screen.width / k; GUILayout.BeginArea(new Rect(sw / 2 - 430, 30, 860, 660), box);
+        if (!Main.I || UI.I == null || UI.I.curMenu != "dev" || !P) return; Style(); gi = 0; float k = Screen.height / 720f; GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1)); float sw = Screen.width / k; GUILayout.BeginArea(new Rect(sw / 2 - 430, 30, 860, 660), box);
         GUILayout.BeginHorizontal(); GUILayout.Label("GELİŞTİRİCİ MENÜSÜ", head, GUILayout.Width(250)); GUILayout.FlexibleSpace(); GUILayout.Label($"{P.transform.position.x:0} / {P.transform.position.y:0} / {P.transform.position.z:0}   {Main.I.story.stage}", lab); if (B("Kapat [F10]", 120)) UI.I.CloseMenu(); GUILayout.EndHorizontal();
-        GUILayout.BeginHorizontal(); for (int i = 0; i < TABS.Length; i++) if (B(TABS[i], 114, i == tab ? on : btn)) { tab = i; sc = default; } GUILayout.EndHorizontal(); sc = GUILayout.BeginScrollView(sc); try { Draw(); } catch (ExitGUIException) { throw; } catch (Exception e) { GUILayout.Label(e.Message, lab); } GUILayout.EndScrollView(); GUILayout.EndArea();
+        GUILayout.BeginHorizontal(); for (int i = 0; i < TABS.Length; i++) if (B(TABS[i], 114, i == tab ? on : btn)) { tab = i; sc = default; } GUILayout.EndHorizontal(); sc = GUILayout.BeginScrollView(sc); try { Draw(); } catch (ExitGUIException) { throw; } catch (Exception e) { GUILayout.Label(e.Message, lab); } GUILayout.EndScrollView(); GUILayout.EndArea(); if (Event.current.type == EventType.Repaint && gr.Count > gi) gr.RemoveRange(gi, gr.Count - gi);
     }
 
     void Draw()
