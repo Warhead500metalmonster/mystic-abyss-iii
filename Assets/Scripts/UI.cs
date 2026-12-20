@@ -217,7 +217,7 @@ public partial class UI : MonoBehaviour
     void HandleKeys()
     {
         Pad.Tick(); var kb = Keyboard.current;
-        if (CaptureKey()) return; if (PadMenus()) return;
+        Legend(); if (CaptureKey()) return; if (PadMenus()) return;
         if (dlgPanel.activeSelf) { if (kb != null) DialogKeys(kb); return; }
         if (Main.I == null || Main.I.state != "play" || Main.I.loading) return;
         if (Cfg.Down("qload")) { Save.Load(Save.QUICK); return; }

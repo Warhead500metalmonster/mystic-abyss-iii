@@ -13,7 +13,7 @@ public class InkText : Text
         if (v - m < 0.22f * v) r = Color.Lerp(new Color(0.36f, 0.25f, 0.17f), new Color(0.11f, 0.06f, 0.04f), Mathf.InverseLerp(0.55f, 0.9f, v)); else { Color.RGBToHSV(c, out float h, out float s, out _); r = Color.HSVToRGB(h < 0.14f ? h * 0.45f : h, Mathf.Min(1, s + 0.4f), 0.5f); }
         r.a = c.a; return r;
     }
-    static string Map(string s) => string.IsNullOrEmpty(s) || s.IndexOf("<color=#", StringComparison.Ordinal) < 0 ? s : Regex.Replace(s, "<color=(#[0-9a-fA-F]{6})>", m => ColorUtility.TryParseHtmlString(m.Groups[1].Value, out var c) ? $"<color=#{ColorUtility.ToHtmlStringRGB(Ink(c))}>" : m.Value);
+    static string Map(string s) => string.IsNullOrEmpty(s) || s.IndexOf("<color=#", StringComparison.Ordinal) < 0 ? s : Regex.Replace(s.Replace("#f2ece0ff", "#4a3020ff").Replace("#7cc442ff", "#3f8a1cff").Replace("#e8523fff", "#b3271aff").Replace("#4a9de8ff", "#1f6bb5ff").Replace("#f4bd35ff", "#b07a08ff"), "<color=(#[0-9a-fA-F]{6})>", m => ColorUtility.TryParseHtmlString(m.Groups[1].Value, out var c) ? $"<color=#{ColorUtility.ToHtmlStringRGB(Ink(c))}>" : m.Value);
     public override Color color { get => base.color; set => base.color = Ink(value); }
     public override string text { get => base.text; set => base.text = Map(value); }
 }
@@ -47,18 +47,18 @@ public partial class UI
     public void OpenCross() { Sfx.Play("book", 1, 0.8f); switch (lastBook) { case "magic": OpenMagic(); break; case "skills": OpenSkills(); break; case "journal": OpenJournal("quests"); break; case "map": OpenMap(); break; case "favs": OpenFavs(); break; default: OpenItems(); break; } }
 
     // sağ altta hızlı kuşak: silah, büyü, üç iksir
-    readonly System.Collections.Generic.List<(Image ic, Text n)> belt = new(); float beltT;
+    readonly System.Collections.Generic.List<(Image ic, Text n)> belt = new(); readonly System.Collections.Generic.List<Text> beltK = new(); float beltT;
     void BuildBelt()
     {
         for (int i = 0; i < 5; i++)
         {
             float s = i < 2 ? 50 : 36, x = i < 2 ? -24 - i * 58 : -144 - (i - 2) * 42; var r = Node(hud, "Slot"); Place(r, new Vector2(1, 0), new Vector2(x, 22), new Vector2(s, s), new Vector2(1, 0)); var bg = r.gameObject.AddComponent<Image>(); bg.color = new Color(0.06f, 0.04f, 0.03f, 0.72f); bg.raycastTarget = false;
-            var f = Img(r, new Color(0.72f, 0.6f, 0.42f, 0.8f), "F"); f.sprite = Border(); f.type = Image.Type.Sliced; f.pixelsPerUnitMultiplier = 1.6f; f.raycastTarget = false; Fill(f.rectTransform); var ic = IconImg(r, "sword_steel", s - 14); Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (s - 14), new Vector2(0.5f, 0.5f)); var t = Txt(r, "", 15, WHITE, null, TextAnchor.LowerRight); Anchor(t.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-3, 0)); belt.Add((ic, t));
+            var f = Img(r, new Color(0.72f, 0.6f, 0.42f, 0.8f), "F"); f.sprite = Border(); f.type = Image.Type.Sliced; f.pixelsPerUnitMultiplier = 1.6f; f.raycastTarget = false; Fill(f.rectTransform); var ic = IconImg(r, "sword_steel", s - 14); Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (s - 14), new Vector2(0.5f, 0.5f)); var t = Txt(r, "", 15, WHITE, null, TextAnchor.LowerRight); Anchor(t.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-3, 0)); belt.Add((ic, t)); var k = Txt(r, "", i < 2 ? 22 : 19, WHITE, Gfx.fontUI, TextAnchor.LowerCenter); k.horizontalOverflow = HorizontalWrapMode.Overflow; k.verticalOverflow = VerticalWrapMode.Overflow; Anchor(k.rectTransform, new Vector2(0, 1), Vector2.one, new Vector2(-10, -6), new Vector2(10, 22)); beltK.Add(k);
         }
     }
     void TickBelt(float dt)
     {
         if ((beltT -= dt) > 0) return; beltT = 0.2f; void S(int i, string id, string n, bool dim) { var (ic, t) = belt[i]; var sp = id == "" ? null : Icon(id); ic.sprite = sp; ic.enabled = sp; ic.color = dim ? new Color(0.45f, 0.42f, 0.4f, 0.6f) : Color.white; t.text = n; }
-        S(0, Game.eqWeapon, Game.Weapon().kind == "bow" ? Game.arrows.ToString() : "", false); string sp2 = Game.spells.Count > 0 ? Game.spells[Game.curSpell % Game.spells.Count] : ""; S(1, sp2, "", sp2 != "" && Game.mp < Game.SpellCost(sp2)); for (int i = 0; i < 3; i++) { string id = PotFor(2 - i); int c = Game.Count(id); S(2 + i, id, c > 0 ? c.ToString() : "", c == 0); }
+        S(0, Game.eqWeapon, Game.Weapon().kind == "bow" ? Game.arrows.ToString() : "", false); string sp2 = Game.spells.Count > 0 ? Game.spells[Game.curSpell % Game.spells.Count] : ""; S(1, sp2, "", sp2 != "" && Game.mp < Game.SpellCost(sp2)); for (int i = 0; i < 3; i++) { string id = PotFor(2 - i); int c = Game.Count(id); S(2 + i, id, c > 0 ? c.ToString() : "", c == 0); } for (int i = 0; i < 5; i++) beltK[i].text = !Pad.On ? "" : Pad.Ico(i switch { 0 => "atk", 1 => "cast", 2 => "pot3", 3 => "pot2", _ => "pot1" });
     }
 }

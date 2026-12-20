@@ -10,7 +10,7 @@ Windows, imzasız programlarda mavi bir uyarı gösterebilir ("Ek bilgi" → "Yi
 
 **Kontroller:** WASD · Fare · Shift koş · Boşluk takla · Sol Alt zıpla · Sol tık saldır (basılı tut: ağır) · Sağ tık blok / savuştur · F tekme · Q hedefe kilitlen · R büyü · E etkileşim · I J K M · G favoriler · V omuz değiştir · F5 / F9 hızlı kayıt · F10 geliştirici menüsü
 
-**Gamepad:** tam destek. RB saldır · RT ağır · LB blok · LT büyü · B takla / koş · A zıpla / etkileşim · X tekme · sağ çubuk tuşu kilitlen · View menüler
+**Gamepad:** tam destek, ekranda Xbox / PlayStation tuş simgeleri. RB saldır · RT ağır · LB blok · LT büyü · B takla / koş · A zıpla / etkileşim · X tekme · sağ çubuk tuşu kilitlen · View menüler
 
 ## Geliştirme
 - Unity `6000.7.1f1` ile aç. Bütün sahne koddan kurulur: `Assets/Scripts`.
@@ -18,5 +18,5 @@ Windows, imzasız programlarda mavi bir uyarı gösterebilir ("Ek bilgi" → "Yi
 - Yeni sürüm: `Assets/Scripts/Data.cs` içindeki `VERSION` değerini artır, derle, sonra `Launcher/publish.ps1`.
 
 ## Emeği geçenler (hepsi CC0)
-Poly Haven (zemin, taş, ahşap dokuları, bitkiler) · Kenney (dokular, sesler, parçacıklar, çerçeveler) · Quaternius (insan animasyonları) · System G6 (karakterler, silahlar, eşyalar) · CDmir (dev sıçan, keşiş) · Micket (kurt) · OpenGameArt bitki ve ses katkıcıları.
+Poly Haven (zemin, taş, ahşap dokuları, bitkiler) · Kenney (dokular, sesler, parçacıklar, çerçeveler) · Quaternius (karakterler, kıyafetler, insan animasyonları) · System G6 (karakterler, silahlar, eşyalar) · CDmir (dev sıçan, keşiş) · Micket (kurt) · OpenGameArt bitki ve ses katkıcıları.
 Ayrıntılar: `Assets/ThirdParty/Licenses`. Fontlar: Cinzel, Alegreya (SIL OFL).

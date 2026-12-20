@@ -118,7 +118,7 @@ public partial class UI
         Head(list, "GAMEPAD"); Slide(list, "Kamera hızı", "psens", 0.3f, 2.5f, x => $"{x * 100:F0}", 0.05f); Slide(list, "Çubuk ölü bölgesi", "pdead", 0.05f, 0.4f, Pct); Pick(list, "Titreşim", "rumble", YN);
         foreach (var (id, nm, _) in Pad.ACTIONS)
         {
-            var aid = id; var r = SetRow(list, nm, null); Text lbl = null; var b = Btn(r, Pad.Name(id), () => { capture = "pad:" + aid; captureLbl = lbl; lbl.text = "Gamepad'de bir tuşa bas..."; captF = Time.frameCount; }, 18, 32);
+            var aid = id; var r = SetRow(list, nm, null); Text lbl = null; var b = Btn(r, Pad.Ico(id) + "   " + Pad.Name(id), () => { capture = "pad:" + aid; captureLbl = lbl; lbl.text = "Gamepad'de bir tuşa bas..."; captF = Time.frameCount; }, 18, 32);
             lbl = BtnText(b); var le = b.GetComponent<LayoutElement>(); le.preferredWidth = 250; le.flexibleWidth = 0;
         }
         Btn(list, "Gamepad tuşlarını varsayılana döndür", () => { Cfg.ResetPad(); re(); }, 17, 34);

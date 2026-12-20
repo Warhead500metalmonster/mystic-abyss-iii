@@ -60,7 +60,7 @@ public partial class Story : MonoBehaviour
         p.frozen = false;
         stage = "dungeon";
         Game.SetQuest("prologue", "Uçurumdan Çıkış", "Etrafa saçılmış eşyalarını topla ve yüzeye giden yolu bul.");
-        U.Hint((Pad.On ? $"[Sol Tık] saldır · [{Pad.Name("heavy")}] ağır saldırı · " : "[Sol Tık] saldır (basılı tut: ağır) · ") + "[Sağ Tık] blok, tam zamanında savuşturur · [Boşluk] takla · [F] tekme · [Q] kilitlen");
+        U.Hint((Pad.On ? "[Sol Tık] saldır · [Ağır] ağır saldırı (basılı tutunca güçlenir) · " : "[Sol Tık] saldır (basılı tut: ağır) · ") + "[Sağ Tık] blok, tam zamanında savuşturur · [Boşluk] takla · [F] tekme · [Q] kilitlen");
     }
 
     public void ExamineHeart()

@@ -17,16 +17,12 @@ public partial class CharModel
     void IdleLife(float dt, float move)
     {
         float still = (1 - Mathf.Clamp01(move * 4)) * (1 - wFight) * (once == "" ? 1 : 0) * (1 - wCrouch) * (1 - gestW); if (breed != "" || !rig.Visible) return;
-        float sw = Mathf.Sin(time * 0.37f + phase * 6), sm = Mathf.SmoothStep(-1, 1, (sw + 1) / 2); rig.Shift("pelvis", new Vector3(sm * 0.09f, -Mathf.Abs(sm) * 0.025f, 0) * still); rig.Turn("torso", new Vector3(Mathf.Sin(time * 1.5f) * 0.9f, 0, sm * 2.2f) * still);
-        bool free = wkind is "" or "fist"; if ((actT -= dt) < 0) { act = act == 0 && free && still > 0.9f ? Random.Range(1, 4) : 0; actT = act == 0 ? Random.Range(5f, 14f) : act == 1 ? Random.Range(6f, 12f) : Random.Range(2.4f, 3.6f); }
-        int a = forceAct >= 0 ? forceAct : act; if (a != 0) lastAct = a; actW = Mathf.MoveTowards(actW, a != 0 && still > 0.6f ? 1 : 0, dt * 2.4f); float w = Mathf.SmoothStep(0, 1, actW); if (w <= 0) return;
-        void Arm(string s, float ux, float uy, float uz, float lx, float ly, float lz) { rig.RestBlend("arm_upper" + s, w * 0.6f); rig.RestBlend("arm_lower" + s, w * 0.6f); rig.Turn("arm_upper" + s, new Vector3(ux, uy, uz) * w); rig.Turn("arm_lower" + s, new Vector3(lx, ly, lz) * w); }
-        switch (lastAct)
-        {
-            case 1: Arm("_R", -24, -8, 0, -62, -52, 0); Arm("_L", -30, 8, 0, -58, 54, 0); break;
-            case 2: Arm("_R", -40, -26, 0, -92 + Mathf.Sin(time * 5) * 4, -66, 0); Arm("_L", -22, 8, 0, -62, 56, 0); rig.Turn("head", new Vector3(8, 0, 0) * w); break;
-            case 3: { float k = Mathf.Sin(Mathf.Clamp01(actT / 3) * Mathf.PI); Arm("_R", -10 - 118 * k, 16 * k, 0, -50 * k, 0, 0); Arm("_L", -10 - 118 * k, -16 * k, 0, -50 * k, 0, 0); rig.Turn("torso", new Vector3(-10 * k, 0, 0) * w); rig.Turn("head", new Vector3(-14 * k, 0, 0) * w); break; }
-        }
+        float sw = Mathf.Sin(time * 0.31f + phase * 6), sm = Mathf.SmoothStep(-1, 1, (sw + 1) / 2); rig.Shift("pelvis", new Vector3(sm * 0.045f, 0, 0) * still); rig.Turn("torso", new Vector3(0, 0, sm * 1.4f) * still);
+        bool free = wkind is "" or "fist"; if ((actT -= dt) < 0) { act = act == 0 && still > 0.9f ? free && Random.value < 0.5f ? 1 : 2 : 0; actT = act == 0 ? Random.Range(5f, 13f) : act == 1 ? Random.Range(8f, 16f) : 4.2f; }
+        int a = forceAct >= 0 ? forceAct : act; if (a != 0) lastAct = a; actW = Mathf.MoveTowards(actW, a != 0 && still > 0.6f ? 1 : 0, dt * 1.9f); float w = Mathf.SmoothStep(0, 1, actW); if (w <= 0) return;
+        // 1: kollarını kavuşturur, 2: iki yana bakınır
+        if (lastAct == 1) rig.Sample("u_fold", time / 3.3f, w, true, true, Vector3.SqrMagnitude(Camera.main.transform.position - transform.position) < 225);
+        else { float k = Mathf.Clamp01(1 - actT / 4.2f), y = Mathf.Sin(Mathf.SmoothStep(0, 1, k) * Mathf.PI * 2); rig.Turn("torso", new Vector3(0, y * 11, 0) * w); rig.Turn("head", new Vector3(2, y * 24, 0) * w); }
     }
     int lastAct = 1;
 

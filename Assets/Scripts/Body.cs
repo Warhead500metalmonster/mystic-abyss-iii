@@ -60,7 +60,7 @@ public static partial class Gfx
     // elf kulağı: indirilen goblin modelinden kesilmiş sivri kulak, kafa kemiğine bağlı
     public static void ElfEars(RigModel r)
     {
-        var h = r.Bone("head"); foreach (int s in new[] { -1, 1 }) { var g = RigData.Static("ext", "ear", new Color(0.95f, 0.79f, 0.66f)); g.transform.SetParent(r.transform, false); g.transform.localPosition = new Vector3(0.175f * s, 3.9f, 0); g.transform.localRotation = Quaternion.Euler(0, 14 * -s, 22 * -s); g.transform.localScale = new Vector3(1.4f * s, 1.15f, 0.95f); g.transform.SetParent(h, true); }
+        var h = r.Bone("head"); float ey = r.d.parts[r.d.parts.ContainsKey("q_m_eyes") ? "q_m_eyes" : "q_f_eyes"].mesh.bounds.center.y - 0.04f; foreach (int s in new[] { -1, 1 }) { var g = RigData.Static("ext", "ear", new Color(0.95f, 0.79f, 0.66f)); g.transform.SetParent(r.transform, false); g.transform.localPosition = new Vector3(0.175f * s, ey, 0); g.transform.localRotation = Quaternion.Euler(0, 14 * -s, 22 * -s); g.transform.localScale = new Vector3(1.4f * s, 1.15f, 0.95f); g.transform.SetParent(h, true); }
     }
 
     // ---------------------------------------------------------------- indirilen silahlar: kabza orijinde, kendi ölçüsünde (karakter iskeletiyle aynı birim)

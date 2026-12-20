@@ -100,6 +100,8 @@ public class RigModel : MonoBehaviour
             if (w >= 1) { q[i] = qq; p[i] = pp; } else { q[i] = Quaternion.Slerp(q[i], qq, w); p[i] = Vector3.Lerp(p[i], pp, w); }
         }
     }
+    // yalnız sağ el parmakları: silahı kavrar
+    public void Grip(string clip, float w) { if (!d.clips.TryGetValue(clip, out var c)) return; for (int i = 0; i < b.Length; i++) if (finger[i] && d.bone[i].EndsWith("_R")) q[i] = Quaternion.Slerp(q[i], c.q[i], w); }
     public void Rest() { for (int i = 0; i < b.Length; i++) { q[i] = d.lr[i]; p[i] = d.lp[i]; } }
     public void RestBlend(string bone, float w) { if (d.idx.TryGetValue(bone, out int i)) q[i] = Quaternion.Slerp(q[i], d.lr[i], w); }
     // modelin kendi eksenlerinde ek dönüş (öne eğ, yana aç...)

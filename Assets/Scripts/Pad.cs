@@ -12,7 +12,7 @@ public static class Pad
     public static readonly (string id, string name, B def)[] ACTIONS = {
         ("atk", "Saldır / yayı ger", B.RB), ("heavy", "Ağır saldırı", B.RT), ("block", "Blok / sol el büyüsü", B.LB), ("cast", "Büyü yap", B.LT), ("dodge", "Takla (dokun)", B.B), ("run", "Koş (basılı tut)", B.B), ("jump", "Zıpla / yüksel", B.A), ("use", "Konuş / al / kullan", B.A), ("kick", "Tekme", B.X), ("spell", "Büyü değiştir", B.Y),
         ("lock", "Hedefe kilitlen", B.R3), ("crouch", "Eğil / dal", B.L3), ("fav", "Favoriler", B.Up), ("pot1", "Şifa iksiri", B.Left), ("pot2", "Mana iksiri", B.Right), ("pot3", "Dayanıklılık", B.Down) };
-    static readonly Dictionary<string, B> map = new(); static readonly float[] downT = new float[17]; static readonly int[] tapF = new int[17]; static int frame = -1, menuF = -9; static float rumT, rumLo, rumHi, repT; static Vector2Int navD, navOut;
+    static readonly Dictionary<string, B> map = new(); static readonly float[] downT = new float[17]; static readonly int[] tapF = new int[17]; static int frame = -1, menuF = -9; static bool had; static float rumT, rumLo, rumHi, repT; static Vector2Int navD, navOut;
     public static bool On { get; private set; }
     public static Gamepad G => Gamepad.current;
 
@@ -28,6 +28,8 @@ public static class Pad
     {
         if (frame == Time.frameCount) return; frame = Time.frameCount; if (Menu) menuF = frame; var g = G; navOut = default;
         var kb = Keyboard.current; var ms = Mouse.current; bool was = On;
+        // oyun sırasında gamepad koparsa oyun durur
+        if (had && g == null && was && UI.I && Main.I && Main.I.state == "play" && !Main.I.loading && UI.I.curMenu == "" && !UI.I.DialogOpen) { UI.I.OpenPause(); Game.Msg("Gamepad bağlantısı koptu."); } else if (!had && g != null && UI.I && Main.I && Main.I.state == "play") Game.Msg("Gamepad bağlandı."); had = g != null;
         if (g == null) On = false;
         else
         {
@@ -80,13 +82,21 @@ public static class Pad
         B.Up => "Yön ↑", B.Down => "Yön ↓", B.Left => "Yön ←", B.Right => "Yön →", B.Start => PS ? "Options" : "Menu", B.Back => PS ? "Share" : "View", B.None => "-", _ => b.ToString()
     };
     public static string Name(string a) => Name(Of(a));
-    static readonly Dictionary<string, string> TAG = new() { { "E", "use" }, { "Sol Tık", "atk" }, { "Sağ Tık", "block" }, { "Boşluk", "dodge" }, { "Alt", "jump" }, { "F", "kick" }, { "Q", "lock" }, { "R", "cast" }, { "T", "spell" }, { "Ctrl", "crouch" }, { "Shift", "run" }, { "G", "fav" } };
-    public static string Text(string s) => Regex.Replace(s, @"\[([^\]]+)\]", m => { string k = m.Groups[1].Value; if (TAG.TryGetValue(k, out var a)) return $"[{Name(a)}]"; return k switch { "I" or "J" or "M" or "L" or "Tab" => $"[{Name(B.Back)}]", "F10" => $"[{Name(B.Back)} + {Name(B.Start)}]", _ => m.Value }; });
+    // simge: yazı tiplerine eklenen tuş çizimleri (_tools/padfont.py). 8 haneli renk parşömende mürekkebe dönmez
+    static string G_(int c, string col = "f2ece0") => $"<color=#{col}ff>{(char)c}</color>";
+    public static string Ico(B b) { bool p = PS; int s = p ? 2 : 0; return b switch
+    {
+        B.A => p ? G_(0xE050, "8fb4ea") : G_(0xE000, "7cc442"), B.B => p ? G_(0xE051, "ee7a72") : G_(0xE001, "e8523f"), B.X => p ? G_(0xE052, "e294c4") : G_(0xE002, "4a9de8"), B.Y => p ? G_(0xE053, "66cfa8") : G_(0xE003, "f4bd35"),
+        B.LB => G_(0xE010 + s), B.RB => G_(0xE011 + s), B.LT => G_(0xE018 + s), B.RT => G_(0xE019 + s), B.L3 => G_(0xE020), B.R3 => G_(0xE021), B.Up => G_(0xE030), B.Down => G_(0xE031), B.Left => G_(0xE032), B.Right => G_(0xE033), B.Start => G_(0xE040), B.Back => G_(0xE041), _ => "-"
+    }; }
+    public static string Ico(string a) => Ico(Of(a)); public static readonly string LS = G_(0xE022), RS = G_(0xE023), UD = G_(0xE034), LR = G_(0xE035);
+    static readonly Dictionary<string, string> TAG = new() { { "E", "use" }, { "Sol Tık", "atk" }, { "Sağ Tık", "block" }, { "Boşluk", "dodge" }, { "Alt", "jump" }, { "F", "kick" }, { "Q", "lock" }, { "R", "cast" }, { "T", "spell" }, { "Ctrl", "crouch" }, { "Shift", "run" }, { "G", "fav" }, { "Ağır", "heavy" } };
+    public static string Text(string s) => Regex.Replace(s, @"\[([^\]]+)\]", m => { string k = m.Groups[1].Value; if (TAG.TryGetValue(k, out var a)) return Ico(a); return k switch { "I" or "J" or "M" or "L" or "Tab" => Ico(B.Back), "F10" => Ico(B.Back) + " + " + Ico(B.Start), _ => m.Value }; });
     // menülerin alt çubuğu
     static readonly Dictionary<string, B[]> BAR = new() { { "Sol tık", new[] { B.A } }, { "Sol tık / Enter", new[] { B.A } }, { "Sağ tık", new[] { B.X } }, { "F", new[] { B.Y } }, { "R", new[] { B.Y } }, { "Esc", new[] { B.B } }, { "A / D", new[] { B.LB, B.RB } } };
     public static string Bar(string s, bool pages)
     {
-        if (!On) return s; s = Regex.Replace(s, @"\[([^\]]+)\]", m => { string k = m.Groups[1].Value; if (BAR.TryGetValue(k, out var l)) return "[" + string.Join(" / ", System.Array.ConvertAll(l, Name)) + "]"; return k switch { "W / S" => "[Yön ↑ ↓]", "Sürükle" => "[Sol çubuk]", "Tekerlek" => "[Sağ çubuk]", _ => m.Value }; });
-        return !pages ? s : s + $"      <color=#ffb45a>[{Name(B.LT)} / {Name(B.RT)}]</color> Sayfa";
+        if (!On) return s; s = Regex.Replace(s, @"\[([^\]]+)\]", m => { string k = m.Groups[1].Value; if (BAR.TryGetValue(k, out var l)) return string.Join(" ", System.Array.ConvertAll(l, Ico)); return k switch { "W / S" => UD, "Sürükle" => LS, "Tekerlek" => RS, _ => m.Value }; });
+        return !pages ? s : s + $"      {Ico(B.LT)} {Ico(B.RT)} Sayfa";
     }
 }

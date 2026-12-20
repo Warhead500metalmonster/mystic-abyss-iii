@@ -52,6 +52,23 @@ public partial class UI
         if (b) { Focus(b); Sfx.Play("ui", 1.2f, 0.35f); }
     }
 
+    // alt çubuğu olmayan menülerde (ana menü, duraklatma, ayarlar, kayıt, karakter, konuşma) tuş açıklaması
+    Text padLeg;
+    void Legend()
+    {
+        string s = ""; if (Pad.On && curMenu != "dev")
+        {
+            string a = Pad.Ico(Pad.B.A), b = Pad.Ico(Pad.B.B), gap = "      "; if (dlgPanel.activeSelf) s = dlgN == 0 ? a + " Devam" : Pad.UD + " Gez" + gap + a + " Seç";
+            else if (curMenu != "" && !(barTxt && barTxt.gameObject.activeInHierarchy))
+            {
+                if (navRoot) s = a + " Yaz" + gap + Pad.Ico(Pad.B.X) + " Sil" + gap + b + " Tamam"; else { s = Pad.UD + " Gez" + gap; if (curMenu == "settings") s += capture != "" ? Pad.Ico(Pad.B.Start) + " Vazgeç" : Pad.LR + " Değiştir" + gap + Pad.Ico(Pad.B.LB) + " " + Pad.Ico(Pad.B.RB) + " Sekme" + gap + a + " Seç"; else s += a + " Seç"; if (capture == "" && curMenu is not "death" and not "demo" and not "main" and not "level") s += gap + b + " Geri"; }
+            }
+        }
+        if (!padLeg) { if (s == "") return; padLeg = Txt(root, "", 22, WHITE, Gfx.fontBody, TextAnchor.LowerRight); padLeg.raycastTarget = false; padLeg.name = "PadLegend"; Place(padLeg.rectTransform, new Vector2(1, 0), new Vector2(-34, 20), new Vector2(900, 34), new Vector2(1, 0)); }
+        if (padLeg.text != s) padLeg.text = s; padLeg.enabled = s != ""; if (s != "") padLeg.transform.SetAsLastSibling();
+    }
+    public string LegendText => padLeg && padLeg.enabled ? padLeg.text : "";
+
     // true: girdi burada tüketildi
     bool PadMenus()
     {

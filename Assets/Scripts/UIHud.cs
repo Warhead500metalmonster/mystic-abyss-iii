@@ -209,8 +209,9 @@ public partial class UI
         slowT -= dt; if (slowT > 0) return; slowT = 0.08f;
         var it = p.interactTarget; string pr = it != null && !(it is UnityEngine.Object o && o == null) && !p.frozen ? Cfg.Keys(it.Prompt()) : ""; int c = pr.IndexOf(": ");
         if (pr.StartsWith("[")) { int k = pr.IndexOf(']'); if (k > 0) { pr = pr.Substring(1, k - 1) + ")  " + pr.Substring(k + 1).Trim(); c = pr.IndexOf(": "); } }
+        if (pr == "") { pr = p.KillPrompt(); if (pr != "") { pr = Pad.On ? Pad.Ico("atk") + "  " + pr : "Sol Tık)  " + pr; c = -1; } }
         promptAct.text = c > 0 ? pr.Substring(0, c) : pr; promptName.text = c > 0 ? pr.Substring(c + 2) : "";
-        var w = Game.Weapon(); ammoTxt.text = ""; spellTxt.text = Game.spells.Count > 0 && (Game.mp < Game.mpMax - 0.5f || fight) ? Data.SPELLS[Game.spells[Game.curSpell % Game.spells.Count]].name : "";
+        var w = Game.Weapon(); ammoTxt.text = ""; spellTxt.text = Game.spells.Count > 0 && (Game.mp < Game.mpMax - 0.5f || fight) ? Data.SPELLS[Game.spells[Game.curSpell % Game.spells.Count]].name + (Pad.On && Game.spells.Count > 1 ? "  " + Pad.Ico("spell") : "") : "";
         if (eye.enabled != p.crouch) eye.enabled = p.crouch; { bool cx = Cfg.On("cross") && (p.Aiming || p.act == PlayerController.Act.Cast || p.held) && !p.lockOn; if (crossBox.gameObject.activeSelf != cx) crossBox.gameObject.SetActive(cx); }
         if (p.crouch)
         {

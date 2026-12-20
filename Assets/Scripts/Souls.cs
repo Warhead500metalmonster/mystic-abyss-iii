@@ -47,6 +47,12 @@ public partial class PlayerController
     }
 
     public void StartSwing(bool power) { if (kind == "bow" || act is Act.Light or Act.Heavy) return; Swing(power); }
+    // ekranda "Bitir" / "Sırtından vur" ipucu
+    public string KillPrompt()
+    {
+        if (act != Act.None || dead || swimming || held || kind == "bow") return ""; foreach (var e in Enemy.All) { if (e.dead || e.calm) continue; var d = e.transform.position - transform.position; if (d.magnitude > 2.5f || Vector3.Angle(transform.forward, d) > 70) continue; if (e.Broken) return "Bitir"; d.y = 0; if (kind != "fist" && cc.isGrounded && !e.Quad && e.IsUnaware() && d.magnitude < 2.1f && Vector3.Angle(e.transform.forward, d) < 75) return "Sırtından vur"; }
+        return "";
+    }
     void Swing(bool power)
     {
         if (Game.sp < 2) { UI.I.Tired(); return; }

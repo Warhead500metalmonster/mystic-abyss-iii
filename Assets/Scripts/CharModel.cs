@@ -40,8 +40,8 @@ public partial class CharModel : MonoBehaviour
         var rng = new System.Random(seed & 0x7fffffff); f.fem = n.Contains("female");
         f.head = rng.Next(1, f.fem ? 4 : 7); f.hair = f.fem ? rng.Next(1, 4) : f.head;
         Color[] dye = { Color.white, new(0.74f, 0.92f, 0.7f), new(1.05f, 0.78f, 0.68f), new(0.72f, 0.84f, 1.05f), new(1.15f, 1.08f, 0.88f), new(0.82f, 0.72f, 0.86f) }; f.tint = dye[rng.Next(dye.Length)];
-        Color[] hairs = { Color.white, new(1.25f, 0.95f, 0.7f), new(1.1f, 0.75f, 0.55f), new(0.75f, 0.7f, 0.7f) }; f.hairTint = hairs[rng.Next(hairs.Length)]; Color[] tones = { new(0.86f, 0.74f, 0.68f), new(0.8f, 0.66f, 0.57f), new(0.9f, 0.79f, 0.74f), new(0.7f, 0.55f, 0.46f) }; f.skin = tones[who is "Player" or "PreviewRoot" ? 0 : rng.Next(tones.Length)];
-        f.look = rng.Next(1, 4); f.qhair = rng.Next(1, 4); f.beard = !f.fem && rng.Next(2) == 0; if (!f.fem && f.qhair == 3 && rng.Next(3) > 0) f.qhair = 1; Color[] hq = { new(0.2f, 0.14f, 0.1f), new(0.36f, 0.23f, 0.13f), new(0.5f, 0.26f, 0.12f), new(0.1f, 0.09f, 0.09f), new(0.62f, 0.5f, 0.32f), new(0.5f, 0.48f, 0.46f) }, sq = { Color.white, new(0.93f, 0.86f, 0.82f), new(0.8f, 0.68f, 0.6f), new(0.62f, 0.48f, 0.4f) }; f.qhairC = hq[rng.Next(hq.Length)]; f.qskin = sq[rng.Next(sq.Length)]; float gr = 0.8f + (float)rng.NextDouble() * 0.25f; f.qtint = new Color(gr, gr * 0.97f, gr * 0.93f);
+        Color[] hairs = { Color.white, new(1.25f, 0.95f, 0.7f), new(1.1f, 0.75f, 0.55f), new(0.75f, 0.7f, 0.7f) }; f.hairTint = hairs[rng.Next(hairs.Length)]; Color[] tones = { new(0.86f, 0.74f, 0.68f), new(0.84f, 0.72f, 0.64f), new(0.9f, 0.79f, 0.74f), new(0.82f, 0.7f, 0.62f) }; f.skin = tones[who is "Player" or "PreviewRoot" ? 0 : rng.Next(tones.Length)];
+        f.look = rng.Next(1, 4); f.qhair = rng.Next(1, 4); f.beard = !f.fem && rng.Next(2) == 0; if (!f.fem && f.qhair == 3 && rng.Next(3) > 0) f.qhair = 1; Color[] hq = { new(0.2f, 0.14f, 0.1f), new(0.36f, 0.23f, 0.13f), new(0.5f, 0.26f, 0.12f), new(0.1f, 0.09f, 0.09f), new(0.62f, 0.5f, 0.32f), new(0.5f, 0.48f, 0.46f) }, sq = { Color.white, new(0.97f, 0.93f, 0.9f), new(0.92f, 0.86f, 0.81f), new(0.88f, 0.8f, 0.73f) }; f.qhairC = hq[rng.Next(hq.Length)]; f.qskin = sq[rng.Next(sq.Length)]; float gr = 0.8f + (float)rng.NextDouble() * 0.25f; f.qtint = new Color(gr, gr * 0.97f, gr * 0.93f);
         if (who == "Player" || who == "PreviewRoot")
         {
             int l = Mathf.Clamp(Game.look, 0, 7); f.head = f.fem ? l % 3 + 1 : l % 6 + 1; f.hair = f.fem ? (l < 3 ? l : l + 1) % 3 + 1 : l % 6 + 1; f.hairTint = l >= (f.fem ? 3 : 6) ? hairs[(l + 1) % 4] : Color.white; f.tint = Color.white; f.qtint = Color.white; f.look = 1; (f.qhair, f.beard, f.qhairC, f.qskin) = f.fem ? (l % 6) switch { 0 => (1, false, hq[1], sq[0]), 1 => (2, false, hq[0], sq[1]), 2 => (1, false, hq[2], sq[0]), 3 => (2, false, hq[3], sq[3]), 4 => (2, false, hq[4], sq[0]), _ => (3, false, hq[1], sq[1]) } : l switch { 0 => (1, false, hq[1], sq[0]), 1 => (3, true, hq[0], sq[1]), 2 => (1, true, hq[2], sq[0]), 3 => (2, false, hq[3], sq[3]), 4 => (1, true, hq[0], sq[0]), 5 => (2, false, hq[4], sq[0]), 6 => (1, false, hq[4], sq[1]), _ => (2, true, hq[3], sq[2]) };
@@ -103,7 +103,11 @@ public partial class CharModel : MonoBehaviour
             else
             {
                 string q = f.fem ? "q_f_" : "q_m_", qs = f.fem ? "q_skin_f" : "q_skin_m", lk = f.look < 2 ? "" : f.look.ToString(); bool helm = f.helm == "heavy_helmet"; f.hood = f.helm == "medium_helmet";
-                if (f.outfit is "heavy" or "robe")
+                if (f.outfit == "robe")
+                {
+                    string rt = f.armorTex != null && f.armorTex.Contains("white") ? "q_robe_white" : "q_robe_blue"; foreach (var p in new[] { "robe", "r_belt", "r_arms", "r_legs", "r_feet" }) r.Add(q + p, Color.white, rt);
+                }
+                else if (f.outfit == "heavy")
                 {
                     r.Add(pf + f.armor, f.tint, f.armorTex); r.Add(pf + f.boots, f.boots.StartsWith("heavy") ? f.tint : Color.white); r.Add(pf + f.gloves, f.gloves.StartsWith("heavy") ? f.tint : f.skin);
                     if (helm) { r.Add(pf + (f.head == 1 ? "head_default" : "head_" + f.head), f.skin); r.Add(pf + f.helm, f.tint); }
@@ -157,7 +161,7 @@ public partial class CharModel : MonoBehaviour
         rig.Sample(lastC, doK, w, doUp, false);
     }
     // silahın kabzası ve ucu (isabet taraması bunu kullanır)
-    float bladeL; void FindBlade() { if (!weapon || bladeOf == weapon) return; bladeOf = weapon; var rb = Gfx.RenderBounds(weapon.gameObject); var c = rb.center - weapon.position; blade = weapon.InverseTransformDirection(c).normalized; bladeL = Mathf.Max(0.35f, c.magnitude * 1.95f); edge = EdgeAxis(weapon, blade); }
+    float bladeL, cast, bowUp; Transform bowOf; Vector3 bowL, bowB; void FindBlade() { if (!weapon || bladeOf == weapon) return; bladeOf = weapon; var rb = Gfx.RenderBounds(weapon.gameObject); var c = rb.center - weapon.position; blade = weapon.InverseTransformDirection(c).normalized; bladeL = Mathf.Max(0.35f, c.magnitude * 1.95f); edge = EdgeAxis(weapon, blade); }
     public void Blade(out Vector3 a, out Vector3 b) { if (!weapon || wkind is "bow") { a = handR ? handR.position : transform.position + Vector3.up; b = a + transform.forward * 0.2f; return; } FindBlade(); a = weapon.position; b = a + weapon.rotation * blade * bladeL; }
 
     float flinch; Vector3 flinchDir;
@@ -192,13 +196,13 @@ public partial class CharModel : MonoBehaviour
         if (breed == "monk") { Monk(move); return; }
         if (dead) { rig.Sample(pre + "death", deadT, 1, false, false); rig.Apply(); return; }
         // ---- hareket: durma -> adım adım yürüyüş -> koşu klibi; hepsi aynı adım evresini paylaşır
-        rig.Sample(pre + "idle", time / 2.6f, 1, false, true, fin);
+        rig.Sample(pre + "idle", time / 3.1f, 1, false, true, fin); rig.Sample("u_idle", time / 3.1f, 1, true, true, fin);   // bacaklar dik duruştan, gövde yeni klipten
         bool two = wkind is "staff" or "bow"; string st = wkind switch { "staff" => "two_handed_staff", "bow" => "two_handed_bow", "" or "fist" => "unarmed", _ => "main_hand_melee" };
         bool fight = foe ? foe.aggro : ready || once != "" || cur == "crouch"; wFight = Mathf.MoveTowards(wFight, fight ? 1 : 0, dt * 4);
-        rig.Sample(pre + "idle_combat_" + st, time / 1.6f, wFight * (1 - move * 0.6f), false, true, fin);
-        if (!two && wkind != "" && wFight < 1) rig.Sample(pre + "idle_combat_" + st, time / 1.6f, 0.35f * (1 - wFight), true, true, fin); // silahı kavrayan el
+        bool one = !two && wkind != ""; rig.Sample(one ? shield ? "u_shield" : "u_swordidle" : pre + "idle_combat_" + st, time / (one ? shield ? 2.6f : 1.9f : 1.6f), wFight * (1 - move * 0.6f), false, true, fin);
+        if (wkind != "" && wkind != "bow" && wFight < 1) { rig.Sample(pre + "idle_combat_main_hand_melee", 0.2f, 0.22f * (1 - wFight), true, true, fin); rig.Grip(pre + "idle_combat_main_hand_melee", 1); } // silahı kavrayan el
         float wr = runW * go * (1 - wCrouch);
-        if (wr > 0) { float sv = Mathf.InverseLerp(5.4f, 6.8f, speed); rig.Sample("u_jog", step + RunOffset("u_jog"), wr, false, true, fin); if (sv > 0) rig.Sample("u_sprint", step + RunOffset("u_sprint"), wr * sv, false, true, fin); if (two) rig.Sample(pre + "idle_combat_" + st, time / 1.6f, 0.6f * wr, true, true, fin); }
+        if (wr > 0) { float sv = Mathf.InverseLerp(5.4f, 6.8f, speed); rig.Sample("u_jog", step + RunOffset("u_jog"), wr, false, true, fin); if (sv > 0) rig.Sample("u_sprint", step + RunOffset("u_sprint"), wr * sv, false, true, fin); if (two) rig.Sample(pre + "idle_combat_" + st, time / 1.6f, 0.6f * wr * (wkind == "staff" ? wFight : 1), true, true, fin); }
         if (wr > 0) { float lb = wr * Mathf.Lerp(24, 15, Mathf.InverseLerp(5.4f, 6.8f, speed)); rig.Turn("torso", new Vector3(-lb, 0, 0)); rig.Turn("head", new Vector3(lb * 0.85f, 0, 0)); }
         Walk(go * (1 - wr));
         if (wCrouch > 0.01f) { if (go > 0.02f) rig.Sample("u_crouchwalk", step + RunOffset("u_crouchwalk"), wCrouch, false, true, fin); if (go < 0.98f) rig.Sample("u_crouch", time / 3, wCrouch * (1 - go), false, true, fin); }
@@ -231,14 +235,30 @@ public partial class CharModel : MonoBehaviour
         gestW = Mathf.MoveTowards(gestW, cur == "interact-right" && move < 0.2f && once == "" ? 1 : 0, dt * 3.5f); float g = Mathf.SmoothStep(0, 1, gestW);
         if (g > 0)
         {
-            rig.Turn("arm_upper_R", new Vector3(-22 - Mathf.Sin(time * 3.1f) * 8, 0, 0) * g); rig.Turn("arm_lower_R", new Vector3(-48 - Mathf.Sin(time * 4.3f) * 16, 12 * Mathf.Sin(time * 2.2f), 0) * g);
-            rig.Turn("arm_lower_L", new Vector3(-20 - Mathf.Sin(time * 3.7f + 1) * 12, 0, 0) * g);
+            rig.Sample("u_talk", time / 3.4f, g * (one ? 0.75f : 1), true, true, fin);
         }
         if (doW < 0.98f || doUp) { Lean(dv, dt); IdleLife(dt, move); Look(cam, dt, go); }
         if (breed == "zombie" && !dead) { rig.Sample("u_zidle", time / 3.2f, 1 - go, false, true, fin); rig.Sample("u_zwalk", step * 1.1f, go * (1 - wr), false, true, fin); rig.Turn("torso", new Vector3(-24 * (1 - wr), 0, 0)); rig.Turn("head", new Vector3(8 * (1 - wr), 0, 0)); }
+        if (wkind == "staff") { float sf = (1 - wFight) * (1 - wSwim) * (once == "" ? 1 : 0); rig.Turn("arm_upper_R", new Vector3(-10, 0, 0) * sf); rig.Turn("arm_lower_R", new Vector3(-38, 0, 0) * sf); }
         DoTick(dt); bool body = doW > 0.5f && !doUp;
         if (flinch > 0) { flinch = Mathf.Max(0, flinch - dt * 3.2f); float k = Mathf.Sin(flinch * Mathf.PI) * 42; rig.Turn("torso", new Vector3(flinchDir.z * k, 0, -flinchDir.x * k)); rig.Turn("head", new Vector3(-flinchDir.z * k * 0.8f, 0, flinchDir.x * k * 0.6f)); }
         rig.Apply(fin, once.StartsWith("attack") || flinch > 0 || body ? 1 : 1 - Mathf.Exp(-dt * 20)); if (!body && wSwim < 0.3f) Plant(dt, fin);
+        // yay: gerilirken dikey durur, sırtı hedefe bakar
+        if (weapon && wkind == "bow")
+        {
+            weapon.localRotation = Quaternion.Euler(0, 180, 0); bowUp = Mathf.MoveTowards(bowUp, draw > 0 || once == "holding-both-shoot" ? 1 : 0, dt * 7);
+            if (bowUp > 0)
+            {
+                if (bowOf != weapon) { bowOf = weapon; var mb = weapon.GetComponent<MeshFilter>().sharedMesh.bounds; var e = mb.size; bowL = e.x > e.y && e.x > e.z ? Vector3.right : e.y > e.z ? Vector3.up : Vector3.forward; bowB = -Vector3.ProjectOnPlane(mb.center, bowL).normalized; }
+                var up = (Vector3.up + transform.right * 0.18f).normalized; var fw = Vector3.ProjectOnPlane(transform.forward, up).normalized; var rot = Quaternion.LookRotation(fw, up) * Quaternion.Inverse(Quaternion.LookRotation(bowB, bowL)); weapon.rotation = Quaternion.Slerp(weapon.rotation, rot, Mathf.SmoothStep(0, 1, bowUp));
+            }
+        }
+        // asa: taşı yukarıda, ucu yere yakın dik durur; büyüde taş ileri uzanır
+        if (weapon && wkind == "staff")
+        {
+            tilt = Mathf.MoveTowards(tilt, doC != "" && !doUp || once.StartsWith("attack") ? 0 : 1, dt * 6); weapon.localPosition = Vector3.zero; weapon.localRotation = Quaternion.Euler(0, 180, 0); FindBlade(); cast = Mathf.MoveTowards(cast, once != "" || doUp && doC != "" ? 1 : 0, dt * 6);
+            var up = (Vector3.up + transform.forward * (0.1f + 0.14f * wFight + 1.1f * cast)).normalized; weapon.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(weapon.rotation * -blade, up), tilt) * weapon.rotation; weapon.position += up * (bladeL * 0.5f + 0.12f) * tilt;
+        }
         // dururken ve yürürken silahın ucu yukarı bakar; vuruşta elin doğal açısına döner
         if (weapon && wkind is "sword" or "axe" or "mace" or "dagger")
         {
@@ -279,7 +299,7 @@ public partial class CharModel : MonoBehaviour
     {
         if (torsoI < 0) { var d = rig.d; torsoI = d.idx["torso"]; int pv = d.idx["pelvis"]; torsoOnPelvis = d.par[torsoI] == pv; legsOnPelvis = d.par[d.idx["leg_upper_L"]] == pv; }
         if (w <= 0.01f) return;
-        rig.Sample("u_walk", step + RunOffset("u_walk"), w); if (two1) rig.Sample(pre + "idle_combat_" + (wkind == "bow" ? "two_handed_bow" : "two_handed_staff"), time / 1.6f, 0.6f * w, true, true);
+        rig.Sample("u_walk", step + RunOffset("u_walk"), w); if (two1) rig.Sample(pre + "idle_combat_" + (wkind == "bow" ? "two_handed_bow" : "two_handed_staff"), time / 1.6f, 0.6f * w * (wkind == "staff" ? wFight : 1), true, true);
     }
     float wSwim;
     bool two1 => wkind is "staff" or "bow";
