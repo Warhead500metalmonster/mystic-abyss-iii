@@ -127,6 +127,7 @@ public partial class PlayerController : MonoBehaviour
 
     void Update()
     {
+        Craft.Tick(Time.deltaTime);
         float dt = Time.deltaTime;
         if (dead)
         {
@@ -153,7 +154,7 @@ public partial class PlayerController : MonoBehaviour
         }
         bool busy = act != Act.None;
         running = !frozen && !busy && !blocking && (Cfg.toggleRun ? runOn : Cfg.Held("run")) && inp.magnitude > 0.1f && Game.sp > 1 && !crouch && !Aiming;
-        float spd = running ? 7.4f : 4.3f;
+        float spd = (running ? 7.4f : 4.3f) * (1 + Craft.Get("cev"));
         if (crouch) spd = 2.3f;
         if (blocking) spd *= 0.55f;
         if (Aiming) spd *= 0.5f;
@@ -305,7 +306,7 @@ public partial class PlayerController : MonoBehaviour
         float hv = new Vector2(vel.x, vel.z).magnitude, n = 14;
         if (running) n = Perks.Has("sneak4") ? 15 : 26;
         if (crouch) n = 4 + 6 * (1 - Game.Skill("sneak") / 100f);
-        if (crouch && Perks.Has("sneak1")) n *= 0.7f;
+        if (crouch && Perks.Has("sneak1")) n *= 0.7f; n *= 1 - Craft.Get("golge");
         if (hv < 0.3f) n *= 0.6f;
         if (act != Act.None) n += 4;
         return Dev.ghost ? -1 : n;

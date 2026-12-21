@@ -68,6 +68,30 @@ public static class PadTest
             Game.hp = Game.hpMax; hp = Game.hp; var d = F("boar", 8); for (float t = 0; t < 8 && Game.hp >= hp - 2; t += Time.deltaTime) yield return null; Debug.Log($"[test] domuz vurdu={hp - Game.hp:0} act={P.act}"); S("domuz"); yield return null; Object.Destroy(d.gameObject); yield return new WaitForSeconds(2);
             Game.hp = Game.hpMax; hp = Game.hp; var k = F("draugr", 2.6f); for (float t = 0; t < 8 && Game.hp >= hp - 2; t += Time.deltaTime) yield return null; S("draugr"); Debug.Log($"[test] kule muhafizi vurdu={hp - Game.hp:0}"); P.invuln = true;
         }
+        if (part == 10)
+        {
+            // kullanım noktaları: örs, simya masası
+            Time.timeScale = 1; int i = 0; foreach (var st in Object.FindObjectsByType<Prop>(FindObjectsSortMode.None)) { if (st.name != "Station") continue; var at = st.transform.position; P.Teleport(w.Ground(at + new Vector3(2.2f, 0, 0.6f)) + Vector3.up * 0.3f, 0); P.bodyYaw = Quaternion.LookRotation(at - P.transform.position).eulerAngles.y; P.transform.rotation = Quaternion.Euler(0, P.bodyYaw, 0); yield return new WaitForSeconds(1.2f); P.testCam = (at + Vector3.up * 0.8f, Quaternion.Euler(0, P.bodyYaw, 0) * new Vector3(1.6f, 1.4f, -3.4f)); yield return new WaitForSeconds(0.3f); S($"nokta{i}"); P.testCam = (at, Quaternion.Euler(0, 0, 0) * new Vector3(0.01f, 26, -0.01f)); yield return new WaitForSeconds(0.3f); S($"kus{i}"); Debug.Log($"[test] nokta {st.text} {at} istem={(P.interactTarget as Prop)?.text}"); i++; if (i >= 4) break; }
+        }
+        if (part == 9)
+        {
+            // simya, örs, kilit: sanal gamepad ile
+            Time.timeScale = 1; InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; g = InputSystem.AddDevice<Gamepad>(); g.MakeCurrent(); var u = UI.I; Dev.freeze = true;
+            foreach (var id in new[] { "herb_leaf", "mush_red", "wolf_fang", "salt_blue" }) Game.AddItem(id, 2, true); Game.AddItem("ore_iron", 4, true); Game.AddItem("ingot_iron", 3, true); Game.AddItem("sword_iron", 1, true); Game.eqWeapon = ""; Game.Equip("sword_iron");
+            yield return Tap(GamepadButton.East); u.OpenAlchemy(); yield return Wait(0.4f); S("simya0");
+            // sıra ada göre: Kan Mantarı, Kurt Dişi, Mavi Tuz, Yara Otu -> Kan Mantarı + Yara Otu = Şifa
+            yield return Tap(GamepadButton.South); yield return Tap(GamepadButton.DpadDown); yield return Tap(GamepadButton.DpadDown); yield return Tap(GamepadButton.DpadDown); yield return Tap(GamepadButton.South); yield return Wait(0.2f); S("simya1"); yield return Tap(GamepadButton.West); yield return Wait(0.3f);
+            string made = ""; foreach (var e in Game.inv) if (e.id.StartsWith("b_")) made = e.id; T("iksir " + made, made.StartsWith("b_heal")); T("bilinen " + Craft.Effects("mush_red"), Craft.Known("mush_red", 0)); S("simya2"); u.CloseMenu(); yield return Wait(0.2f);
+            string bp = Craft.Id(new[] { "guc", "golge" }, 2); Game.AddItem(bp, 1, true); float d0 = Game.MeleeDamage(false), n0 = P.Noise(); Game.UseItem(bp); T($"guc {d0:0.0}->{Game.MeleeDamage(false):0.0} ses {n0:0.0}->{P.Noise():0.0}", Game.MeleeDamage(false) > d0 * 1.2f && P.Noise() < n0); yield return Wait(0.3f); S("etki");
+            u.OpenSmith(); yield return Wait(0.4f); S("ors0"); float s0 = Game.MeleeDamage(false); yield return Tap(GamepadButton.South); yield return Wait(0.2f); T($"bileme up={Craft.Up("sword_iron")} hasar {s0:0.0}->{Game.MeleeDamage(false):0.0}", Craft.Up("sword_iron") == 1 && Game.MeleeDamage(false) > s0); S("ors1");
+            while (u.curMenu == "list" && Game.Count("ore_iron") >= 2) { yield return Tap(GamepadButton.RightShoulder); yield return Tap(GamepadButton.RightShoulder); yield return Wait(0.05f); yield return Tap(GamepadButton.West); yield return Wait(0.2f); break; }
+            T($"eritme cevher={Game.Count("ore_iron")} kulce={Game.Count("ingot_iron")}", Game.Count("ore_iron") <= 1); u.CloseMenu(); yield return Wait(0.2f);
+            var ch = Prop.Chest(w.transform, w.Ground(P.transform.position + P.transform.forward * 1.4f), P.bodyYaw + 180, new System.Collections.Generic.List<InvEntry> { new() { id = "gem_ruby", n = 1 } }, 20, "Deneme Sandığı"); ch.lockLv = 3; Game.AddItem("lockpick", 3, true); yield return null; T("ipucu " + ch.Prompt(), ch.Prompt().Contains("Kilidi")); ch.Interact(P); yield return Wait(0.4f); S("kilit0");
+            int presses = 0; for (float t = 0; t < 20 && u.curMenu == "lock"; t += Time.unscaledDeltaTime) { var lg = UI.LockGame.Live; if (lg && lg.InNotch && presses < 60) { presses++; yield return Tap(GamepadButton.South, 0.02f); if (presses == 2) S("kilit1"); } else yield return null; }
+            T($"kilit acildi={ch.used} menu={u.curMenu} basis={presses}", ch.used && u.curMenu == "list"); S("kilit2"); u.CloseMenu();
+            w.freeRoam = true; Dev.freeze = false; for (int i = 0; i < 300 && w.Busy; i++) yield return null; yield return Wait(3); int herbs = 0; foreach (var pr in Object.FindObjectsByType<Prop>(FindObjectsSortMode.None)) if (Craft.EFF.ContainsKey(pr.itemId) || pr.itemId == "ore_iron") herbs++; T("dunyada toplanacak " + herbs, herbs > 3);
+            Debug.Log($"[test] pad SONUC ok={ok} hata={bad}");
+        }
         if (part == 8)
         {
             // duruşlar: rahat, kol kavuşturma, bakınma, konuşma; silahlı rahat ve dövüş

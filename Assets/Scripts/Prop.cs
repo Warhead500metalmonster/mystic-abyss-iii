@@ -8,7 +8,7 @@ public class Prop : MonoBehaviour, IInteractable, ILootable
 {
     public string mode = "use", text = "";
     public Action action;
-    public bool once = true, used, looted, gear;
+    public bool once = true, used, looted, gear; public int lockLv;   // kilit: 0 yok, 1 kolay ... 4 usta; used = açıldı
     public string sid = "";      // kayıt kimliği
     public string itemId = "";
     public int itemN = 1;
@@ -72,6 +72,16 @@ public class Prop : MonoBehaviour, IInteractable, ILootable
         return p;
     }
 
+    public static readonly string[] LOCKS = { "", "Kolay", "Orta", "Zor", "Usta" };
+    public bool Locked => mode == "chest" && lockLv > 0 && !used;
+    // konuma göre sabit: aynı sandık her açılışta aynı kilide sahip; bazılarında maymuncuk çıkar
+    public Prop AutoLock(int tier)
+    {
+        var q = transform.position; uint h = (uint)(Mathf.RoundToInt(q.x * 3) * 73856093 ^ Mathf.RoundToInt(q.z * 3) * 19349663); if (h % 100 < 30 + tier * 18) lockLv = Mathf.Clamp(1 + tier + (int)(h / 100 % 3) - 1, 1, 4); if (h / 7 % 3 == 0) loot.Add(new InvEntry { id = "lockpick", n = 1 + (int)(h % 2) }); return this;
+    }
+    // kayıt kimliği almayan kullanım noktası: örs, simya masası
+    public static Prop Station(Transform parent, Vector3 worldPos, Vector3 size, string text, Action act) { var g = new GameObject("Station"); g.transform.SetParent(parent, true); g.transform.position = worldPos; var p = g.AddComponent<Prop>(); p.mode = "use"; p.once = false; p.text = text; p.action = act; var bc = g.AddComponent<BoxCollider>(); bc.isTrigger = true; bc.size = size; bc.center = new Vector3(0, size.y * 0.5f, 0); return p; }
+
     public ObjSave Capture() => new() { id = sid, used = used, looted = looted, gold = lootGold, loot = new List<InvEntry>(loot) };
     public void Restore(ObjSave o)
     {
@@ -97,6 +107,7 @@ public class Prop : MonoBehaviour, IInteractable, ILootable
             case "pickup": return $"[E] Al: {lootName}{(itemN > 1 ? " x" + itemN : "")}";
             case "chest":
                 if (looted && loot.Count == 0 && lootGold == 0) return $"{lootName} (boş)";
+                if (Locked) return Game.Count("lockpick") > 0 ? $"[E] Kilidi aç: {lootName} ({LOCKS[lockLv]})" : $"{lootName}: kilitli ({LOCKS[lockLv]}), maymuncuğun yok";
                 return $"[E] Aç: {lootName}";
             case "use": return used && once ? "" : text;
         }
@@ -116,6 +127,7 @@ public class Prop : MonoBehaviour, IInteractable, ILootable
                 Destroy(gameObject);
                 break;
             case "chest":
+                if (Locked) { if (Game.Count("lockpick") > 0) UI.I.OpenLock(this); else { Game.Msg("Maymuncuğun yok."); Sfx.Play("block", 1.5f, 0.4f); } break; }
                 if (!looted) { Sfx.Play("chest"); Sfx.Play("creak", 1.2f, 0.6f); looted = true; }
                 UI.I.OpenLoot(this);
                 break;

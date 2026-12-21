@@ -213,7 +213,7 @@ public partial class UI : MonoBehaviour
         UpdateHud(p);
     }
 
-    int openFrame;
+    public int openFrame;
     void HandleKeys()
     {
         Pad.Tick(); var kb = Keyboard.current;

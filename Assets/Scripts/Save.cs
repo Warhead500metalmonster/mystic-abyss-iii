@@ -170,7 +170,7 @@ public static class Save
         Game.pname = d.pname; Game.race = d.race; Game.cls = d.cls; Game.sex = d.sex; Game.look = d.look;
         Game.attrs.Clear(); foreach (var k in d.attrs) Game.attrs[k.k] = (int)k.v;
         Game.skills.Clear(); foreach (var k in d.skills) Game.skills[k.k] = k.v;
-        Game.flags.Clear(); foreach (var k in d.flags) Game.flags[k.k] = k.isInt ? (object)(int)k.v : k.v > 0;
+        Craft.buffs.Clear(); Game.flags.Clear(); foreach (var k in d.flags) Game.flags[k.k] = k.isInt ? (object)(int)k.v : k.v > 0;
         Game.majors = d.majors; Game.spells = d.spells; Game.curSpell = d.curSpell;
         Game.level = d.level; Game.levelProgress = d.levelProgress; Game.pendingLevels = d.pendingLevels;
         Game.gold = d.gold; Game.arrows = d.arrows; Game.kills = d.kills;

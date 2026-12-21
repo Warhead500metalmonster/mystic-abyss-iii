@@ -86,7 +86,7 @@ public partial class UI
     }
 
     static readonly Dictionary<string, Sprite> icons = new();
-    static Sprite Icon(string id) { if (icons.TryGetValue(id, out var s) && s) return s; var t = Resources.Load<Texture2D>("UI/Icons/" + id); return t ? icons[id] = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 34) : null; }
+    static Sprite Icon(string id) { if (icons.TryGetValue(id, out var s) && s) return s; var t = Resources.Load<Texture2D>("UI/Icons/" + (Data.ITEMS.TryGetValue(id, out var di) && di.icon != null ? di.icon : id)); return t ? icons[id] = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 34) : null; }
     static Image IconImg(Transform p, string id, float size) { var i = Img(p, Color.white, "Icon"); i.sprite = Icon(id); i.enabled = i.sprite; i.preserveAspect = true; i.raycastTarget = false; i.rectTransform.sizeDelta = new Vector2(size, size); return i; }
 
     // ================================================================= çubuklar
@@ -111,7 +111,7 @@ public partial class UI
     }
 
     // ================================================================= ekran
-    Bar hpB, mpB, spB, foeB, lvB, brB; RectTransform foeRoot, crossBox, banner, bannerEye; CanvasGroup hudGroup, bannerG; Text foeName, promptAct, promptName, ammoTxt, spellTxt, fpsLbl, bannerHead, bannerSub, objTxt; Image eye; Enemy foe; float foeT, slowT, fpsT, objT, lvT; int fpsN;
+    Bar hpB, mpB, spB, foeB, lvB, brB; RectTransform foeRoot, crossBox, banner, bannerEye; CanvasGroup hudGroup, bannerG; Text buffTxt, foeName, promptAct, promptName, ammoTxt, spellTxt, fpsLbl, bannerHead, bannerSub, objTxt; Image eye; Enemy foe; float foeT, slowT, fpsT, objT, lvT; int fpsN;
     readonly Queue<(string, string)> banners = new(); bool bannerBusy;
 
     void BuildHud()
@@ -136,6 +136,7 @@ public partial class UI
         hpB = MakeBar(hud, new Vector2(0, 0), new Vector2(40, 66), 250, 17, new Color(0.62f, 0.09f, 0.07f), -1); mpB = MakeBar(hud, new Vector2(0, 0), new Vector2(40, 44), 205, 13, new Color(0.2f, 0.28f, 0.66f), -1); spB = MakeBar(hud, new Vector2(0, 0), new Vector2(40, 24), 205, 13, new Color(0.3f, 0.48f, 0.2f), -1); BuildBelt();
         brB = MakeBar(hud, new Vector2(0.5f, 0), new Vector2(0, 62), 180, 8, new Color(0.35f, 0.75f, 0.85f), 0, false);
         ammoTxt = Txt(hud, "", 19, WHITE, null, TextAnchor.LowerRight); Place(ammoTxt.rectTransform, new Vector2(1, 0), new Vector2(-24, 76), new Vector2(260, 26));
+        buffTxt = Txt(hud, "", 16, new Color(1, 0.82f, 0.55f), null, TextAnchor.LowerLeft); Place(buffTxt.rectTransform, Vector2.zero, new Vector2(40, 92), new Vector2(520, 24), Vector2.zero);
         spellTxt = Txt(hud, "", 18, WHITE, null, TextAnchor.LowerRight); Place(spellTxt.rectTransform, new Vector2(1, 0), new Vector2(-24, 76), new Vector2(260, 26)); weap = spellTxt;
 
         msgBox = Node(hud, "Messages"); Place(msgBox, new Vector2(0, 1), new Vector2(30, -26), new Vector2(460, 240)); VList(msgBox, 1).childAlignment = TextAnchor.UpperLeft;
@@ -211,7 +212,7 @@ public partial class UI
         if (pr.StartsWith("[")) { int k = pr.IndexOf(']'); if (k > 0) { pr = pr.Substring(1, k - 1) + ")  " + pr.Substring(k + 1).Trim(); c = pr.IndexOf(": "); } }
         if (pr == "") { pr = p.KillPrompt(); if (pr != "") { pr = Pad.On ? Pad.Ico("atk") + "  " + pr : "Sol Tık)  " + pr; c = -1; } }
         promptAct.text = c > 0 ? pr.Substring(0, c) : pr; promptName.text = c > 0 ? pr.Substring(c + 2) : "";
-        var w = Game.Weapon(); ammoTxt.text = ""; spellTxt.text = Game.spells.Count > 0 && (Game.mp < Game.mpMax - 0.5f || fight) ? Data.SPELLS[Game.spells[Game.curSpell % Game.spells.Count]].name + (Pad.On && Game.spells.Count > 1 ? "  " + Pad.Ico("spell") : "") : "";
+        buffTxt.text = Craft.BuffText(); var w = Game.Weapon(); ammoTxt.text = ""; spellTxt.text = Game.spells.Count > 0 && (Game.mp < Game.mpMax - 0.5f || fight) ? Data.SPELLS[Game.spells[Game.curSpell % Game.spells.Count]].name + (Pad.On && Game.spells.Count > 1 ? "  " + Pad.Ico("spell") : "") : "";
         if (eye.enabled != p.crouch) eye.enabled = p.crouch; { bool cx = Cfg.On("cross") && (p.Aiming || p.act == PlayerController.Act.Cast || p.held) && !p.lockOn; if (crossBox.gameObject.activeSelf != cx) crossBox.gameObject.SetActive(cx); }
         if (p.crouch)
         {

@@ -227,7 +227,7 @@ for (float uy = WALL_H; uy < top; uy += WALL_H) WallTop(walls, p + Vector3.up * 
                     case 'r': Enemy.Spawn("rat", p, transform, 0.85f); break;
                     case 's': Enemy.Spawn("skeleton", p, transform, 0.85f); break;
                     case 'c': Enemy.Spawn("crawler", p, transform, 0.85f); break;
-                    case 'k': Prop.Chest(transform, CellPos(r, c), 180, new List<InvEntry> { new() { id = "potion_heal", n = 2 }, new() { id = "abyss_shard", n = 1 }, new() { id = "potion_stam", n = 1 } }, 34, "Eski Sandık"); break;
+                    case 'k': Prop.Chest(transform, CellPos(r, c), 180, new List<InvEntry> { new() { id = "potion_heal", n = 2 }, new() { id = "abyss_shard", n = 1 }, new() { id = "potion_stam", n = 1 } }, 34, "Eski Sandık").AutoLock(1); break;
                     case 'p': Prop.Pickup(transform, p, "potion_heal"); break;
                     case 'n': Prop.Pickup(transform, p, "note_dead"); break;
                     case 'g': GearPile(CellPos(r, c)); break;

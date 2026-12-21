@@ -22,6 +22,9 @@ public static class Ext
         switch (id)
         {
             case "bread": case "apple": case "stick": case "bone": case "lockpick": case "pelt": case "meat": return M(id);
+            case "herb_leaf": return M("crops_leafsStageB", 0.22f, new Color(0.75f, 1.1f, 0.6f)); case "herb_clover": return M("crops_leafsStageB", 0.16f, new Color(0.45f, 1.2f, 0.45f)); case "mush_red": return M("mushroom_redGroup", 0.22f); case "mush_pale": return M("mushroom_tanGroup", 0.22f, new Color(1.2f, 1.2f, 1.35f));
+            case "berry_dark": return M("apple", 0.07f, new Color(0.35f, 0.2f, 0.45f)); case "feather": return M("stick", 0.04f, new Color(0.15f, 0.15f, 0.18f)); case "wolf_fang": return M("bone", 0.05f, new Color(1.2f, 1.15f, 1)); case "shell_dark": return M("rubble", 0.12f, new Color(0.35f, 0.3f, 0.4f)); case "salt_blue": return M("crystal_blue", 0.16f, null, 0.4f);
+            case "ore_iron": return M("rubble", 0.2f, new Color(0.75f, 0.5f, 0.4f)); case "ingot_iron": return M("rubble", 0.1f, new Color(0.85f, 0.88f, 0.95f));
             case "gem_ruby": return M("gem", 0, null, 0.35f); case "abyss_shard": return M("crystal_pink", 0.34f, new Color(1.5f, 1f, 1.9f), 1.6f); case "arrows": return M("quiver_arrow_1", 0, null, 0, "weapons");
             case "firebolt": return M("crystal", 0.4f, new Color(2.2f, 0.7f, 0.15f), 0.25f); case "frost": return M("crystal", 0.4f, new Color(0.5f, 1.1f, 2f), 0.25f); case "spark": return M("crystal", 0.4f, new Color(0.9f, 0.8f, 2.2f), 0.4f); case "smite": return M("crystal", 0.4f, new Color(2f, 1.7f, 0.6f), 0.25f); case "heal": return M("crystal", 0.4f, new Color(0.5f, 1.8f, 0.7f), 0.25f);
             case "gold": return M("coin"); case "map": return M("scroll", 0.1f); case "fist": return M("glove"); case "eye": return M("crystal_pink", 0.4f, null, 1);

@@ -52,7 +52,7 @@ public partial class UI
         DrawCats(); DrawRows(sc);
     }
 
-    static string CatIcon(string n) => n switch { "HEPSİ" => "map", "SİLAHLAR" => "sword_steel", "GİYSİLER" => "armor_chain", "İKSİRLER" => "potion_heal", "KİTAPLAR" => "note_hermit", "BÜYÜ KİTAPLARI" => "tome_frost", "ÇEŞİTLİ" => "gem_ruby", "YIKIM" => "firebolt", "ŞİFA" => "heal", "SATIN AL" => "gold", "SAT" => "pelt", "FAVORİLER" => "eye", _ => "gold" };
+    static string CatIcon(string n) => n switch { "MALZEMELER" => "I_Leaf", "BİLE" => "sword_steel", "DÖV" => "I_SilverBar", "ERİT" => "I_Rock02", _ => n switch { "HEPSİ" => "map", "SİLAHLAR" => "sword_steel", "GİYSİLER" => "armor_chain", "İKSİRLER" => "potion_heal", "KİTAPLAR" => "note_hermit", "BÜYÜ KİTAPLARI" => "tome_frost", "ÇEŞİTLİ" => "gem_ruby", "YIKIM" => "firebolt", "ŞİFA" => "heal", "SATIN AL" => "gold", "SAT" => "pelt", "FAVORİLER" => "eye", _ => "gold" } };
     void DrawCats()
     {
         foreach (Transform t in lmCatBox) Destroy(t.gameObject);
@@ -126,16 +126,16 @@ public partial class UI
     // ================================================================= eşyalar
     Item ItemRow(InvEntry e, Action act, Action alt)
     {
-        var it = Data.ITEMS[e.id]; var st = new List<(string, string)>(); if (it.type == "weapon") st.Add(("HASAR", $"{it.dmg:0}")); if (it.type == "armor") st.Add(("ZIRH", $"{it.armor:0}")); st.Add(("AĞIRLIK", $"{it.w:0.#}")); if (it.value > 0) st.Add(("DEĞER", it.value.ToString()));
-        return new Item { id = e.id, name = it.name, n = e.n, on = Game.eqWeapon == e.id || Game.eqArmor == e.id, stats = st.ToArray(), desc = Desc(it), act = act, alt = alt };
+        var it = Data.ITEMS[e.id]; var st = new List<(string, string)>(); if (it.type == "weapon") st.Add(("HASAR", $"{it.dmg + Craft.UpDmg(e.id):0}")); if (it.type == "armor") st.Add(("ZIRH", $"{it.armor + Craft.UpArmor(e.id):0}")); st.Add(("AĞIRLIK", $"{it.w:0.#}")); if (it.value > 0) st.Add(("DEĞER", it.value.ToString()));
+        return new Item { id = e.id, name = it.type is "weapon" or "armor" ? Craft.UpName(e.id) : it.name, n = e.n, on = Game.eqWeapon == e.id || Game.eqArmor == e.id, stats = st.ToArray(), desc = Desc(it), act = act, alt = alt };
     }
     static string Desc(ItemDef it)
     {
         var l = new List<string>(); if (it.type == "weapon") l.Add(it.speed >= 1.3f ? "Çok hızlı savrulur." : it.speed >= 1 ? "Dengeli ve hızlıdır." : it.speed >= 0.9f ? "Ağırlığını hissettirir." : "Yavaş ama yıkıcıdır."); if (it.glow) l.Add("Namlusunda Uçurum'un ışığı dolaşır."); if (it.magic > 1) l.Add("Büyülerin gücünü artırır.");
-        if (it.heal > 0) l.Add($"{it.heal:0} can yeniler."); if (it.mana > 0) l.Add(it.type == "armor" ? $"En çok manayı {it.mana:0} artırır." : $"{it.mana:0} mana yeniler."); if (it.stam > 0) l.Add($"{it.stam:0} dayanıklılık yeniler."); if (it.type == "note") l.Add("Okunabilir."); if (it.type == "tome") l.Add("Okuyunca büyüyü öğrenirsin."); if (it.type == "misc") l.Add("Satılabilir.");
+        if (it.heal > 0) l.Add($"{it.heal:0} can yeniler."); if (it.mana > 0) l.Add(it.type == "armor" ? $"En çok manayı {it.mana:0} artırır." : $"{it.mana:0} mana yeniler."); if (it.stam > 0) l.Add($"{it.stam:0} dayanıklılık yeniler."); if (it.type == "note") l.Add("Okunabilir."); if (it.type == "tome") l.Add("Okuyunca büyüyü öğrenirsin."); if (it.type == "misc") l.Add(it.id is "ore_iron" ? "Demirci ocağında eritilir." : it.id is "ingot_iron" ? "Örste silah dövmeye ve bilemeye yarar." : it.id == "lockpick" ? "Kilitli sandıkları açar." : "Satılabilir."); if (Craft.EFF.ContainsKey(it.id)) l.Add("Simya: " + Craft.Effects(it.id) + (it.type == "ingr" ? ". Tadına bakarak bir etkisini öğrenebilirsin." : "")); if (it.fx != null) foreach (var x in it.fx) if (x is "guc" or "deri" or "golge" or "cev") l.Add(x switch { "guc" => $"Bir süre vuruşların %{Craft.Pow(x, it.tier) * 100:0} sert iner.", "deri" => $"Bir süre zırhın {Craft.Pow(x, it.tier):0} artar.", "golge" => $"Bir süre çıkardığın ses %{Craft.Pow(x, it.tier) * 100:0} azalır.", _ => $"Bir süre %{Craft.Pow(x, it.tier) * 100:0} hızlı koşarsın." });
         if (Game.Flag("fav_" + it.id)) l.Add("\n★ Favorilerde"); return string.Join(" ", l);
     }
-    static readonly (string, string)[] CATS = { ("SİLAHLAR", "weapon"), ("GİYSİLER", "armor"), ("İKSİRLER", "potion"), ("KİTAPLAR", "note"), ("BÜYÜ KİTAPLARI", "tome"), ("ÇEŞİTLİ", "misc") };
+    static readonly (string, string)[] CATS = { ("SİLAHLAR", "weapon"), ("GİYSİLER", "armor"), ("İKSİRLER", "potion"), ("KİTAPLAR", "note"), ("BÜYÜ KİTAPLARI", "tome"), ("MALZEMELER", "ingr"), ("ÇEŞİTLİ", "misc") };
     List<Cat> InvCats(Func<InvEntry, bool> ok, Func<InvEntry, Action> act, Func<InvEntry, Action> alt, bool all = true)
     {
         var r = new List<Cat>(); var inv = Game.inv.FindAll(e => ok(e)); inv.Sort((a, b) => string.Compare(Data.ITEMS[a.id].name, Data.ITEMS[b.id].name, TR, System.Globalization.CompareOptions.None)); var ac = new Cat { name = "HEPSİ" }; foreach (var e in inv) ac.rows.Add(ItemRow(e, act(e), alt?.Invoke(e))); if (all) r.Add(ac);
@@ -181,7 +181,7 @@ public partial class UI
     }
     Action lootAll;
 
-    static readonly string[] STOCK = { "potion_heal", "potion_mana", "potion_stam", "arrows", "bread", "tome_frost", "tome_spark", "sword_steel", "axe_war", "mace_iron", "bow_long", "armor_leather", "armor_chain" }, RARE = { "dagger_glass", "robe_blue", "staff_oak" };
+    static readonly string[] STOCK = { "potion_heal", "potion_mana", "potion_stam", "arrows", "lockpick", "ingot_iron", "herb_leaf", "mush_red", "salt_blue", "bread", "tome_frost", "tome_spark", "sword_steel", "axe_war", "mace_iron", "bow_long", "armor_leather", "armor_chain" }, RARE = { "dagger_glass", "robe_blue", "staff_oak" };
     static int Price(string id, bool buy)
     {
         float v = Data.ITEMS[id].value, k = 1f - (Game.Skill("speech") + Game.attrs["CHA"] * 0.2f) / 400f, b = Perks.Has("speech1") ? 0.12f : 0;

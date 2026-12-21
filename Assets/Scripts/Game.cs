@@ -65,6 +65,7 @@ public static class Game
 
     public static void NewCharacter()
     {
+        Craft.buffs.Clear();
         attrs.Clear();
         var c = Data.CLASSES[cls];
         foreach (var a in Data.ATTRS)
@@ -201,8 +202,9 @@ public static class Game
             case "weapon": case "armor": Equip(id); break;
             case "potion":
                 hp = Mathf.Min(hpMax, hp + it.heal); mp = Mathf.Min(mpMax, mp + it.mana); sp = Mathf.Min(spMax, sp + it.stam);
-                RemoveItem(id); Msg($"{it.name} kullanıldı.");
+                Craft.Drink(it); RemoveItem(id); Msg($"{it.name} kullanıldı.");
                 Sfx.Play("drink"); break;
+            case "ingr": Craft.Taste(id); break;
             case "tome":
                 { string sid = id.Substring(5); if (spells.Contains(sid)) { Msg("Bu büyüyü zaten biliyorsun."); break; } spells.Add(sid); RemoveItem(id); Msg("Öğrendin: " + Data.SPELLS[sid].name); Sfx.Play("book"); Sfx.Play("level", 1.2f, 0.7f); break; }
             case "note":
@@ -214,17 +216,17 @@ public static class Game
 
     static readonly ItemDef Fist = new() { id = "", name = "Yumruk", type = "weapon", kind = "fist", dmg = 3, speed = 1.4f, reach = 1.8f };
     public static ItemDef Weapon() => eqWeapon == "" ? Fist : Data.ITEMS[eqWeapon];
-    public static float ArmorValue() => eqArmor == "" ? 0 : Data.ITEMS[eqArmor].armor;
+    public static float ArmorValue() => (eqArmor == "" ? 0 : Data.ITEMS[eqArmor].armor + Craft.UpArmor(eqArmor)) + Craft.Get("deri");
 
     public static float MeleeDamage(bool power)
     {
         var w = Weapon();
-        float d = w.dmg * (0.6f + attrs["STR"] / 120f) * (0.75f + Skill("melee") / 100f);
+        float d = (w.dmg + Craft.UpDmg(eqWeapon)) * (1 + Craft.Get("guc")) * (0.6f + attrs["STR"] / 120f) * (0.75f + Skill("melee") / 100f);
         if (Perks.Has("melee1")) d *= 1.2f; if (Perks.Has("melee2")) d *= 1.2f;
         return power ? d * 1.9f : d;
     }
     public static float BowDamage(float draw) =>
-        (Perks.Has("archery1") ? 1.2f : 1) * Weapon().dmg * (0.5f + attrs["DEX"] / 140f) * (0.75f + Skill("archery") / 100f) * Mathf.Lerp(0.35f, 1.2f, draw);
+        (Perks.Has("archery1") ? 1.2f : 1) * (Weapon().dmg + Craft.UpDmg(eqWeapon)) * (0.5f + attrs["DEX"] / 140f) * (0.75f + Skill("archery") / 100f) * Mathf.Lerp(0.35f, 1.2f, draw);
 
     public static float SpellPower(string sid)
     {

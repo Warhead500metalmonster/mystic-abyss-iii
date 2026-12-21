@@ -74,6 +74,11 @@ public partial class World
             case 104: Pt("pillar-square", 0, 0, 0, 1.5f); Pt("graveyard/candle-multiple", 0.6f, 0, 0, 0.3f, false); break;
             default: St("props", "crate", 0, 0, 10); St("tavern", "barrel", 1.1f, 0.3f, 0); if (gift) Get("bread", -0.9f, 0.4f); break;
         }
+        // toplanacaklar: en sona eklenir, eski kayıt kimlikleri kaymaz
+        int hk = r.Next(100); float H() => R(-2.6f, 2.6f);
+        if (b.kind < 9) { if (hk < 55) Get(hk % 3 == 0 ? "mush_pale" : "mush_red", H(), H()); if (hk % 4 == 1) Get("herb_leaf", H(), H()); if (hk % 7 == 3) Get("feather", H(), H()); }
+        else if (b.kind < 100) { if (hk < 50) Get(hk % 2 == 0 ? "herb_leaf" : "herb_clover", H(), H()); if (hk % 5 == 2) Get("berry_dark", H(), H(), 2); }
+        if (b.kind is 5 or 18 or 21) { Get("ore_iron", R(-1.6f, 1.6f), R(-1.6f, 1.6f), 1 + hk % 2); if (hk % 3 == 0) Get("salt_blue", H(), H()); }
         Save.End(root); statics.Clear(); houseList.Clear();
     }
 }

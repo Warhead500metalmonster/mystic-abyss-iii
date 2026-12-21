@@ -953,7 +953,7 @@ public partial class World : MonoBehaviour
         Set("props", "crate", root, new Vector3(10.6f, 0, 4), 12); Set("props", "crate", root, new Vector3(10.4f, 0, 4.9f), -20); Set("tavern", "sack_2", root, new Vector3(9.6f, 0, 4.5f), 0, false); Set("tavern", "basket", root, new Vector3(-10.4f, 0, 5), 0); Set("props", "basket_2", root, new Vector3(-10.6f, 0, 4), 0, false); Set("tavern", "barrel", root, new Vector3(-6.2f, 0, 5.4f), 0);
         Set("props", "hitching_post", root, new Vector3(17, 0, -3), 90); Set("props", "trough_wood", root, new Vector3(15.6f, 0, -3), 90); Set("props", "hay_bundle", root, new Vector3(17.6f, 0, -6.4f), 30, true, 0.3f); Set("props", "hay_bundle", root, new Vector3(18.4f, 0, -7.6f), 100, true, 0.3f); Set("props", "hay_bundle", root, new Vector3(-43, 0, -22), 10, true, 0.3f);
         Set("tavern", "firewood", root, new Vector3(5.4f, 0, 18.3f), 90, false, 0.05f); Set("tavern", "firewood", root, new Vector3(5.4f, 0, 18.7f), 88, false, 0.05f); Set("tavern", "barrel", root, new Vector3(-6.4f, 0, 18.2f), 0);
-        Place("x/pk:ext:anvil", root, Ground(b + new Vector3(-13.6f, 0, 2.5f)), 30, 0.85f); Place("x/pk:ext:grindstone", root, Ground(b + new Vector3(-16.4f, 0, 3.4f)), 70, 1.3f); HangSign(root, b + new Vector3(-12.6f, 0, 3.4f), 0, "sign_smith"); HangSign(root, b + new Vector3(5.6f, 0, 2.4f), 180, "sign_trade");
+        Place("x/pk:ext:anvil", root, Ground(b + new Vector3(-13.6f, 0, 2.5f)), 30, 0.85f); Prop.Station(root, Ground(b + new Vector3(-13.6f, 0, 2.5f)), new Vector3(2.2f, 1.4f, 2.2f), "[E] Örs ve ocak", () => UI.I.OpenSmith()); Set("craft", "alchemy_table", root, new Vector3(8.8f, 0, -4.6f), 250); Prop.Station(root, Ground(b + new Vector3(8.8f, 0, -4.6f)), new Vector3(2, 1.4f, 1.6f), "[E] Simya masası", () => UI.I.OpenAlchemy()); Place("x/pk:ext:grindstone", root, Ground(b + new Vector3(-16.4f, 0, 3.4f)), 70, 1.3f); HangSign(root, b + new Vector3(-12.6f, 0, 3.4f), 0, "sign_smith"); HangSign(root, b + new Vector3(5.6f, 0, 2.4f), 180, "sign_trade");
         var cf = new GameObject("VillageFire").transform; cf.SetParent(root); cf.position = Ground(b + new Vector3(-6, 0, -6));
         Campfire(cf, true);
         // köylüler
@@ -1132,7 +1132,7 @@ public partial class World : MonoBehaviour
         string[][] pool = { new[] { "potion_heal", "1" }, new[] { "potion_mana", "1" }, new[] { "gem_ruby", "1" }, new[] { "armor_chain", "1" }, new[] { "sword_steel", "1" }, new[] { "dagger_glass", "1" }, new[] { "abyss_shard", "2" }, new[] { "arrows", "1" } };
         var items = new List<InvEntry>();
         for (int i = 0; i < 3; i++) { var e = pool[rng.Next(pool.Length)]; items.Add(new InvEntry { id = e[0], n = int.Parse(e[1]) }); }
-        Prop.Chest(root, Ground(b + new Vector3(0, 0, -2.5f)), 0, items, rng.Next(15, 61), "Eski Sandık");
+        Prop.Chest(root, Ground(b + new Vector3(0, 0, -2.5f)), 0, items, rng.Next(15, 61), "Eski Sandık").AutoLock(1);
         int cnt = 2 + rng.Next(2);
         for (int i = 0; i < cnt; i++) Enemy.Spawn(rng.NextDouble() < 0.7 ? "skeleton" : "zombie", Ground(b + new Vector3((float)rng.NextDouble() * 14 - 7, 0, (float)rng.NextDouble() * 14 - 7)) + Vector3.up * 0.2f, root, 1f + Game.level * 0.05f);
     }

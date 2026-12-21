@@ -93,7 +93,7 @@ public static class Pad
     static readonly Dictionary<string, string> TAG = new() { { "E", "use" }, { "Sol Tık", "atk" }, { "Sağ Tık", "block" }, { "Boşluk", "dodge" }, { "Alt", "jump" }, { "F", "kick" }, { "Q", "lock" }, { "R", "cast" }, { "T", "spell" }, { "Ctrl", "crouch" }, { "Shift", "run" }, { "G", "fav" }, { "Ağır", "heavy" } };
     public static string Text(string s) => Regex.Replace(s, @"\[([^\]]+)\]", m => { string k = m.Groups[1].Value; if (TAG.TryGetValue(k, out var a)) return Ico(a); return k switch { "I" or "J" or "M" or "L" or "Tab" => Ico(B.Back), "F10" => Ico(B.Back) + " + " + Ico(B.Start), _ => m.Value }; });
     // menülerin alt çubuğu
-    static readonly Dictionary<string, B[]> BAR = new() { { "Sol tık", new[] { B.A } }, { "Sol tık / Enter", new[] { B.A } }, { "Sağ tık", new[] { B.X } }, { "F", new[] { B.Y } }, { "R", new[] { B.Y } }, { "Esc", new[] { B.B } }, { "A / D", new[] { B.LB, B.RB } } };
+    static readonly Dictionary<string, B[]> BAR = new() { { "Sol tık", new[] { B.A } }, { "Sol tık / Enter", new[] { B.A } }, { "Sağ tık", new[] { B.X } }, { "F", new[] { B.Y } }, { "R", new[] { B.Y } }, { "Esc", new[] { B.B } }, { "E", new[] { B.A } }, { "A / D", new[] { B.LB, B.RB } } };
     public static string Bar(string s, bool pages)
     {
         if (!On) return s; s = Regex.Replace(s, @"\[([^\]]+)\]", m => { string k = m.Groups[1].Value; if (BAR.TryGetValue(k, out var l)) return string.Join(" ", System.Array.ConvertAll(l, Ico)); return k switch { "W / S" => UD, "Sürükle" => LS, "Tekerlek" => RS, _ => m.Value }; });

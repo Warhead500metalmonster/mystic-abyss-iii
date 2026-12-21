@@ -301,6 +301,6 @@ public partial class PlayerController
     }
     void Die(Vector3? from)
     {
-        Game.hp = 0; dead = true; Trail(false); if (held) Release(0); var kb = from.HasValue ? transform.position - from.Value : -transform.forward; if (model) { HideModel(false); model.Rag(Phys.Kick(kb, true, 10)); } Time.timeScale = 1; OnDied?.Invoke();
+        Game.hp = 0; dead = true; Craft.buffs.Clear(); Trail(false); if (held) Release(0); var kb = from.HasValue ? transform.position - from.Value : -transform.forward; if (model) { HideModel(false); model.Rag(Phys.Kick(kb, true, 10)); } Time.timeScale = 1; OnDied?.Invoke();
     }
 }
