@@ -18,3 +18,6 @@ s8_swing*, s8_swingbig* <- "Swishes Sound Pack" https://opengameart.org/content/
 s8_clash*, s8_parry* <- "20 Sword Sound Effects (Attacks and Clashes)" https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes (CC0) + Python DSP katmanları
 s8_impact*, s8_kick*, s8_break* <- "100 CC0 SFX #2" https://opengameart.org/content/100-cc0-sfx-2 (CC0) + Python DSP katmanları
 Diğer s8_* dosyaları bu proje için Python DSP ile 3-4 katmanlı üretildi.
+
+
+Teaser muzigi (oyunun icinde degil): Fall of Nightmares - nene - CC0 - https://opengameart.org/content/fall-of-nightmares-epic-orchestral

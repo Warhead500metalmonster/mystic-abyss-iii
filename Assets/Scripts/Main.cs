@@ -470,6 +470,7 @@ public class Main : MonoBehaviour
                     yield return new WaitForSeconds(6); Shot($"{dir}/q_end.png"); Debug.Log($"[test] demo sonu menü={UI.I.curMenu}"); yield return new WaitForSeconds(0.4f); Application.Quit(); break;
                 }
             case "ch1": yield return Ch1Test.Run(dir); break;
+            case "trailer": yield return Trailer.Run(); break;
             case "teaser": yield return levelName == "dungeon" ? Teaser.Heart() : Teaser.Run(dir); break;
             case "wild": yield return WildTest.Run(dir); break;
             case "beasts": yield return WildTest.Beasts(dir); break;
