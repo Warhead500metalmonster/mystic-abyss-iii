@@ -29,7 +29,7 @@ public class WaterFx : MonoBehaviour
 
     void Update()
     {
-        if (!p) return; float dt = Time.deltaTime, d = Depth; bool on = d > 0.12f, under = d > -50 && p.cam.transform.position.y < World.WATER_Y - 0.03f;
+        if (!p) return; float dt = Time.deltaTime, d = Depth; bool on = d > 0.12f, under = d > -50 && p.cam.transform.position.y < Buoy.Wave(p.cam.transform.position.x, p.cam.transform.position.z, d + 1) - 0.03f;
         if (on != inWater) { inWater = on; if (Mathf.Abs(p.VelY) > 1.5f || d > 0.5f) Splash(p.transform.position, Mathf.Clamp01(Mathf.Abs(p.VelY) / 11)); }
         if (under != World.underwater)
         {

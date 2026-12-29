@@ -86,14 +86,16 @@ public partial class UI
         else Pick(list, "Piksel boyutu", "lines", new[] { "Çok iri (240)", "Normal (360)", "İnce (540)", "Çok ince (720)", "Tam" }, new[] { 240f, 360, 540, 720, 4320 }, "PS1 görünümünün iriliği");
         Head(list, "IŞIK VE HAVA");
         Slide(list, "Parıltı (bloom)", "bloom", 0, 1.5f, Pct); Slide(list, "Güneş ışınları", "rays", 0, 1.5f, Pct); Slide(list, "Işık haleleri", "halo", 0, 1.5f, Pct);
+        Pick(list, "Hacimsel sis ve ışık huzmeleri", "vfog", new[] { "Kapalı", "Düşük", "Orta", "Yüksek" }); Pick(list, "Hacimsel bulutlar", "vcloud", new[] { "Kapalı", "Düşük", "Orta", "Yüksek" }); Pick(list, "Atmosfer saçılımı", "scat", YN); Slide(list, "Film tonu (ACES)", "aces", 0, 1, Pct);
         Pick(list, "Yer sisi", "mist", YN); Pick(list, "Bulut gölgeleri", "clouds", YN); Slide(list, "Uçuşan közler ve tozlar", "motes", 0, 1, Pct); Pick(list, "Işık kalitesi", "lights", new[] { "Düşük (4 ışık)", "Yüksek (8 ışık)" });
         Head(list, "DÜNYA");
-        Pick(list, "Işın izleme (seken ışık)", "rt", new[] { "Kapalı", "Düşük", "Orta", "Yüksek" }); Pick(list, "Güneş gölgeleri", "shadow", new[] { "Kapalı", "Düşük", "Orta", "Yüksek" }); Pick(list, "Meşale gölgeleri", "lshadow", new[] { "Kapalı", "1 ışık", "2 ışık", "4 ışık" }, new[] { 0f, 1, 2, 4 }); Pick(list, "Köşe karartması (AO)", "ao", YN);
+        Pick(list, "Işın izleme (seken ışık)", "rt", new[] { "Kapalı", "Düşük", "Orta", "Yüksek" }); Pick(list, "Güneş gölgeleri", "shadow", new[] { "Kapalı", "Düşük", "Orta", "Yüksek" }); Pick(list, "Meşale gölgeleri", "lshadow", new[] { "Kapalı", "1 ışık", "2 ışık", "4 ışık" }, new[] { 0f, 1, 2, 4 }); Pick(list, "Köşe karartması (AO)", "ao", YN); Slide(list, "Köşe karartması gücü", "aos", 0, 1.4f, Pct);
+        Pick(list, "Yer ve duvar kabartması", "disp", YN, null, "Taşların arası gerçekten içeri çöker"); Slide(list, "Yüzey yansıması (PBR)", "pbr", 0, 1.5f, Pct); Slide(list, "Göl dalgaları", "waves", 0, 1.5f, Pct); Slide(list, "Rüzgâr", "wind", 0, 1.5f, Pct);
         Pick(list, "Görüş uzaklığı", "view", new[] { "Çok yakın", "Yakın", "Normal", "Uzak", "Çok uzak" }, new[] { 2f, 3, 4, 5, 6 });
         Slide(list, "Çimen yoğunluğu", "grass", 0, 1, Pct, 0.05f); Slide(list, "Çimen uzaklığı", "grassd", 30, 120, x => $"{x:F0} m", 2); Slide(list, "3B ağaç uzaklığı", "tree", 20, 120, x => $"{x:F0} m", 5);
         Head(list, "RETRO");
         Slide(list, "Retro ekran filtresi", "retro", 0, 1, Pct); Pick(list, "PS1 titremesi", "jitter", YN, null, "Köşelerin ızgaraya oturması");
-        ResetBtn(list, re, "lines", "fsr", "sharp", "bloom", "rays", "halo", "mist", "clouds", "motes", "lights", "shadow", "lshadow", "ao", "rt", "view", "grass", "grassd", "tree", "retro", "jitter");
+        ResetBtn(list, re, "lines", "fsr", "sharp", "bloom", "rays", "halo", "mist", "clouds", "motes", "lights", "shadow", "lshadow", "ao", "rt", "view", "grass", "grassd", "tree", "retro", "jitter", "aces", "pbr", "disp", "wind", "waves", "scat", "vcloud", "vfog", "aos");
     }
 
     void SetControls(RectTransform list, Action re)

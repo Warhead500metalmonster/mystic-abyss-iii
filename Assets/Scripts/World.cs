@@ -35,7 +35,7 @@ public partial class World : MonoBehaviour
     readonly List<Light> fires = new();
     public bool freeRoam;
     Light sun, moon;
-    Material starMat, cloudMat, rockMat, groundMat;
+    MeshRenderer cloudR; Material starMat, cloudMat, vcloudMat, rockMat, groundMat;
     Material[] spriteMats, grassMats; Material[] ridgeMats;
     Transform skyDome, water, sunDisc, moonDisc, sunHalo; MeshRenderer sunHaloR; MaterialPropertyBlock haloPb;
     public Vector3 sunDir = Vector3.up; public float sunRays; public Color sunCol = Color.white;
@@ -207,12 +207,11 @@ public partial class World : MonoBehaviour
         domeCols = new Color[vs.Count];
         mesh.colors = domeCols;
         dome.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var dm = NoFog(Gfx.MatTex(null, Color.white, 0, true, 0, true));
-        dm.SetFloat("_ZWrite", 0); dm.renderQueue = 1000; dm.SetFloat("_Cull", 0);
+        var dm = new Material(Resources.Load<Shader>("Shaders/Sky")) { renderQueue = 1000 };
         var mr = dome.AddComponent<MeshRenderer>(); mr.sharedMaterial = dm; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         domeMesh = mesh; skyDome = dome.transform;
         // bulutlar: başın üstünde kayan pikselli örtü, ufka doğru solar
-        cloudMat = new Material(Resources.Load<Shader>("Shaders/Clouds")) { renderQueue = 1003 };
+        cloudMat = new Material(Resources.Load<Shader>("Shaders/Clouds")) { renderQueue = 1003 }; vcloudMat = new Material(Resources.Load<Shader>("Shaders/VClouds")) { renderQueue = 1003 };
         var cmesh = new Mesh(); var cv = new List<Vector3>(); var cc = new List<Color>(); var cu = new List<Vector2>(); var ct = new List<int>();
         float[] radii = { 0, 120, 260, 450, 680 }; float[] alphas = { 1, 1, 0.85f, 0.45f, 0 };
         for (int r = 0; r < radii.Length; r++) for (int s = 0; s <= 24; s++)
@@ -223,7 +222,7 @@ public partial class World : MonoBehaviour
         for (int r = 0; r < radii.Length - 1; r++) for (int s = 0; s < 24; s++) { int a = r * 25 + s; ct.AddRange(new[] { a, a + 25, a + 26, a, a + 26, a + 1 }); }
         cmesh.SetVertices(cv); cmesh.SetColors(cc); cmesh.SetUVs(0, cu); cmesh.SetTriangles(ct, 0); cmesh.RecalculateNormals();
         var cgo = new GameObject("Clouds"); cgo.transform.SetParent(skyDome, false); cgo.AddComponent<MeshFilter>().sharedMesh = cmesh;
-        var cmr = cgo.AddComponent<MeshRenderer>(); cmr.sharedMaterial = cloudMat; cmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var cmr = cloudR = cgo.AddComponent<MeshRenderer>(); cmr.sharedMaterial = cloudMat; cmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         // ufukta puslu sıradağlar: indirilen arazi modellerinden (porselen diorama) iki halka; dibi sise karışır
         Material Ridge(int sd, float rad, float size, float hi, int num, int q)
         {
@@ -271,14 +270,15 @@ public partial class World : MonoBehaviour
 
     void SetupWater()
     {
-        var wm = new Material(Resources.Load<Shader>("Shaders/Water")) { renderQueue = 2990 };
-        var mb = new MB(wm); mb.texel = 5; int n = 24; float s = 64;
-        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { float x0 = (i - n / 2) * s, z0 = (j - n / 2) * s; mb.Quad(new Vector3(x0, 0, z0), new Vector3(x0 + s, 0, z0), new Vector3(x0 + s, 0, z0 + s), new Vector3(x0, 0, z0 + s), Color.white, wm); }
-        water = Gfx.MeshObj(transform, mb, "Water").transform;
+        // Gerstner dalgaları köşeleri oynatır: ortası 0,8 m aralıklı sık ağ, uzağa doğru seyrelir
+        var wm = new Material(Resources.Load<Shader>("Shaders/Water")) { renderQueue = 2990 }; var ax = new List<float> { 0 }; float st = 0.8f; while (ax[^1] < 780) { if (ax[^1] > 44) st *= 1.08f; ax.Add(ax[^1] + st); }
+        int m = ax.Count, n = m * 2 - 1; float X(int i) => i < m ? -ax[m - 1 - i] : ax[i - m + 1]; var v = new Vector3[n * n]; var t = new int[(n - 1) * (n - 1) * 6]; int q = 0; for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { v[j * n + i] = new Vector3(X(i), 0, X(j)); if (i == n - 1 || j == n - 1) continue; int a = j * n + i; t[q++] = a; t[q++] = a + n; t[q++] = a + n + 1; t[q++] = a; t[q++] = a + n + 1; t[q++] = a + 1; }
+        var me = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, name = "Water" }; me.vertices = v; me.triangles = t; me.bounds = new Bounds(Vector3.zero, new Vector3(1700, 4, 1700)); var go = new GameObject("Water"); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = me; var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = wm; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; water = go.transform;
     }
 
     readonly List<Vector2Int> keyBuf = new();
 
+    public bool SunUp => sun && sun.enabled && sun.intensity > moon.intensity;
     public void SkyNow() => UpdateSky();
     void UpdateSky()
     {
@@ -313,7 +313,7 @@ public partial class World : MonoBehaviour
         domeMesh.colors = domeCols;
         for (int i = 0; i < 2; i++) { var rc = Color.Lerp(fog, Color.Lerp(new Color(0.03f, 0.04f, 0.1f), i == 0 ? new Color(0.24f, 0.28f, 0.36f) : new Color(0.17f, 0.2f, 0.27f), day), i == 0 ? 0.72f : 0.85f); rc = Color.Lerp(rc, new Color(0.6f, 0.36f, 0.42f), dusk * 0.4f); rc.a = vistaFog >= 0 ? 0 : 0.97f; ridgeMats[i].SetColor("_BaseColor", rc); }
         Shader.SetGlobalVector("_MA_Player", PlayerController.I ? PlayerController.I.transform.position : Vector3.down * 999);
-        var cb = Color.Lerp(new Color(0.07f, 0.08f, 0.14f), new Color(0.43f, 0.45f, 0.5f), day) + new Color(0.25f, 0.02f, -0.08f, 0) * dusk; cb.a = Mathf.Lerp(0.6f, 0.95f, day); cloudMat.SetColor("_BaseColor", cb);
+        var cb = Color.Lerp(new Color(0.07f, 0.08f, 0.14f), new Color(0.43f, 0.45f, 0.5f), day) + new Color(0.25f, 0.02f, -0.08f, 0) * dusk; cb.a = Mathf.Lerp(0.6f, 0.95f, day); cloudMat.SetColor("_BaseColor", cb); vcloudMat.SetColor("_BaseColor", cb); var cw = Cfg.On("vcloud") && Volumetric.NoiseReady ? vcloudMat : cloudMat; if (cloudR.sharedMaterial != cw) cloudR.sharedMaterial = cw;
         // güneşin havaya saçılan ışığı: sis parlaması, ekran ışınları, gökteki hale
         float up = Mathf.Clamp01(dir.y * 8 + 0.4f); sunDir = dir; sunCol = Color.Lerp(new Color(1, 0.86f, 0.62f), new Color(1, 0.46f, 0.2f), dusk); sunRays = up * (0.3f * day + 0.8f * dusk);
         Shader.SetGlobalVector("_MA_SunDir", dir); Shader.SetGlobalVector("_MA_SunGlow", sunCol.linear * (up * (0.07f * day + 0.3f * dusk)));
@@ -371,7 +371,7 @@ public partial class World : MonoBehaviour
             else if (dd <= 1 && !c.coll) { AddTreeColliders(c); did = true; }
         }
         UpdateCarpet(pp); UpdateDrift(pp); if (bedDirty && Time.frameCount % 12 == 0) { bedDirty = false; bed.Apply(false); }
-        water.position = new Vector3(Mathf.Round(pp.x / 50) * 50, WATER_Y, Mathf.Round(pp.z / 50) * 50);
+        water.position = new Vector3(Mathf.Round(pp.x / 4) * 4, WATER_Y, Mathf.Round(pp.z / 4) * 4);
         skyDome.position = Camera.main ? Camera.main.transform.position : pp;
         UpdateLife(pp); UpdateBits(pp); bool one = false;
         foreach (var po in pois.Values)

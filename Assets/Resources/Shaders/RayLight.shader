@@ -9,7 +9,7 @@ Shader "Hidden/MA/RayLight"
         #pragma target 4.5
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         TEXTURE2D(_RTCol); TEXTURE2D(_RTDep); TEXTURE2D(_RTGi); TEXTURE2D(_RTHist); TEXTURE2D(_RTHistD);
-        float4x4 _RT_VP, _RT_IVP, _RT_PrevVP; float4 _RT_Size, _RT_Cam, _RT_PrevCam, _RT_Sun, _RT_P, _RT_Wet; float _RT_Frame, _RT_Step, _RT_Rays, _RT_Keep;
+        float4x4 _RT_VP, _RT_IVP, _RT_PrevVP; float4 _RT_Size, _RT_Cam, _RT_PrevCam, _RT_Sun, _RT_P, _RT_Wet; float _RT_AO; float _RT_Frame, _RT_Step, _RT_Rays, _RT_Keep;
         struct V { float4 p : SV_POSITION; float2 uv : TEXCOORD0; };
         V vert(uint id : SV_VertexID) { V o; o.p = GetFullScreenTriangleVertexPosition(id); o.uv = GetFullScreenTriangleTexCoord(id); return o; }
         float Dep(float2 uv) { return SAMPLE_TEXTURE2D_LOD(_RTDep, sampler_PointClamp, uv, 0).r; }
@@ -32,7 +32,7 @@ Shader "Hidden/MA/RayLight"
         {
             huv = 0; t = 0; float pt = 0; [loop] for (int i = 0; i < steps; i++)
             {
-                t = far * pow((i + j) / steps, 1.8) + 0.03; float3 s = Proj(_RT_VP, p + d * t); if (s.z < 0.05 || any(s.xy < 0) || any(s.xy > 1)) return false;
+                t = far * pow(abs((i + j) / steps), 1.8) + 0.03; float3 s = Proj(_RT_VP, p + d * t); if (s.z < 0.05 || any(s.xy < 0) || any(s.xy > 1)) return false;
                 float sd = LinE(s.xy), df = s.z - sd;
                 if (df > 0.01 + s.z * 0.004 && df < thick + (t - pt) * 1.2)
                 {
@@ -102,7 +102,7 @@ Shader "Hidden/MA/RayLight"
                 float4 src = SAMPLE_TEXTURE2D_LOD(_RTCol, sampler_PointClamp, i.uv, 0); float d = Dep(i.uv); if (Sky(d)) return src; float ed = LinearEyeDepth(d, _ZBufferParams); if (ed > _RT_P.w) return src;
                 float4 g = SAMPLE_TEXTURE2D_LOD(_RTGi, sampler_PointClamp, i.uv, 0); float fade = saturate((_RT_P.w - ed) / (_RT_P.w * 0.35)); float3 c = src.rgb; float m = max(c.r, max(c.g, c.b));
                 float3 alb = lerp(0.35, saturate(c / max(m, 0.02)), 0.8) * lerp(0.32, 0.62, saturate(m * 3)); float lit = saturate(1.6 - m);   // alevler ve parlak camlar kararmaz
-                c *= lerp(1, lerp(0.38, 1, saturate(g.a * g.a)), fade * lit); c += g.rgb * alb * _RT_P.z * fade;
+                c *= lerp(1, lerp(1 - 0.62 * min(_RT_AO, 1.4), 1, saturate(g.a * g.a)), fade * lit); c += g.rgb * alb * _RT_P.z * fade;
                 if (_RT_Wet.x > 0.01 && ed < 30)
                 {
                     float3 p = WPos(i.uv, d), n = Nrm(i.uv, p); if (n.y > 0.8)

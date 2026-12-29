@@ -102,7 +102,7 @@ public class MistFx : MonoBehaviour
     }
     void LateUpdate()
     {
-        var pl = PlayerController.I; var cam = Camera.main; float k = Mood.mist * Cfg.mist; bool on = pl && cam && k > 0.02f;
+        var pl = PlayerController.I; var cam = Camera.main; float k = Mood.mist * Cfg.mist * (Volumetric.On ? 0.4f : 1); bool on = pl && cam && k > 0.02f;
         if (!made) { if (!on) return; Make(); }
         var w = Main.I ? Main.I.world : null; float R = w ? 58 : 17; var c0 = cam ? cam.transform.position : Vector3.zero;
         for (int i = 0; i < N; i++)

@@ -107,7 +107,7 @@ public class Main : MonoBehaviour
             if (lowRT) { cam.targetTexture = null; lowRT.Release(); Destroy(lowRT); }
             lowRT = new RenderTexture(w, h, 24) { filterMode = FilterMode.Point, antiAliasing = 1, useMipMap = true, autoGenerateMips = false };
         }
-        if (cam.targetTexture != lowRT) cam.targetTexture = lowRT; RayLight.Hook(cam);
+        if (cam.targetTexture != lowRT) cam.targetTexture = lowRT; RayLight.Hook(cam); Volumetric.Hook(cam);
         foreach (var r in new[] { fsrA, fsrB, fsrC }) if (r) { r.Release(); Destroy(r); }
         fsrA = fsrB = fsrC = null;
         if (fsr > 0 && h < Screen.height)
@@ -141,7 +141,7 @@ public class Main : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!retroMat) return;
+        Volumetric.Tick(); if (!retroMat) return;
         retroMat.SetFloat("_Under", World.underwater ? 1 : 0); retroMat.SetFloat("_Wet", WaterFx.wet);
         retroMat.SetFloat("_Thr", Mathf.Lerp(0.74f, 0.2f, Mathf.Clamp01(Mood.dark * 1.25f)));
         float k = 0; var cam = PlayerController.I ? PlayerController.I.cam : null;
@@ -470,6 +470,7 @@ public class Main : MonoBehaviour
                     yield return new WaitForSeconds(6); Shot($"{dir}/q_end.png"); Debug.Log($"[test] demo sonu menü={UI.I.curMenu}"); yield return new WaitForSeconds(0.4f); Application.Quit(); break;
                 }
             case "ch1": yield return Ch1Test.Run(dir); break;
+            case "gfx": yield return GfxTest.Run(dir, int.Parse(args.GetValueOrDefault("part", "0"))); break;
             case "trailer": yield return Trailer.Run(); break;
             case "teaser": yield return levelName == "dungeon" ? Teaser.Heart() : Teaser.Run(dir); break;
             case "wild": yield return WildTest.Run(dir); break;

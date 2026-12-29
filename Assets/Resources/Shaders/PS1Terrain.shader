@@ -20,7 +20,10 @@ Shader "MA/PS1Terrain"
             Name "ForwardLit"
             Tags { "LightMode"="UniversalForward" }
             HLSLPROGRAM
-            #pragma vertex vert
+            #pragma target 5.0
+            #pragma vertex vtess
+            #pragma hull hull
+            #pragma domain dom
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
@@ -28,27 +31,7 @@ Shader "MA/PS1Terrain"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
             #include "MA.hlsl"
-            CBUFFER_START(UnityPerMaterial)
-                float _Tile;
-            CBUFFER_END
-            TEXTURE2D(_Grass); SAMPLER(sampler_Grass);
-            TEXTURE2D(_Dirt); TEXTURE2D(_Rock); TEXTURE2D(_Sand); TEXTURE2D(_Forest); TEXTURE2D(_Snow); TEXTURE2D(_Cobble); float4 _Grass_TexelSize;
-
-            struct A { float4 pos : POSITION; float3 n : NORMAL; half4 col : COLOR; float4 w0 : TEXCOORD0; float3 w1 : TEXCOORD1; };
-            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; float3 ws : TEXCOORD1; float3 n : TEXCOORD6; half3 col : TEXCOORD2; float4 w0 : TEXCOORD3; float3 w1 : TEXCOORD4; half4 fog : TEXCOORD5; };
-
-            V vert(A i)
-            {
-                V o;
-                float3 ws = TransformObjectToWorld(i.pos.xyz);
-                float3 n = normalize(TransformObjectToWorldNormal(i.n));
-                o.cs = TransformWorldToHClip(ws);
-                o.uv = ws.xz / _Tile;
-                o.ws = ws; o.n = n; o.col = i.col.rgb; o.w0 = i.w0; o.w1 = i.w1;
-                o.fog = half4(SunFog(ws), FogK(o.cs.w));
-                return o;
-            }
-
+            #include "MATerrain.hlsl"
             // aynı dokunun iki ölçekte örneği: karo tekrarı göze batmaz
             half3 Two(TEXTURE2D_PARAM(t, sm), float2 uv) { half3 a = SAMPLE_TEXTURE2D(t, sm, uv).rgb; half3 b = SAMPLE_TEXTURE2D(t, sm, float2(uv.y, -uv.x) * 0.217 + 0.37).rgb; return a * (0.55 + 0.9 * saturate(Lum(b) * 1.35)); }
 
@@ -75,7 +58,7 @@ Shader "MA/PS1Terrain"
                 if (fade > 0) { float3 p1 = ddx(i.ws), p2 = ddy(i.ws); float3 c1 = cross(p2, n), c2 = cross(n, p1); float det = dot(p1, c1); float3 gr = sign(det) * (ddx(h) * c1 + ddy(h) * c2); n = normalize(abs(det) * n - gr * 0.055 * fade); }
                 // suya yakın yer ıslak ve koyu
                 half wet = saturate(1 - abs(i.ws.y - _MA_Water.x - 0.1) * 1.6) * step(0.5, _MA_Water.w); c *= 1 - 0.38 * wet;
-                c *= i.col * MALight(i.ws, n, i.cs, 0.06);
+                half3 sp; c = c * i.col * MALightS(i.ws, n, i.cs, 0.06, lerp(0.86, 0.3, wet), 0.04, sp) + sp * (0.55 + wet);
                 c = lerp(i.fog.rgb, Tone(c), i.fog.a);
                 return half4(Quant(c), 1);
             }
@@ -101,10 +84,13 @@ Shader "MA/PS1Terrain"
             Tags { "LightMode"="DepthOnly" }
             ZWrite On ColorMask R
             HLSLPROGRAM
-            #pragma vertex v2
+            #pragma target 5.0
+            #pragma vertex vtess
+            #pragma hull hull
+            #pragma domain dom
             #pragma fragment f2
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            float4 v2(float4 p : POSITION) : SV_POSITION { return TransformObjectToHClip(p.xyz); }
+            #include "MA.hlsl"
+            #include "MATerrain.hlsl"
             half f2() : SV_Target { return 0; }
             ENDHLSL
         }

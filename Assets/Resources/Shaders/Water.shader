@@ -23,8 +23,13 @@ Shader "MA/Water"
                 half4 _Shallow, _Deep;
             CBUFFER_END
             TEXTURE2D(_MA_Bed); SAMPLER(sampler_MA_Bed); float4 _MA_SkyTop; float4 _MA_Rip[8];   // xz: yer, w: doğduğu an, y: güç
-            struct V { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; };
-            V vert(float4 p : POSITION) { V o; float3 ws = TransformObjectToWorld(p.xyz); o.ws = ws; o.cs = TransformWorldToHClip(ws); return o; }
+            float _MA_Waves;
+            struct V { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; float3 gs : TEXCOORD1; };   // gs: dalga eğimi ve tepe
+            V vert(float4 p : POSITION)
+            {
+                V o; float3 ws = TransformObjectToWorld(p.xyz); float dp = ws.y - SAMPLE_TEXTURE2D_LOD(_MA_Bed, sampler_MA_Bed, ws.xz / 2048 + 0.5 / 1024, 0).r;   // sığda dalga söner, kıyıyı aşmaz
+                float k = _MA_Waves * saturate(dp * 0.55) * saturate((78 - distance(ws, _WorldSpaceCameraPos)) / 40); float2 sl; float3 g = Gerstner(ws.xz, k, sl); ws += g; o.gs = float3(sl, g.y); o.ws = ws; o.cs = TransformWorldToHClip(ws); return o;
+            }
             float Hs(float2 p) { uint2 q = uint2(int2(round(p)) + 100000); uint h = q.x * 374761393u + q.y * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return ((h ^ (h >> 16)) & 0xffffffu) / 16777215.0; }
             float Ns(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * f * (f * (f * 6 - 15) + 10); return lerp(lerp(Hs(i), Hs(i + float2(1, 0)), f.x), lerp(Hs(i + float2(0, 1)), Hs(i + 1), f.x), f.y); }
             // kayan gürültü katmanları: çizgi değil, iç içe geçen dalgacıklar
@@ -50,7 +55,7 @@ float R1(float2 q) { float v = Ns(q) * 2 - 1; return 1 - v * v; }
             half4 frag(V i, bool front : SV_IsFrontFace) : SV_Target
             {
                 float2 p = i.ws.xz; float3 vd = normalize(_WorldSpaceCameraPos - i.ws); float dist = distance(_WorldSpaceCameraPos, i.ws);
-                float e = 0.06 + dist * 0.004, h0 = Hgt(p), am = 0.12 / (1 + dist * 0.045 + dist * dist * 0.0016); float3 n = normalize(float3((h0 - Hgt(p + float2(e, 0))) / e * am, 1, (h0 - Hgt(p + float2(0, e))) / e * am)); bool below = _WorldSpaceCameraPos.y < i.ws.y;
+                float e = 0.06 + dist * 0.004, h0 = Hgt(p), am = 0.12 / (1 + dist * 0.045 + dist * dist * 0.0016); float3 n = normalize(float3((h0 - Hgt(p + float2(e, 0))) / e * am, 1, (h0 - Hgt(p + float2(0, e))) / e * am) - float3(i.gs.x, 0, i.gs.y)); bool below = _WorldSpaceCameraPos.y < i.ws.y;
                 float2 uv = GetNormalizedScreenSpaceUV(i.cs); float2 ruv = uv + n.xz * 0.05 * saturate(3 / dist + 0.15);
                 if (below)
                 {
@@ -66,7 +71,7 @@ float R1(float2 q) { float v = Ns(q) * 2 - 1; return 1 - v * v; }
                 c = lerp(c, sky, fr); float sp = pow(saturate(dot(rf, _MA_SunDir.xyz)), 220); c += sun * sp * 2.2;
                 InputData inputData = (InputData)0; inputData.positionWS = i.ws; inputData.normalizedScreenSpaceUV = uv; uint pixelLightCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(pixelLightCount) Light l = GetAdditionalLight(lightIndex, i.ws, half4(1, 1, 1, 1)); c += l.color * min(0.5, l.distanceAttenuation) * (pow(saturate(dot(rf, l.direction)), 24) + 0.05); LIGHT_LOOP_END
-                float ln = sin(down * 17 - _Time.y * 1.5 + Ns(p * 1.3) * 5), br = Ns(p * 4.1 + _Time.y * 0.35); float fm = smoothstep(0.07, 0.0, down) * 0.8 + smoothstep(0.5, 0.05, down) * smoothstep(0.72, 0.98, ln) * smoothstep(0.3, 0.62, br); fm = saturate(fm * (0.55 + br * 0.6)); c = lerp(c, (amb + sun * 0.6) * 0.8, fm * 0.8);
+                float ln = sin(down * 17 - _Time.y * 1.5 + Ns(p * 1.3) * 5), br = Ns(p * 4.1 + _Time.y * 0.35); float fm = smoothstep(0.07, 0.0, down) * 0.8 + smoothstep(0.5, 0.05, down) * smoothstep(0.72, 0.98, ln) * smoothstep(0.3, 0.62, br); fm = saturate(fm * (0.55 + br * 0.6)); fm = saturate(fm + smoothstep(0.085, 0.15, i.gs.z) * smoothstep(0.45, 0.8, br) * 0.45); c = lerp(c, (amb + sun * 0.6) * 0.8, fm * 0.8);
                 c = lerp(half3(SunFog(i.ws)), Tone(c), FogK(i.cs.w)); return half4(Quant(c), 1);
             }
             ENDHLSL

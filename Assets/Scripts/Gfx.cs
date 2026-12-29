@@ -23,6 +23,13 @@ public static partial class Gfx
     // ---------------------------------------------------------------- malzemeler
     public static Material Mat(Color c, float emit = 0f, bool vc = false) => MatTex(null, c, emit, vc);
 
+    // PBR yüzey türü doku adından: çelik parlar, taş ve kumaş mattır
+    static (float rough, float metal) Surface(string n)
+    {
+        bool H(params string[] k) { foreach (var x in k) if (n.Contains(x)) return true; return false; }
+        if (H("sword", "dagger", "_axe", "mace", "metal", "iron", "shield", "heavy", "coin")) return (0.6f, 1); if (H("medium_", "lantern", "cauldron", "tankard", "gate")) return (0.68f, 0.7f); if (H("potion", "winebottle", "crystal", "ruby")) return (0.15f, 0); if (H("skin", "head", "hands", "eyes")) return (0.62f, 0); if (H("leather", "light_", "ranger")) return (0.66f, 0); if (H("floor", "slates", "cobble")) return (0.62f, 0); if (H("cloth", "robe", "hay", "thatch", "banner", "flag")) return (0.95f, 0); return (0.82f, 0);
+    }
+
     public static Material MatTex(Texture2D tex, Color c, float emit = 0f, bool vc = false, float cutoff = 0, bool unlit = false, bool twoSided = false)
     {
         bool trans = c.a < 0.99f;
@@ -30,6 +37,7 @@ public static partial class Gfx
         if (mats.TryGetValue(key, out var m)) return m;
         m = new Material(basePS1);
         if (tex) m.SetTexture("_BaseMap", tex); if (tex && photo.Contains(tex)) m.SetFloat("_Bump", 2.6f);
+        if (tex) { var (rg, me) = Surface(tex.name); m.SetFloat("_Rough", rg); m.SetFloat("_Metal", me); }
         m.SetColor("_BaseColor", c);
         if (emit > 0) m.SetColor("_Emission", new Color(c.r, c.g, c.b) * emit * 0.6f);
         m.SetFloat("_UseVC", vc ? 1 : 0);

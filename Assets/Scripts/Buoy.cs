@@ -4,7 +4,7 @@ using UnityEngine;
 // Su fiziği: her serbest cismin suya batan kısmı kadar kaldırma kuvveti, sürtünme ve dalga. Ahşap yüzer, demir batar, ceset su yüzünde sürüklenir.
 public class Buoy : MonoBehaviour
 {
-    class B { public Rigidbody rb; public float lift; public Vector3 ext; public bool flat, wet; public float rip; }
+    class B { public Rigidbody rb; public float lift; public Vector3 ext; public bool flat, wet; public float rip, dep = 9, dt; }
     static readonly List<B> all = new(); static Buoy I;
 
     // lift: suyun kaldırması / ağırlık (1'den büyükse yüzer). flat: dört köşeden kaldırılır, yalpalar
@@ -14,7 +14,14 @@ public class Buoy : MonoBehaviour
         var e = Vector3.one * radius; if (flat) { var b = new Bounds(rb.transform.position, Vector3.zero); foreach (var r in rb.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds); e = b.extents; }
         all.Add(new B { rb = rb, lift = lift, ext = e, flat = flat });
     }
-    public static float Wave(float x, float z) => World.WATER_Y + Mathf.Sin(x * 0.7f + Time.time * 1.3f) * 0.045f + Mathf.Sin(z * 0.9f - Time.time * 1.7f) * 0.035f;
+    // MA.hlsl'deki Gerstner dalgalarının aynısı: tahta, tekne ve ceset görünen dalgayla birlikte yükselir
+    static readonly Vector4[] GW = { new(0.8f, 0.6f, 9, 0.075f), new(-0.35f, 0.937f, 5.3f, 0.045f), new(0.97f, -0.243f, 3.1f, 0.026f), new(0.3f, -0.954f, 1.9f, 0.014f) };
+    public static float Wave(float x, float z, float depth = 9)
+    {
+        float k = Cfg.Get("waves") * Mathf.Clamp01(depth * 0.55f), px = x, pz = z, y = 0;   // yatay kayma geri alınır: x,z'nin üstüne gelen su parçacığı aranır
+        for (int it = 0; it < 2; it++) { float dx = 0, dz = 0; y = 0; foreach (var g in GW) { float w = 6.2831853f / g.z, a = g.w * k, f = w * (g.x * px + g.y * pz) - Mathf.Sqrt(9.81f * w) * Time.time, c = Mathf.Cos(f) * a * 1.25f; dx += g.x * c; dz += g.y * c; y += Mathf.Sin(f) * a; } px = x - dx; pz = z - dz; }
+        return World.WATER_Y + y;
+    }
 
     void FixedUpdate()
     {
@@ -23,16 +30,16 @@ public class Buoy : MonoBehaviour
         for (int i = all.Count - 1; i >= 0; i--)
         {
             var b = all[i]; var rb = b.rb; if (!rb) { all.RemoveAt(i); continue; } if (rb.isKinematic) continue; var c = rb.worldCenterOfMass; float hy = Mathf.Max(b.ext.y, 0.05f);
-            if (c.y - b.ext.magnitude > World.WATER_Y + 0.15f) { b.wet = false; continue; }
+            if (c.y - b.ext.magnitude > World.WATER_Y + 0.3f) { b.wet = false; continue; } if (b.dt < Time.time) { b.dt = Time.time + 0.5f; b.dep = World.WATER_Y - Main.I.world.Height(c.x, c.z); }
             float sum = 0;
             if (b.flat)
                 for (int k = 0; k < 4; k++)
                 {
                     // dört köşe ayrı ayrı: cisim dalgada yalpalar, devrilirse kendiliğinden dengelenir
-                    var p = c + rb.rotation * new Vector3((k & 1) == 0 ? -b.ext.x : b.ext.x, 0, (k & 2) == 0 ? -b.ext.z : b.ext.z) * 0.62f; float s = Mathf.Clamp01((Wave(p.x, p.z) - (p.y - hy)) / (2 * hy)); if (s <= 0) continue; sum += s / 4;
+                    var p = c + rb.rotation * new Vector3((k & 1) == 0 ? -b.ext.x : b.ext.x, 0, (k & 2) == 0 ? -b.ext.z : b.ext.z) * 0.62f; float s = Mathf.Clamp01((Wave(p.x, p.z, b.dep) - (p.y - hy)) / (2 * hy)); if (s <= 0) continue; sum += s / 4;
                     var v = rb.GetPointVelocity(p); rb.AddForceAtPosition((Vector3.up * g * b.lift - v * 2.1f - v.normalized * v.sqrMagnitude * 0.12f) * (rb.mass * s / 4), p);
                 }
-            else { sum = Mathf.Clamp01((Wave(c.x, c.z) - (c.y - hy)) / (2 * hy)); if (sum > 0) { var v = rb.linearVelocity; rb.AddForce((Vector3.up * g * b.lift - v * 2.4f - v.normalized * v.sqrMagnitude * 0.15f) * (rb.mass * sum)); rb.AddTorque(-rb.angularVelocity * (sum * 1.6f), ForceMode.Acceleration); } }
+            else { sum = Mathf.Clamp01((Wave(c.x, c.z, b.dep) - (c.y - hy)) / (2 * hy)); if (sum > 0) { var v = rb.linearVelocity; rb.AddForce((Vector3.up * g * b.lift - v * 2.4f - v.normalized * v.sqrMagnitude * 0.15f) * (rb.mass * sum)); rb.AddTorque(-rb.angularVelocity * (sum * 1.6f), ForceMode.Acceleration); } }
             if (sum > 0.05f && !b.wet) { b.wet = true; float vy = Mathf.Abs(rb.linearVelocity.y); if (vy > 1.2f && b.rip < Time.time) { b.rip = Time.time + 0.6f; WaterFx.Splash(c, Mathf.Clamp01(vy / 9 * Mathf.Clamp(rb.mass / 8, 0.35f, 1.3f)), true); } }
             else if (sum <= 0) b.wet = false;
             else if (sum < 0.98f && b.rip < Time.time && rb.linearVelocity.sqrMagnitude > 0.5f) { b.rip = Time.time + 0.9f; WaterFx.Ripple(c, 0.18f); }
