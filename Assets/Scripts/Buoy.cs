@@ -15,7 +15,7 @@ public class Buoy : MonoBehaviour
         all.Add(new B { rb = rb, lift = lift, ext = e, flat = flat });
     }
     // MA.hlsl'deki Gerstner dalgalarının aynısı: tahta, tekne ve ceset görünen dalgayla birlikte yükselir
-    static readonly Vector4[] GW = { new(0.8f, 0.6f, 9, 0.075f), new(-0.35f, 0.937f, 5.3f, 0.045f), new(0.97f, -0.243f, 3.1f, 0.026f), new(0.3f, -0.954f, 1.9f, 0.014f) };
+    static readonly Vector4[] GW = { new(0.8f, 0.6f, 9, 0.105f), new(-0.35f, 0.937f, 5.3f, 0.062f), new(0.97f, -0.243f, 3.1f, 0.034f), new(0.3f, -0.954f, 1.9f, 0.018f), new(-0.78f, -0.626f, 13.5f, 0.07f) };
     public static float Wave(float x, float z, float depth = 9)
     {
         float k = Cfg.Get("waves") * Mathf.Clamp01(depth * 0.55f), px = x, pz = z, y = 0;   // yatay kayma geri alınır: x,z'nin üstüne gelen su parçacığı aranır
@@ -30,7 +30,7 @@ public class Buoy : MonoBehaviour
         for (int i = all.Count - 1; i >= 0; i--)
         {
             var b = all[i]; var rb = b.rb; if (!rb) { all.RemoveAt(i); continue; } if (rb.isKinematic) continue; var c = rb.worldCenterOfMass; float hy = Mathf.Max(b.ext.y, 0.05f);
-            if (c.y - b.ext.magnitude > World.WATER_Y + 0.3f) { b.wet = false; continue; } if (b.dt < Time.time) { b.dt = Time.time + 0.5f; b.dep = World.WATER_Y - Main.I.world.Height(c.x, c.z); }
+            if (c.y - b.ext.magnitude > World.WATER_Y + 0.4f) { b.wet = false; continue; } if (b.dt < Time.time) { b.dt = Time.time + 0.5f; b.dep = World.WATER_Y - Main.I.world.Height(c.x, c.z); }
             float sum = 0;
             if (b.flat)
                 for (int k = 0; k < 4; k++)

@@ -3,3 +3,5 @@ leafy_grass, forest_leaves_03, forest_ground_04, rocky_trail, rock_face_03, coas
 medieval_blocks_03, old_stone_wall, castle_wall_slates, volcanic_rock_tiles, clay_plaster, rough_wood, weathered_brown_planks, clay_roof_tiles_02, grey_roof_tiles_02, thatch_roof_angled, wood_shutter
 
 3B bitkiler (Rig/plants.bytes, Tex/Veg/pl_*): fern_02, weed_plant_02, nettle_plant, shrub_sorrel_01 modelleri sadeleştirildi; shrub_02 ve shrub_03 yaprak dokularından çalılar kuruldu. Çiçek ve ot öbekleri bu proje için yapıldı.
+
+Resources/Tex/N altındaki yön, yükseklik ve pürüz haritaları aynı Poly Haven dokularının kendi haritalarından küçültüldü (x_* adlılar oyundaki CC0 dokuların renginden hesaplandı).

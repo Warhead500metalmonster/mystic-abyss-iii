@@ -18,7 +18,7 @@ public class RigData
         string S() => System.Text.Encoding.UTF8.GetString(r.ReadBytes(r.ReadByte())); Vector3 V() => new(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
         int nb = r.ReadInt32(); d.bone = new string[nb]; d.par = new int[nb]; d.lp = new Vector3[nb]; d.lr = new Quaternion[nb]; d.rest = new Matrix4x4[nb]; var bind = new Matrix4x4[nb];
         for (int i = 0; i < nb; i++) { d.bone[i] = S(); d.idx[d.bone[i]] = i; d.par[i] = r.ReadInt32(); d.lp[i] = V(); d.lr[i] = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); var m = Matrix4x4.TRS(d.lp[i], d.lr[i], Vector3.one); d.rest[i] = d.par[i] < 0 ? m : d.rest[d.par[i]] * m; bind[i] = d.rest[i].inverse; }
-        int nm = r.ReadInt32();
+        int nm = r.ReadInt32(); bool hi = nb > 0 && name is not ("bug" or "chicken" or "rat" or "raven") || name == "weapons"; var hl = new List<(Mesh, Hi.Src)>();
         for (int i = 0; i < nm; i++)
         {
             string id = S(); int nv = r.ReadInt32(); var v = new Vector3[nv]; var n = new Vector3[nv]; var uv = new Vector2[nv]; var w = new BoneWeight[nv];
@@ -27,11 +27,12 @@ public class RigData
                 v[k] = V(); n[k] = V(); uv[k] = new Vector2(r.ReadSingle(), r.ReadSingle()); int a = r.ReadByte(), b = r.ReadByte(), c = r.ReadByte(), e = r.ReadByte();
                 w[k] = new BoneWeight { boneIndex0 = a, boneIndex1 = b, boneIndex2 = c, boneIndex3 = e, weight0 = r.ReadSingle(), weight1 = r.ReadSingle(), weight2 = r.ReadSingle(), weight3 = r.ReadSingle() };
             }
-            int ns = r.ReadInt32(); var pt = new Part { tex = new string[ns], col = new Color[ns] }; var me = new Mesh { name = name + "/" + id }; me.vertices = v; me.normals = n; me.uv = uv; me.subMeshCount = ns;
-            for (int k = 0; k < ns; k++) { pt.tex[k] = S(); pt.col[k] = new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); var t = new int[r.ReadInt32()]; for (int j = 0; j < t.Length; j++) t[j] = r.ReadUInt16(); me.SetTriangles(t, k); }
+            int ns = r.ReadInt32(); var pt = new Part { tex = new string[ns], col = new Color[ns] }; var me = new Mesh { name = name + "/" + id }; me.vertices = v; me.normals = n; me.uv = uv; me.subMeshCount = ns; var ht = new int[ns][];
+            for (int k = 0; k < ns; k++) { pt.tex[k] = S(); pt.col[k] = new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); var t = new int[r.ReadInt32()]; for (int j = 0; j < t.Length; j++) t[j] = r.ReadUInt16(); me.SetTriangles(t, k); ht[k] = t; }
             if (nb > 0) { me.boneWeights = w; me.bindposes = bind; }
-            me.RecalculateBounds(); pt.mesh = me; d.parts[id] = pt;
+            me.RecalculateBounds(); pt.mesh = me; d.parts[id] = pt; if (hi) hl.Add((me, new Hi.Src { v = v, n = n, uv = uv, w = nb > 0 ? w : null, t = ht }));
         }
+        if (hl.Count > 0) Hi.Queue(hl, nb > 0 ? bind : null);
         int nc = r.ReadInt32();
         for (int i = 0; i < nc; i++)
         {
@@ -46,7 +47,7 @@ public class RigData
     // iskeletsiz kullanım: eşya ve silah
     public static GameObject Static(string rig, string part, Color? tint = null, float emit = 0)
     {
-        var p = Load(rig).parts[part]; var g = new GameObject(part); g.AddComponent<MeshFilter>().sharedMesh = p.mesh; var r = g.AddComponent<MeshRenderer>();
+        var p = Load(rig).parts[part]; var g = new GameObject(part); g.AddComponent<MeshFilter>().sharedMesh = Hi.Of(p.mesh); var r = g.AddComponent<MeshRenderer>();
         r.sharedMaterials = Mats(p, tint ?? Color.white, emit); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; return g;
     }
     public static Texture2D PTex(string t) => Gfx.Tex(t[0] == '/' ? t.Substring(1) : "C/" + t);   // '/ad': oyunun kendi doku klasörü
@@ -82,7 +83,7 @@ public class RigModel : MonoBehaviour
     public SkinnedMeshRenderer Add(string part, Color? tint = null, string tex = null) { var p = d.parts[part]; return Add(p.mesh, RigData.Mats(p, tint ?? Color.white, 0, tex)); }
     public SkinnedMeshRenderer Add(Mesh mesh, params Material[] mats)
     {
-        var g = new GameObject(mesh.name); g.transform.SetParent(transform, false); var r = g.AddComponent<SkinnedMeshRenderer>(); r.sharedMesh = mesh; r.bones = b; r.rootBone = b[0]; r.sharedMaterials = mats; r.quality = SkinQuality.Bone4;
+        mesh = Hi.Of(mesh); var g = new GameObject(mesh.name); g.transform.SetParent(transform, false); var r = g.AddComponent<SkinnedMeshRenderer>(); r.sharedMesh = mesh; r.bones = b; r.rootBone = b[0]; r.sharedMaterials = mats; r.quality = SkinQuality.Bone4;
         float s = mesh.bounds.size.magnitude + 2; r.localBounds = new Bounds(Vector3.zero, Vector3.one * s * 1.6f); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; rs.Add(r); return r;
     }
 

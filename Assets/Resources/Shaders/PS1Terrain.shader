@@ -48,17 +48,22 @@ Shader "MA/PS1Terrain"
                 // doku parlaklığı eşiği: yumuşak bulanıklık yerine piksel sınırı
                 float k = 0.8;
                 float b = i.w0.x + (0.17 - Lum(g)) * k;        half3 c = g; half h = Lum(g);
-                float t = i.w0.y + (Lum(f) - 0.16) * k;        if (t > b) { b = t; c = f; h = Lum(f); }
-                t = i.w0.z + (Lum(d) - 0.11) * k * 1.4;        if (t > b) { b = t; c = d; h = Lum(d) * 1.6; }
-                t = i.w0.w + (Lum(r) - 0.14) * k * 1.5;        if (t > b) { b = t; c = r; h = Lum(r) * 1.6; }
-                t = i.w1.x + (Lum(s) - 0.25) * k * 0.6;        if (t > b) { b = t; c = s; h = Lum(s); }
-                t = i.w1.y + (Lum(w) - 0.6) * k * 0.5;         if (t > b) { b = t; c = w; h = Lum(w); }
-                t = i.w1.z + (Lum(b0) - 0.12) * k * 1.6;       if (t > b) { b = t; c = b0; h = Lum(b0) * 2; }
-                float dist = distance(i.ws, _WorldSpaceCameraPos); half fade = saturate(1.3 - dist * 0.035);
-                if (fade > 0) { float3 p1 = ddx(i.ws), p2 = ddy(i.ws); float3 c1 = cross(p2, n), c2 = cross(n, p1); float det = dot(p1, c1); float3 gr = sign(det) * (ddx(h) * c1 + ddy(h) * c2); n = normalize(abs(det) * n - gr * 0.055 * fade); }
+                float id = 0; float t = i.w0.y + (Lum(f) - 0.16) * k;        if (t > b) { b = t; c = f; h = Lum(f); id = 1; }
+                t = i.w0.z + (Lum(d) - 0.11) * k * 1.4;        if (t > b) { b = t; c = d; h = Lum(d) * 1.6; id = 2; }
+                t = i.w0.w + (Lum(r) - 0.14) * k * 1.5;        if (t > b) { b = t; c = r; h = Lum(r) * 1.6; id = 3; }
+                t = i.w1.x + (Lum(s) - 0.25) * k * 0.6;        if (t > b) { b = t; c = s; h = Lum(s); id = 4; }
+                t = i.w1.y + (Lum(w) - 0.6) * k * 0.5;         if (t > b) { b = t; c = w; h = Lum(w); id = 5; }
+                t = i.w1.z + (Lum(b0) - 0.12) * k * 1.6;       if (t > b) { b = t; c = b0; h = Lum(b0) * 2; id = 6; }
+                float dist = distance(i.ws, _WorldSpaceCameraPos); half fade = saturate(1.3 - dist * 0.035), rg = 0.86; float nf = saturate(1.8 - dist * 0.03);
+                [branch] if (_MA_Fx.y > 0.01 && nf > 0)
+                {
+                    float3 a = abs(n); float2 q = id == 3 ? RockUV(i.ws, n) : id == 6 ? uv * 1.15 : uv; half4 nm = SAMPLE_TEXTURE2D_ARRAY_GRAD(_NArr, sampler_NArr, q, id, ddx(uv), ddy(uv)); half2 m = (nm.rg * 2 - 1) * nf * 1.15;
+                    n = normalize(n + (id != 3 || a.y >= max(a.x, a.z) ? float3(m.x, 0, m.y) : a.x > a.z ? float3(0, m.y, m.x) : float3(m.x, m.y, 0))); c *= lerp(1, 0.6 + 0.5 * smoothstep(0, 0.6, nm.b), nf); rg = lerp(rg, nm.a * 0.95, nf);
+                }
+                else if (fade > 0) { float3 p1 = ddx(i.ws), p2 = ddy(i.ws); float3 c1 = cross(p2, n), c2 = cross(n, p1); float det = dot(p1, c1); float3 gr = sign(det) * (ddx(h) * c1 + ddy(h) * c2); n = normalize(abs(det) * n - gr * 0.055 * fade); }
                 // suya yakın yer ıslak ve koyu
                 half wet = saturate(1 - abs(i.ws.y - _MA_Water.x - 0.1) * 1.6) * step(0.5, _MA_Water.w); c *= 1 - 0.38 * wet;
-                half3 sp; c = c * i.col * MALightS(i.ws, n, i.cs, 0.06, lerp(0.86, 0.3, wet), 0.04, sp) + sp * (0.55 + wet);
+                half3 sp; c = c * i.col * MALightS(i.ws, n, i.cs, 0.06, lerp(rg, 0.3, wet), 0.04, sp) + sp * (0.55 + wet);
                 c = lerp(i.fog.rgb, Tone(c), i.fog.a);
                 return half4(Quant(c), 1);
             }

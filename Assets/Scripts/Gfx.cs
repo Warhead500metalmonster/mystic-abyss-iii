@@ -23,6 +23,8 @@ public static partial class Gfx
     // ---------------------------------------------------------------- malzemeler
     public static Material Mat(Color c, float emit = 0f, bool vc = false) => MatTex(null, c, emit, vc);
 
+    // Poly Haven'ın ölçülmüş haritası (yön, yükseklik, pürüz)
+    static readonly Dictionary<string, Texture2D> nmaps = new(); public static Texture2D NMap(string n) { if (!nmaps.TryGetValue(n, out var t) || !t && t is not null) nmaps[n] = t = Resources.Load<Texture2D>("Tex/N/" + n); return t; }
     // PBR yüzey türü doku adından: çelik parlar, taş ve kumaş mattır
     static (float rough, float metal) Surface(string n)
     {
@@ -37,7 +39,7 @@ public static partial class Gfx
         if (mats.TryGetValue(key, out var m)) return m;
         m = new Material(basePS1);
         if (tex) m.SetTexture("_BaseMap", tex); if (tex && photo.Contains(tex)) m.SetFloat("_Bump", 2.6f);
-        if (tex) { var (rg, me) = Surface(tex.name); m.SetFloat("_Rough", rg); m.SetFloat("_Metal", me); }
+        if (tex) { var (rg, me) = Surface(tex.name); m.SetFloat("_Rough", rg); m.SetFloat("_Metal", me); if (photo.Contains(tex) && NMap(tex.name) is { } nm) { m.SetTexture("_NMap", nm); m.SetFloat("_HasN", 1); } }
         m.SetColor("_BaseColor", c);
         if (emit > 0) m.SetColor("_Emission", new Color(c.r, c.g, c.b) * emit * 0.6f);
         m.SetFloat("_UseVC", vc ? 1 : 0);

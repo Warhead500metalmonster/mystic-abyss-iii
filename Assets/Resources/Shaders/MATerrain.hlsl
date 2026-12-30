@@ -5,7 +5,7 @@
 CBUFFER_START(UnityPerMaterial)
     float _Tile;
 CBUFFER_END
-TEXTURE2D(_Grass); SAMPLER(sampler_Grass); TEXTURE2D(_Dirt); TEXTURE2D(_Rock); TEXTURE2D(_Sand); TEXTURE2D(_Forest); TEXTURE2D(_Snow); TEXTURE2D(_Cobble); float4 _Grass_TexelSize;
+TEXTURE2D(_Grass); SAMPLER(sampler_Grass); TEXTURE2D(_Dirt); TEXTURE2D(_Rock); TEXTURE2D(_Sand); TEXTURE2D(_Forest); TEXTURE2D(_Snow); TEXTURE2D(_Cobble); float4 _Grass_TexelSize; TEXTURE2D_ARRAY(_NArr); SAMPLER(sampler_NArr);   // çimen, orman, toprak, kaya, kum, kar, taş döşeme
 struct A { float4 pos : POSITION; float3 n : NORMAL; half4 col : COLOR; float4 w0 : TEXCOORD0; float3 w1 : TEXCOORD1; };
 struct C { float3 ws : INTERNALTESSPOS; float3 n : NORMAL; half3 col : COLOR; float4 w0 : TEXCOORD0; float3 w1 : TEXCOORD1; };
 struct F { float e[3] : SV_TessFactor; float i : SV_InsideTessFactor; };
@@ -17,7 +17,8 @@ float Edge(float3 a, float3 b) { float k = Near((a + b) * 0.5); return _MA_Fx.z 
 F patch3(InputPatch<C, 3> p) { F f; f.e[0] = Edge(p[1].ws, p[2].ws); f.e[1] = Edge(p[2].ws, p[0].ws); f.e[2] = Edge(p[0].ws, p[1].ws); f.i = (f.e[0] + f.e[1] + f.e[2]) / 3; return f; }
 [domain("tri")] [partitioning("fractional_odd")] [outputtopology("triangle_cw")] [patchconstantfunc("patch3")] [outputcontrolpoints(3)]
 C hull(InputPatch<C, 3> p, uint i : SV_OutputControlPointID) { return p[i]; }
-float LumL(TEXTURE2D_PARAM(t, sm), float2 uv, float k) { return 1 - saturate(dot(SAMPLE_TEXTURE2D_LOD(t, sm, uv, 1.5).rgb, float3(0.3, 0.59, 0.11)) * k); }
+float HL(float2 uv, float k) { return 1 - SAMPLE_TEXTURE2D_ARRAY_LOD(_NArr, sampler_NArr, uv, k, 1.2).b; }
+float2 RockUV(float3 ws, float3 n) { float3 a = abs(n); return (a.y >= max(a.x, a.z) ? ws.xz : a.x > a.z ? ws.zy : ws.xy) * 0.165; }
 [domain("tri")]
 V dom(F f, const OutputPatch<C, 3> p, float3 b : SV_DomainLocation)
 {
@@ -25,8 +26,7 @@ V dom(F f, const OutputPatch<C, 3> p, float3 b : SV_DomainLocation)
     V o; float3 ws = MIX(ws), n = normalize(MIX(n)); float2 uv = ws.xz / _Tile; float4 w0 = MIX(w0); float3 w1 = MIX(w1); float k = Near(ws);
     if (k > 0 && _MA_Fx.z > 0.01)
     {
-        float d = 0.03 * w0.x * LumL(TEXTURE2D_ARGS(_Grass, sampler_Grass), uv, 3.4) + 0.05 * w0.y * LumL(TEXTURE2D_ARGS(_Forest, sampler_Grass), uv, 3.6) + 0.055 * w0.z * LumL(TEXTURE2D_ARGS(_Dirt, sampler_Grass), uv, 4.2) + 0.03 * w1.x * LumL(TEXTURE2D_ARGS(_Sand, sampler_Grass), uv, 2.2) + 0.075 * w1.z * LumL(TEXTURE2D_ARGS(_Cobble, sampler_Grass), uv * 1.15, 4);
-        if (w0.w > 0.02) d += 0.13 * w0.w * LumL(TEXTURE2D_ARGS(_Rock, sampler_Grass), (abs(n.x) > abs(n.z) ? ws.zy : ws.xy) * 0.165 * saturate(1.7 - n.y * 1.7) + ws.xz * 0.165 * saturate(n.y * 1.7 - 0.7), 3.4);
+        float d = 0.03 * w0.x * HL(uv, 0) + 0.05 * w0.y * HL(uv, 1) + 0.06 * w0.z * HL(uv, 2) + 0.025 * w1.x * HL(uv, 4) + 0.03 * w1.y * HL(uv, 5) + 0.085 * w1.z * HL(uv * 1.15, 6); if (w0.w > 0.02) d += 0.17 * w0.w * HL(RockUV(ws, n), 3);
         ws -= n * (d * k * _MA_Fx.z);
     }
     o.cs = TransformWorldToHClip(ws); o.uv = uv; o.ws = ws; o.n = n; o.col = MIX(col); o.w0 = w0; o.w1 = w1; o.fog = half4(SunFog(ws), FogK(o.cs.w)); return o;

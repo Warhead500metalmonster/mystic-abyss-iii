@@ -160,6 +160,7 @@ public partial class World : MonoBehaviour
         groundMat = new Material(Resources.Load<Material>("Mats/PS1Terrain"));
         groundMat.SetTexture("_Grass", Gfx.Tex("grass")); groundMat.SetTexture("_Dirt", Gfx.Tex("dirt"));
         groundMat.SetTexture("_Rock", Gfx.Tex("wall_rock")); groundMat.SetTexture("_Sand", Gfx.Tex("sand")); groundMat.SetTexture("_Forest", Gfx.Tex("forest")); groundMat.SetTexture("_Snow", Gfx.Tex("snow")); groundMat.SetTexture("_Cobble", Gfx.Tex("cobble"));
+        string[] nl = { "grass", "forest", "dirt", "rock", "sand", "snow", "cobble" }; var n0 = Gfx.NMap(nl[0]); var na = new Texture2DArray(n0.width, n0.height, nl.Length, n0.format, true, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "ZeminN" }; for (int i = 0; i < nl.Length; i++) Graphics.CopyTexture(Gfx.NMap(nl[i]), 0, na, i); groundMat.SetTexture("_NArr", na);
         Material S(string tex, Color c) { var m = new Material(Gfx.MatTex(Gfx.Tex(tex), c, 0, true, 0.45f)); m.SetFloat("_Affine", 0); m.SetFloat("_Billboard", 2); return m; }
         Material F(string tex, Color c) { var m = S(tex, c); m.SetFloat("_Sway", 0.09f); m.SetFloat("_Far", Cfg.Get("grassd")); return m; }
         grassMats = new[] { F("tuft", new Color(0.92f, 1.0f, 0.82f)), F("grass_tall", new Color(0.95f, 1.0f, 0.85f)), F("fern", new Color(0.62f, 0.5f, 0.5f)), F("fl_pink", Color.white), F("fl_red", Color.white), F("fl_white", new Color(0.95f, 0.92f, 0.85f)), F("fl_purple", Color.white), F("fl_yellow", Color.white), F("tuft", new Color(1.35f, 1.15f, 0.8f)) };
@@ -313,7 +314,7 @@ public partial class World : MonoBehaviour
         domeMesh.colors = domeCols;
         for (int i = 0; i < 2; i++) { var rc = Color.Lerp(fog, Color.Lerp(new Color(0.03f, 0.04f, 0.1f), i == 0 ? new Color(0.24f, 0.28f, 0.36f) : new Color(0.17f, 0.2f, 0.27f), day), i == 0 ? 0.72f : 0.85f); rc = Color.Lerp(rc, new Color(0.6f, 0.36f, 0.42f), dusk * 0.4f); rc.a = vistaFog >= 0 ? 0 : 0.97f; ridgeMats[i].SetColor("_BaseColor", rc); }
         Shader.SetGlobalVector("_MA_Player", PlayerController.I ? PlayerController.I.transform.position : Vector3.down * 999);
-        var cb = Color.Lerp(new Color(0.07f, 0.08f, 0.14f), new Color(0.43f, 0.45f, 0.5f), day) + new Color(0.25f, 0.02f, -0.08f, 0) * dusk; cb.a = Mathf.Lerp(0.6f, 0.95f, day); cloudMat.SetColor("_BaseColor", cb); vcloudMat.SetColor("_BaseColor", cb); var cw = Cfg.On("vcloud") && Volumetric.NoiseReady ? vcloudMat : cloudMat; if (cloudR.sharedMaterial != cw) cloudR.sharedMaterial = cw;
+        var cb = Color.Lerp(new Color(0.07f, 0.08f, 0.14f), new Color(0.43f, 0.45f, 0.5f), day) + new Color(0.25f, 0.02f, -0.08f, 0) * dusk; cb.a = Mathf.Lerp(0.6f, 0.95f, day); cloudMat.SetColor("_BaseColor", cb); vcloudMat.SetColor("_BaseColor", cb); Shader.SetGlobalColor("_MA_CloudCol", (cb * 0.8f).linear); Shader.SetGlobalFloat("_MA_CSh", Cfg.On("vcloud") && Volumetric.NoiseReady ? 1 : 0); var cw = Cfg.On("vcloud") && Volumetric.NoiseReady ? vcloudMat : cloudMat; if (cloudR.sharedMaterial != cw) cloudR.sharedMaterial = cw;
         // güneşin havaya saçılan ışığı: sis parlaması, ekran ışınları, gökteki hale
         float up = Mathf.Clamp01(dir.y * 8 + 0.4f); sunDir = dir; sunCol = Color.Lerp(new Color(1, 0.86f, 0.62f), new Color(1, 0.46f, 0.2f), dusk); sunRays = up * (0.3f * day + 0.8f * dusk);
         Shader.SetGlobalVector("_MA_SunDir", dir); Shader.SetGlobalVector("_MA_SunGlow", sunCol.linear * (up * (0.07f * day + 0.3f * dusk)));
@@ -321,7 +322,7 @@ public partial class World : MonoBehaviour
         float morning = Mathf.Clamp01(1 - Mathf.Abs(h - 6.6f) / 2.2f); Mood.mist = Mathf.Max(Mathf.Lerp(0.42f, 0.3f, day), morning * 0.6f, dusk * 0.4f); Mood.mistCol = Color.Lerp(fog * 1.15f, sunCol, dusk * 0.18f) + new Color(0.02f, 0.018f, 0.035f);
         sunDisc.localPosition = dir * 600; sunDisc.localRotation = Quaternion.FromToRotation(Vector3.up, -dir); moonDisc.localRotation = Quaternion.FromToRotation(Vector3.up, -md.normalized); sunDisc.gameObject.SetActive(dir.y > -0.05f);
         moonDisc.localPosition = md.normalized * 600; moonDisc.gameObject.SetActive(day < 0.6f);
-        starMat.SetColor("_BaseColor", new Color(1, 1, 1, Mathf.Clamp01(1 - day * 1.6f) * 0.9f));
+        starMat.SetColor("_BaseColor", new Color(1, 1, 1, Mathf.Clamp01(1 - day * 2.6f) * 0.9f));
         bool night = day < 0.3f;
         foreach (var l in nightLights) if (l) l.enabled = night;
         foreach (var g in nightGlows) if (g) g.SetActive(night);

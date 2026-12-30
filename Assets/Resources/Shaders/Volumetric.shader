@@ -8,7 +8,7 @@ Shader "Hidden/MA/Volumetric"
         HLSLINCLUDE
         #pragma target 4.5
         #include "MA.hlsl"
-        TEXTURE2D(_VFDep); TEXTURE2D(_VFTex); TEXTURE3D(_MA_Noise3); SAMPLER(sampler_MA_Noise3);
+        TEXTURE2D(_VFDep); TEXTURE2D(_VFTex);
         float4x4 _VF_IVP; float4 _VF_Size, _VF_Cam, _VF_A, _VF_B, _VF_Col; float _VF_Step;   // A: yoğunluk, alçalma, taban y, adım  B: güneş, meşale, uzaklık, kare
         struct V { float4 p : SV_POSITION; float2 uv : TEXCOORD0; };
         V vert(uint id : SV_VertexID) { V o; o.p = GetFullScreenTriangleVertexPosition(id); o.uv = GetFullScreenTriangleTexCoord(id); return o; }
@@ -29,7 +29,7 @@ Shader "Hidden/MA/Volumetric"
                 [loop] for (int k = 0; k < N; k++)
                 {
                     float t = L * pow(abs((k + j) / N), 1.5), nt = L * pow(abs((k + 1.0) / N), 1.5), st = nt - pt; pt = nt; float3 p = o + d * t;
-                    float n = SAMPLE_TEXTURE3D_LOD(_MA_Noise3, sampler_MA_Noise3, (p + float3(0.6, 0.05, 0.35) * _Time.y) / 34, 0).r; float de = _VF_A.x * exp(-max(0, p.y - _VF_A.z) * _VF_A.y) * saturate(0.35 + (n - 0.42) * 2.6); float a = exp(-de * st);
+                    float n = SAMPLE_TEXTURE3D_LOD(_MA_Noise3, sampler_MA_Noise3, (p + float3(0.6, 0.05, 0.35) * _Time.y) / 34, 0).r * 0.7 + SAMPLE_TEXTURE3D_LOD(_MA_Noise3, sampler_MA_Noise3, (p + float3(1.1, 0, 0.7) * _Time.y) / 11, 0).r * 0.3; float de = _VF_A.x * exp(-max(0, p.y - _VF_A.z) * _VF_A.y) * saturate(0.35 + (n - 0.42) * 2.6); float a = exp(-de * st);
                     float3 li = _VF_Col.rgb; float sh = MainLightRealtimeShadow(TransformWorldToShadowCoord(p)); li += m0.color * CloudShade(p.xz) * sh * ph * _VF_B.x;
                     #if defined(_ADDITIONAL_LIGHTS)
                     inputData.positionWS = p; uint pixelLightCount = GetAdditionalLightsCount();

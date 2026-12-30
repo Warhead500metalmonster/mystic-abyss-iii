@@ -23,6 +23,8 @@ Shader "MA/PS1"
         _Rim ("Kenar ışığı", Range(0,2)) = 0
         _Rough ("Pürüz", Range(0,1)) = 0.82
         _Metal ("Metal", Range(0,1)) = 0
+        _NMap ("Yüzey haritası", 2D) = "gray" {}
+        _HasN ("Harita var", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst", Float) = 0
@@ -38,7 +40,7 @@ Shader "MA/PS1"
             half4 _BaseColor;
             half4 _Emission;
             float4 _Scroll;
-            float _UseVC, _Affine, _Cutoff, _Unlit, _NoFog, _Billboard, _Sway, _Far, _Lod, _Bump, _Wrap, _Rim, _Leaf, _Rough, _Metal;
+            float _UseVC, _Affine, _Cutoff, _Unlit, _NoFog, _Billboard, _Sway, _Far, _Lod, _Bump, _Wrap, _Rim, _Leaf, _Rough, _Metal, _HasN;
         CBUFFER_END
         // kameraya dönen sprite; _Sway: rüzgâr + oyuncunun bastığı otlar yana yatar; _Far: uzakta tek tek kaybolur
         // _Billboard 2: yerinde duran bitki (dönmez); TEXCOORD1 kökün yeridir
@@ -89,7 +91,7 @@ Shader "MA/PS1"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
 
-            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_NMap); SAMPLER(sampler_NMap);
 
             struct A { float4 pos : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; float2 off : TEXCOORD1; half4 col : COLOR; };
             struct V
@@ -123,20 +125,22 @@ Shader "MA/PS1"
             half4 frag(V i, bool front : SV_IsFrontFace) : SV_Target
             {
                 float2 uv = lerp(i.uvP, i.uvA, _Affine);
-                float rel = _Bump > 0 && _MA_Fx.z > 0.01 ? saturate(1.5 - distance(i.ws, _WorldSpaceCameraPos) * 0.09) : 0; if (rel > 0) uv = lerp(uv, Relief(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), i.uvP, i.ws, normalize(i.n), 0.055 * _MA_Fx.z * rel), rel);
-                half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor * i.col;
+                float rel = _Bump > 0 && _MA_Fx.z > 0.01 ? saturate(1.5 - distance(i.ws, _WorldSpaceCameraPos) * 0.09) : 0; [branch] if (rel > 0) { float2 ru; float dp = 0.055 * _MA_Fx.z * rel; if (_HasN > 0.5) ru = Relief(TEXTURE2D_ARGS(_NMap, sampler_NMap), i.uvP, i.ws, normalize(i.n), dp, true); else ru = Relief(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), i.uvP, i.ws, normalize(i.n), dp, false); uv = lerp(uv, ru, rel); }
+                bool hasN = _HasN > 0.5 && _MA_Fx.y > 0.01; half4 nm = hasN ? SAMPLE_TEXTURE2D_GRAD(_NMap, sampler_NMap, uv, ddx(i.uvP), ddy(i.uvP)) : half4(0.5, 0.5, 1, 1);
+                half4 t = SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, uv, ddx(i.uvP), ddy(i.uvP)) * _BaseColor * i.col;
                 clip(t.a - _Cutoff);
                 half3 c = t.rgb;
                 if (_Unlit < 0.99)
                 {
                     half3 n = normalize(i.n); if (_Leaf < 0.5 && dot(n, normalize(_WorldSpaceCameraPos - i.ws)) < -0.12) n = -n;   // üçgen sırasına güvenilmez: indirilen modellerin çoğu aynalı if (_Leaf > 0.5) n = normalize(half3(n.x * 0.45, abs(n.y) * 0.5 + 0.6, n.z * 0.45));   // yaprak: iki yüz aynı ışığı alır
-                    if (_Bump > 0)
+                    if (hasN) { half nf = saturate(1.8 - distance(i.ws, _WorldSpaceCameraPos) * 0.03); n = NormalMap(n, i.ws, i.uvP, (nm.rg * 2 - 1) * nf * 1.3); c *= lerp(1, 0.58 + 0.5 * smoothstep(0, 0.6, nm.b), nf); }   // derin yer tozlu ve koyu
+                    else if (_Bump > 0)
                     {
                         half fade = saturate(1.4 - distance(i.ws, _WorldSpaceCameraPos) * 0.05);
                         if (fade > 0) { half h = Lum(t.rgb); float2 tx = _BaseMap_TexelSize.xy; half2 dh = half2(Lum(SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, uv + float2(tx.x, 0), 0).rgb) - h, Lum(SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, uv + float2(0, tx.y), 0).rgb) - h); n = Bump(n, i.ws, uv, dh * _Bump * fade); }
                     }
                     // metal: karışık dokuda gri pikseller çelik, renkli pikseller deri ve tahtadır
-                    half mx = max(c.r, max(c.g, c.b)), sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.1), met = _Metal * smoothstep(0.42, 0.2, sat); half rg = lerp(saturate(_Rough + (0.3 - mx) * 0.3), 0.31, met); half3 sp;
+                    half mx = max(c.r, max(c.g, c.b)), sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.1), met = _Metal * smoothstep(0.42, 0.2, sat); half rg = lerp(hasN ? saturate(nm.a * 0.92) : saturate(_Rough + (0.3 - mx) * 0.3), 0.31, met); half3 sp;
                     half3 lit = MALightS(i.ws, n, i.cs, _Leaf > 0.5 ? 0.55 : _Wrap, _Leaf > 0.5 ? -1 : rg, lerp(0.04, saturate(c * 1.15 + 0.015), met), sp); lit *= 1 - met * 0.4 * saturate(_MA_Fx.y); if (_Leaf > 0.5) lit = LeafLight(lit, i.ws); if (_Rim > 0) { half fr = 1 - saturate(dot(n, normalize(_WorldSpaceCameraPos - i.ws))); lit += (lit * 0.8 + _MA_Ambient.rgb) * fr * fr * fr * _Rim; }
                     c = c * lerp(lit, 1, _Unlit) + sp * (1 - _Unlit);
                 }

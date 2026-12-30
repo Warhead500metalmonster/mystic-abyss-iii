@@ -5,7 +5,7 @@ using UnityEngine;
 // --auto=gfx [--part=n]: aynı yerden yeni grafikler kapalı ve açık çekim + kare süresi. Her efektin tek tek maliyeti part=9
 public static class GfxTest
 {
-    static readonly string[] K = { "aces", "pbr", "disp", "wind", "waves", "scat", "vcloud", "vfog" }; static readonly float[] ON = { 0.6f, 1, 1, 1, 1, 1, 2, 2 };
+    static readonly string[] K = { "aces", "pbr", "disp", "wind", "waves", "scat", "vcloud", "vfog", "poly" }; static readonly float[] ON = { 0.6f, 1, 1, 1, 1, 1, 2, 2, 1 };
     static void All(bool on) { for (int i = 0; i < K.Length; i++) Cfg.Set(K[i], on ? ON[i] : 0, false); Cfg.Apply(); }
     static IEnumerator Ms(string id)
     {

@@ -60,7 +60,7 @@ public partial class MB
     // hazır modeli bu ağa ekler
     public void Part(string rig, string part, Vector3 pos, Quaternion rot, Vector3 scale, Color tint, Material over = null)
     {
-        var p = RigData.Load(rig).parts[part]; var ms = Ext.Mats(p); if (p.pv == null) { p.pv = p.mesh.vertices; p.pn = p.mesh.normals; p.pu = p.mesh.uv; p.pt = new int[p.tex.Length][]; for (int i = 0; i < p.pt.Length; i++) p.pt[i] = p.mesh.GetTriangles(i); }
+        var p = RigData.Load(rig).parts[part]; var ms = Ext.Mats(p); if (p.pv == null) { p.pv = p.mesh.vertices; p.pn = p.mesh.normals; p.pu = p.mesh.uv; p.pt = new int[p.tex.Length][]; for (int i = 0; i < p.pt.Length; i++) p.pt[i] = p.mesh.GetTriangles(i); if (Hi.On && System.Array.IndexOf(World.ROCKS, part) >= 0) { var h = Hi.Split(new Hi.Src { v = p.pv, n = p.pn, uv = p.pu, t = p.pt }); p.pn = h.n; p.pu = h.uv; p.pt = h.t; p.pv = h.v; } }
         int b = v.Count; if (off.Count > 0) while (off.Count < b) off.Add(Vector2.zero); bool uo = off.Count > 0; var root = new Vector2(pos.x, pos.z); tint.a = 1; var inv = new Vector3(1 / scale.x, 1 / scale.y, 1 / scale.z);
         for (int i = 0; i < p.pv.Length; i++) { v.Add(pos + rot * Vector3.Scale(p.pv[i], scale)); n.Add((rot * Vector3.Scale(p.pn[i], inv)).normalized); c.Add(tint); uv.Add(p.pu[i]); if (uo) off.Add(root); }
         for (int s = 0; s < p.pt.Length; s++) { var t = Tris(over ? over : ms[s]); foreach (int i in p.pt[s]) t.Add(b + i); }

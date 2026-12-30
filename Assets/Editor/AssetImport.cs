@@ -17,6 +17,8 @@ public class AssetImport : AssetPostprocessor
         var ti = (TextureImporter)assetImporter;
         string p = assetPath.Replace('\\', '/');
         if (p.Contains("/UI/Icons/")) { ti.isReadable = true; ti.mipmapEnabled = false; ti.filterMode = FilterMode.Point; ti.textureCompression = TextureImporterCompression.Uncompressed; ti.npotScale = TextureImporterNPOTScale.None; ti.alphaIsTransparency = true; }
+        // ölçülmüş yüzey haritaları: renk değil sayı taşır
+        if (p.Contains("/Tex/N/")) { ti.sRGBTexture = false; ti.alphaIsTransparency = false; ti.maxTextureSize = 256; ti.filterMode = FilterMode.Trilinear; ti.mipmapEnabled = true; ti.anisoLevel = 4; ti.wrapMode = TextureWrapMode.Repeat; ti.textureCompression = TextureImporterCompression.CompressedHQ; return; }
         if (p.Contains("/Resources/Tex/"))
         {
             bool veg = p.Contains("/Tex/Veg/");
