@@ -16,6 +16,8 @@ if (-not $SkipZip) {
     $zip = Join-Path $Out 'MysticAbyssIII.zip'; if (Test-Path $zip) { Remove-Item $zip }
     $root = (Resolve-Path $GameDir).Path; $z = [IO.Compression.ZipFile]::Open($zip, 'Create')
     Get-ChildItem $root -Recurse -File | Where-Object { $_.FullName -notmatch 'DontShip|DoNotShip' -and $_.Name -ne 'version.txt' } | ForEach-Object { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $_.FullName, $_.FullName.Substring($root.Length + 1).Replace('\', '/'), 'Optimal') }
+    # MIT ve OFL, lisans metinlerinin oyunla birlikte dagitilmasini istiyor
+    @(Get-Item (Join-Path $here '..\LICENSE')) + @(Get-ChildItem (Join-Path $here '..\Assets\ThirdParty\Licenses') -Filter *.txt) | ForEach-Object { $ad = if ($_.Extension) { $_.Name } else { $_.Name + '.txt' }; [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $_.FullName, "Lisanslar/$ad", 'Optimal') }
     $z.Dispose(); "surum $ver, zip $([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB"
 }
 "launcher $([math]::Round((Get-Item $exe).Length / 1KB)) KB"

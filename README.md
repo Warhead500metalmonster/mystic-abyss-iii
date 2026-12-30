@@ -20,3 +20,10 @@ Windows, imzasız programlarda mavi bir uyarı gösterebilir ("Ek bilgi" → "Yi
 ## Emeği geçenler (hepsi CC0)
 Poly Haven (zemin, taş, ahşap dokuları, bitkiler) · Kenney (dokular, sesler, parçacıklar, çerçeveler) · Quaternius (karakterler, kıyafetler, insan animasyonları) · System G6 (karakterler, silahlar, eşyalar) · CDmir (dev sıçan, keşiş) · Micket (kurt) · OpenGameArt bitki ve ses katkıcıları.
 Ayrıntılar: `Assets/ThirdParty/Licenses`. Fontlar: Cinzel, Alegreya (SIL OFL).
+
+## Yasal
+- **Kod:** `Assets/Scripts`, `Assets/Editor` ve `Launcher` içindeki kod [MIT Lisansı](LICENSE) ile sunulur. Hiçbir garanti verilmez.
+- **Görseller, modeller, sesler ve fontlar:** Bu lisansa dahil değildir, yukarıdaki kendi lisanslarıyla gelirler (CC0 ve SIL OFL).
+- **Unity:** Oyun Unity ile yapıldı. Unity'nin motoru, paketleri ve `Assets/TutorialInfo` içindeki şablon dosyaları Unity'nin kendi şartlarına tabidir. Unity, Unity Technologies'in markasıdır; bu oyun onlar tarafından desteklenmez.
+- **Gizlilik:** Oyuna analiz, reklam ya da hesap eklemedim. Launcher yeni sürümü GitHub'a sorar ve oradan indirir, GitHub da her site gibi IP adresini görür. Unity'nin motoru donanım bilgisi gibi istatistikleri kendi sunucularına gönderebilir ([Unity gizlilik politikası](https://unity.com/legal/privacy-policy)). Kayıtların yalnızca bilgisayarında durur.
+- **Esinlenmeler:** Daggerfall ve diğer oyun adları yalnızca tarzı anlatmak için geçer, sahiplerine aittir. Bu oyunun onlarla bağlantısı yoktur.
